@@ -279,7 +279,7 @@ export function resetState() {
  * @returns {number}
  */
 export function getRequiredExp(level) {
-  return Math.floor(75 * Math.pow(level, 1.7));
+  return Math.floor(140 * Math.pow(level, 1.85));
 }
 
 /**

@@ -852,7 +852,7 @@ export class BattleEngine {
       actor.defending = true;
       actor.mp = Math.min(actor.maxMp, actor.mp + (skill.mp_recover || 4));
       if (charModel) {
-        processActionTags(this.state, charModel, combineCharTags(skill.tags || []), 2);
+        processActionTags(this.state, charModel, combineCharTags(skill.tags || []), 1);
       }
       appendBattleLog(
         this.state,
@@ -892,7 +892,7 @@ export class BattleEngine {
         actor.mp = Math.min(actor.maxMp, actor.mp + skill.mp_recover);
       }
       if (charModel) {
-        processActionTags(this.state, charModel, combineCharTags(skill.tags || []), 4);
+        processActionTags(this.state, charModel, combineCharTags(skill.tags || []), 2);
       }
 
       if (healTargets.length > 1) {
@@ -923,7 +923,7 @@ export class BattleEngine {
 
     // 行動タグ＋装備武器/盾タグで熟練度EXPを加算
     if (charModel) {
-      processActionTags(this.state, charModel, combineCharTags(skill.tags || []), 3);
+      processActionTags(this.state, charModel, combineCharTags(skill.tags || []), 2);
       actor.stats = calculateCharacterStats(charModel);
     }
 
@@ -1329,6 +1329,48 @@ export class BattleEngine {
   }
 
   /**
+   * パーティ人数分配と敵とのレベル差補正を反映し、キャラ＆ジョブへEXPを付与する
+   * @param {object} char
+   * @param {number} rawExp
+   * @param {number} avgEnemyLv
+   * @returns {number}
+   */
+  _grantCharacterBattleExp(char, rawExp, avgEnemyLv) {
+    const partyCount = Math.max(1, this.state.party?.length || 1);
+    const partyExpMult = 1 / (1 + (partyCount - 1) * 0.28);
+
+    const diff = (char.level || 1) - avgEnemyLv;
+    let lvDiffMult = 1.0;
+    if (diff > 2) {
+      lvDiffMult = Math.max(0.2, 1.0 - (diff - 2) * 0.15);
+    } else if (diff <= -2) {
+      lvDiffMult = Math.min(1.2, 1.0 + Math.abs(diff + 1) * 0.08);
+    }
+
+    const finalExp = Math.max(1, Math.round(rawExp * partyExpMult * lvDiffMult));
+    char.exp += finalExp;
+
+    const job = getJobById(char.jobId);
+    while (char.exp >= getRequiredExp(char.level)) {
+      char.exp -= getRequiredExp(char.level);
+      char.level += 1;
+      if (job && job.level_up_growth) {
+        for (const [statKey, amount] of Object.entries(job.level_up_growth)) {
+          char.levelGrowth[statKey] = (char.levelGrowth[statKey] || 0) + amount;
+        }
+      }
+      appendBattleLog(
+        this.state,
+        `★ ${char.name} は Lv.${char.level} に上がった！（${job ? job.name : "冒険者"}成長）`,
+        "levelup"
+      );
+    }
+
+    grantJobExp(this.state, char, finalExp);
+    return finalExp;
+  }
+
+  /**
    * 勝利処理：報酬加算・レベルアップ・ジョブ成長・地域貢献度・戦利品判定
    */
   _handleVictory() {
@@ -1336,48 +1378,37 @@ export class BattleEngine {
     this.pendingActorId = null;
     let gainedExp = 0;
     let gainedGold = 0;
+    let lvSum = 0;
     for (const enemy of this.enemies) {
       gainedExp += enemy.exp || 0;
       gainedGold += enemy.gold || 0;
+      lvSum += enemy.level || 1;
     }
+    const avgEnemyLv = this.enemies.length > 0 ? lvSum / this.enemies.length : 1;
 
     this.state.totalKills += this.enemies.length;
     this.state.gold += gainedGold;
 
-    appendBattleLog(
-      this.state,
-      `勝利！ EXP +${gainedExp} / ${gainedGold} G を獲得した！`,
-      "win"
-    );
-
     let totalDropBonus = 0;
     let totalRareMatBonus = 0;
     let totalRarityUp = 0;
-    for (const char of this.state.party) {
-      char.exp += gainedExp;
-      const job = getJobById(char.jobId);
-      while (char.exp >= getRequiredExp(char.level)) {
-        char.exp -= getRequiredExp(char.level);
-        char.level += 1;
-        if (job && job.level_up_growth) {
-          for (const [statKey, amount] of Object.entries(job.level_up_growth)) {
-            char.levelGrowth[statKey] = (char.levelGrowth[statKey] || 0) + amount;
-          }
-        }
-        appendBattleLog(
-          this.state,
-          `★ ${char.name} は Lv.${char.level} に上がった！（${job ? job.name : "冒険者"}成長）`,
-          "levelup"
-        );
-      }
-
-      grantJobExp(this.state, char, gainedExp);
+    let heroExp = gainedExp;
+    for (let i = 0; i < this.state.party.length; i++) {
+      const char = this.state.party[i];
+      const granted = this._grantCharacterBattleExp(char, gainedExp, avgEnemyLv);
+      if (i === 0) heroExp = granted;
 
       const derived = calculateCharacterStats(char);
       totalDropBonus += derived.dropRatePct || 0;
       totalRareMatBonus += derived.rareMaterialPct || 0;
       totalRarityUp += derived.rarityUpPct || 0;
     }
+
+    appendBattleLog(
+      this.state,
+      `勝利！ EXP +${heroExp} / ${gainedGold} G を獲得した！`,
+      "win"
+    );
 
     addRegionContrib(this.state, this.state.currentRegionId || "arcadia", 3);
 
@@ -1436,18 +1467,56 @@ export class BattleEngine {
   }
 
   /**
-   * 敗北処理（ストレスフリー設計：ペナルティなしで自動再出撃またはダンジョン安全帰還）
+   * 敗北処理（負けて強くなる設計：倒した敵の部分報酬・敗戦経験・熟練度保持でペナルティなし再出撃）
    */
   _handleDefeat() {
     this.phase = "defeat_wait";
     this.pendingActorId = null;
 
+    const defeated = this.enemies.filter((e) => e.hp <= 0);
+    const avgEnemyLv =
+      this.enemies.length > 0
+        ? this.enemies.reduce((s, e) => s + (e.level || 1), 0) / this.enemies.length
+        : 1;
+
+    let partialGold = 0;
+    let heroGrantedExp = 0;
+
+    if (defeated.length > 0) {
+      const partialExp = Math.max(
+        1,
+        Math.round(defeated.reduce((s, e) => s + (e.exp || 0), 0) * 0.5)
+      );
+      partialGold = Math.round(defeated.reduce((s, e) => s + (e.gold || 0), 0) * 0.5);
+      this.state.totalKills += defeated.length;
+      this.state.gold += partialGold;
+
+      for (let i = 0; i < this.state.party.length; i++) {
+        const granted = this._grantCharacterBattleExp(this.state.party[i], partialExp, avgEnemyLv);
+        if (i === 0) heroGrantedExp = granted;
+      }
+    } else if (this.mode === "field") {
+      const consolationExp = Math.max(4, Math.round(avgEnemyLv * 3));
+      for (let i = 0; i < this.state.party.length; i++) {
+        const granted = this._grantCharacterBattleExp(
+          this.state.party[i],
+          consolationExp,
+          avgEnemyLv
+        );
+        if (i === 0) heroGrantedExp = granted;
+      }
+    }
+
     if (this.mode === "dungeon") {
       this.running = false;
       this._clearTimer();
+      const extraText =
+        defeated.length > 0
+          ? `撃破分 EXP +${heroGrantedExp} / ${partialGold} G を持ち帰り安全に帰還します`
+          : `装備・獲得品はそのままで安全に帰還します`;
       appendBattleLog(
         this.state,
-        `探索パーティは力尽きた……（装備・獲得品はそのままで安全に帰還します）`,
+        `探索パーティは力尽きた……（${extraText}）`,
         "lose"
       );
       saveState(this.state);
@@ -1457,16 +1526,20 @@ export class BattleEngine {
         cb({
           outcome: "defeat",
           alliesState: this.allies,
-          gainedGold: 0,
+          gainedGold: partialGold,
           droppedCount: 0
         });
       }
       return;
     }
 
+    const fieldExtra =
+      heroGrantedExp > 0
+        ? `EXP +${heroGrantedExp}${partialGold > 0 ? ` / ${partialGold} G` : ""}・`
+        : "";
     appendBattleLog(
       this.state,
-      `パーティは力尽きた……（ペナルティなし・全快して再出撃します）`,
+      `パーティは力尽きた……（装備ロストなし／${fieldExtra}熟練度を糧に再挑戦します！）`,
       "lose"
     );
     saveState(this.state);

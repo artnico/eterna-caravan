@@ -12,7 +12,7 @@ import { appendBattleLog, saveState } from "../state.js";
  * @returns {number}
  */
 export function getRequiredMasteryExp(rank) {
-  return 20 + rank * 15;
+  return Math.floor(45 + Math.pow(rank, 1.55) * 35);
 }
 
 /**
@@ -21,7 +21,7 @@ export function getRequiredMasteryExp(rank) {
  * @returns {number}
  */
 export function getRequiredJobExp(jobLevel) {
-  return Math.floor(45 * Math.pow(jobLevel, 1.35));
+  return Math.floor(120 * Math.pow(jobLevel, 1.65));
 }
 
 /**
