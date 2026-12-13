@@ -143,7 +143,7 @@ export const SKILLS = [
     stat_type: "MATK",
     element: "fire",
     tags: ["element:fire", "action:magic"],
-    apply_status: { id: "burn", chance: 0.55, duration: 2 },
+    apply_status: { id: "burn", chance: 0.48, duration: 2 },
     description: "火球で1.40倍の火属性魔法ダメージ＋炎上付与。浸水/凍結/毒の起爆にも有効。"
   },
   {
@@ -155,7 +155,7 @@ export const SKILLS = [
     stat_type: "MATK",
     element: "thunder",
     tags: ["element:thunder", "action:magic"],
-    apply_status: { id: "shock", chance: 0.85, duration: 3 },
+    apply_status: { id: "shock", chance: 0.65, duration: 3 },
     description: "雷撃で1.30倍の雷属性ダメージ＋高確率で『感電』付与。浸水中の敵に『広域麻痺』が発動！"
   },
   {
@@ -167,7 +167,7 @@ export const SKILLS = [
     stat_type: "MATK",
     element: "ice",
     tags: ["element:ice", "action:magic"],
-    apply_status: { id: "freeze", chance: 0.75, duration: 2 },
+    apply_status: { id: "freeze", chance: 0.58, duration: 2 },
     description: "氷弾を放ち1.30倍の氷属性ダメージ＋高確率で『凍結』を付与する。"
   },
   {
@@ -179,7 +179,7 @@ export const SKILLS = [
     stat_type: "MATK",
     element: "water",
     tags: ["element:water", "action:magic"],
-    apply_status: { id: "wet", chance: 0.80, duration: 3 },
+    apply_status: { id: "wet", chance: 0.62, duration: 3 },
     description: "水弾で1.25倍の水属性ダメージ＋高確率で『浸水』付与。炎上中の敵に『蒸気噴出』が発動！"
   },
   {
@@ -191,7 +191,7 @@ export const SKILLS = [
     stat_type: "MATK",
     element: "water",
     tags: ["element:water", "action:magic"],
-    apply_status: { id: "wet", chance: 0.85, duration: 3 },
+    apply_status: { id: "wet", chance: 0.65, duration: 3 },
     description: "大波で1.45倍の水属性ダメージ＋『浸水』付与。炎上中の敵に『蒸気噴出』が発動！"
   },
   {
@@ -239,7 +239,7 @@ export const SKILLS = [
     stat_type: "ATK",
     element: "none",
     tags: ["weapon:dagger", "action:melee"],
-    apply_status: { id: "poison", chance: 0.80, duration: 3 },
+    apply_status: { id: "poison", chance: 0.62, duration: 3 },
     description: "毒刃で1.35倍の物理ダメージ＋高確率で『毒』を付与する。"
   },
   {
@@ -264,7 +264,7 @@ export const SKILLS = [
     element: "none",
     tags: ["weapon:dagger", "action:melee", "trigger:assassin"],
     apply_status: null,
-    description: "弱体・状態異常が2種以上ついた敵に当てると『急所連撃（最大+3連撃）』が発動！"
+    description: "弱体・状態異常が2種以上ついた敵に当てると『急所連撃（最大+2連撃）』が発動！"
   },
   {
     id: "skill_evasive_step",
@@ -300,7 +300,7 @@ export const SKILLS = [
     hybrid_matk_rate: 0.55,
     element: "fire",
     tags: ["weapon:sword", "element:fire", "action:spellblade"],
-    apply_status: { id: "burn", chance: 0.55, duration: 2 },
+    apply_status: { id: "burn", chance: 0.48, duration: 2 },
     description: "炎の魔剣技。浸水/凍結/毒の起爆にも対応する火属性複合攻撃。"
   },
   {
@@ -313,7 +313,7 @@ export const SKILLS = [
     hybrid_matk_rate: 0.55,
     element: "ice",
     tags: ["weapon:sword", "element:ice", "action:spellblade"],
-    apply_status: { id: "freeze", chance: 0.75, duration: 2 },
+    apply_status: { id: "freeze", chance: 0.58, duration: 2 },
     description: "氷の魔剣技。ATKとMATKの複合倍率で氷属性ダメージ＋『凍結』を付与する。"
   },
   {
@@ -326,7 +326,7 @@ export const SKILLS = [
     hybrid_matk_rate: 0.55,
     element: "thunder",
     tags: ["weapon:sword", "element:thunder", "action:spellblade"],
-    apply_status: { id: "shock", chance: 0.75, duration: 3 },
+    apply_status: { id: "shock", chance: 0.58, duration: 3 },
     description: "雷の魔剣技。感電付与に加え、浸水中の敵には『広域麻痺』を起爆する。"
   },
   {
@@ -536,7 +536,7 @@ export const SKILLS = [
     stat_type: "ATK",
     element: "thunder",
     tags: ["weapon:gun", "element:thunder", "action:ranged"],
-    apply_status: { id: "shock", chance: 0.8, duration: 3 },
+    apply_status: { id: "shock", chance: 0.62, duration: 3 },
     description: "帯電弾を撃ち込み1.35倍の雷属性ダメージ＋高確率で『感電』を付与する。"
   },
   {
@@ -548,7 +548,7 @@ export const SKILLS = [
     stat_type: "ATK",
     element: "fire",
     tags: ["weapon:gun", "element:fire", "action:ranged"],
-    apply_status: { id: "burn", chance: 0.65, duration: 2 },
+    apply_status: { id: "burn", chance: 0.52, duration: 2 },
     description: "焼夷弾を撃ち出し1.45倍の火属性ダメージ＋『炎上』を付与する。"
   },
   {
@@ -561,7 +561,7 @@ export const SKILLS = [
     stat_type: "ATK",
     element: "none",
     tags: ["weapon:gun", "action:ranged", "trigger:heavy_impact"],
-    apply_status: { id: "armor_break", chance: 0.7, duration: 3 },
+    apply_status: { id: "armor_break", chance: 0.55, duration: 3 },
     description: "防御35%無視の重撃弾。『超電導ブレイク』『シャッター』起爆＆防御低下付与。"
   },
   {
@@ -588,7 +588,7 @@ export const SKILLS = [
     stat_type: "MATK",
     element: "fire",
     tags: ["weapon:gun", "element:fire", "action:magic"],
-    apply_status: { id: "poison", chance: 0.85, duration: 3 },
+    apply_status: { id: "poison", chance: 0.65, duration: 3 },
     description: "錬金爆薬を投擲し、火属性ダメージと同時に『毒』を付与する。"
   },
   {
@@ -615,7 +615,7 @@ export const SKILLS = [
     stat_type: "ATK",
     element: "water",
     tags: ["weapon:gun", "element:water", "action:ranged"],
-    apply_status: { id: "wet", chance: 0.8, duration: 3 },
+    apply_status: { id: "wet", chance: 0.62, duration: 3 },
     description: "水圧弾を連射し1.45倍の水属性ダメージ＋高確率で『浸水』を付与する。"
   },
   {
@@ -702,7 +702,7 @@ export const SKILLS = [
     stat_type: "ATK",
     element: "earth",
     tags: ["weapon:axe", "element:earth", "action:melee", "trigger:heavy_impact"],
-    apply_status: { id: "armor_break", chance: 0.7, duration: 3 },
+    apply_status: { id: "armor_break", chance: 0.55, duration: 3 },
     description: "大地を砕く土属性の重撃。確率で敵の『防御低下』を付与する。"
   },
   {
@@ -738,7 +738,7 @@ export const SKILLS = [
     stat_type: "ATK",
     element: "ice",
     tags: ["weapon:bow", "element:ice", "action:ranged"],
-    apply_status: { id: "freeze", chance: 0.75, duration: 2 },
+    apply_status: { id: "freeze", chance: 0.58, duration: 2 },
     description: "冷気を宿した矢で1.40倍の氷属性ダメージ＋高確率で『凍結』を付与する。"
   },
   {
@@ -751,7 +751,7 @@ export const SKILLS = [
     stat_type: "MATK",
     element: "fire",
     tags: ["element:fire", "element:earth", "action:magic"],
-    apply_status: { id: "burn", chance: 0.6, duration: 2 },
+    apply_status: { id: "burn", chance: 0.5, duration: 2 },
     description: "灼熱の隕石を降らせ、敵全体に1.65倍の火属性ダメージ＋『炎上』を与える。"
   },
   {
@@ -763,7 +763,7 @@ export const SKILLS = [
     stat_type: "MATK",
     element: "earth",
     tags: ["element:earth", "action:magic"],
-    apply_status: { id: "slow", chance: 0.75, duration: 2 },
+    apply_status: { id: "slow", chance: 0.58, duration: 2 },
     description: "重力場で敵を押し潰し、1.55倍の土属性ダメージ＋『鈍足』を付与する。"
   },
   {
@@ -775,7 +775,7 @@ export const SKILLS = [
     stat_type: "MATK",
     element: "dark",
     tags: ["element:dark", "action:curse", "action:magic"],
-    apply_status: { id: "poison", chance: 0.85, duration: 3 },
+    apply_status: { id: "poison", chance: 0.65, duration: 3 },
     description: "呪いの霧で1.35倍の闇属性ダメージ＋高確率で『毒』を付与する。"
   },
   {
@@ -787,7 +787,7 @@ export const SKILLS = [
     stat_type: "MATK",
     element: "dark",
     tags: ["element:dark", "action:curse", "action:magic"],
-    apply_status: { id: "armor_break", chance: 0.85, duration: 3 },
+    apply_status: { id: "armor_break", chance: 0.65, duration: 3 },
     description: "影の鎖で動きを縛り、闇属性ダメージ＋高確率で『防御低下』を付与する。"
   },
   {
@@ -898,7 +898,7 @@ export const SKILLS = [
     stat_type: "MATK",
     element: "thunder",
     tags: ["element:thunder", "action:magic"],
-    apply_status: { id: "shock", chance: 0.8, duration: 3 },
+    apply_status: { id: "shock", chance: 0.62, duration: 3 },
     description: "敵全体に雷帝の裁きを下し、高確率で『感電』を付与する。"
   },
   {
@@ -911,7 +911,7 @@ export const SKILLS = [
     stat_type: "MATK",
     element: "fire",
     tags: ["element:fire", "element:holy", "action:magic"],
-    apply_status: { id: "burn", chance: 0.75, duration: 3 },
+    apply_status: { id: "burn", chance: 0.58, duration: 3 },
     description: "聖なる太陽の炎で敵全体を焼き払い、『炎上』を付与する。"
   },
   {
@@ -924,7 +924,7 @@ export const SKILLS = [
     stat_type: "MATK",
     element: "ice",
     tags: ["element:ice", "action:magic"],
-    apply_status: { id: "freeze", chance: 0.75, duration: 2 },
+    apply_status: { id: "freeze", chance: 0.58, duration: 2 },
     description: "極寒のブレスで敵全体を凍てつかせ、『凍結』を付与する。"
   },
   {
@@ -1071,11 +1071,11 @@ export const REACTIONS = [
     required_status: "shock",
     trigger_tags_any: ["trigger:heavy_impact"],
     consume_status: true,
-    damage_multiplier: 1.6,
-    def_ignore_rate: 0.5,
+    damage_multiplier: 1.35,
+    def_ignore_rate: 0.35,
     cancel_boss_charge: true,
     apply_stun_turns: 1,
-    summary: "防御50%無視・威力1.6倍＋スタン＆ボス予兆解除"
+    summary: "防御35%無視・威力1.35倍＋スタン＆ボス予兆解除"
   },
   {
     id: "reaction_shatter",
@@ -1085,10 +1085,10 @@ export const REACTIONS = [
     required_status: "freeze",
     trigger_tags_any: ["trigger:heavy_impact"],
     consume_status: true,
-    damage_multiplier: 1.8,
+    damage_multiplier: 1.3,
     guaranteed_crit: true,
     cancel_boss_charge: true,
-    summary: "会心確定・威力1.8倍＋ボス予兆解除"
+    summary: "会心確定・威力1.3倍＋ボス予兆解除"
   },
   {
     id: "reaction_electro_spread",
@@ -1098,12 +1098,12 @@ export const REACTIONS = [
     required_status: "wet",
     trigger_tags_any: ["element:thunder"],
     consume_status: true,
-    damage_multiplier: 1.4,
-    splash_ratio: 0.7,
+    damage_multiplier: 1.2,
+    splash_ratio: 0.4,
     apply_status: { id: "slow", duration: 2 },
     splash_status: { id: "slow", duration: 2 },
     cancel_boss_charge: true,
-    summary: "敵全体に雷伝播（70%拡散）＋鈍足＆ボス予兆解除"
+    summary: "敵全体に雷伝播（40%拡散）＋鈍足＆ボス予兆解除"
   },
   {
     id: "reaction_flame_storm",
@@ -1113,10 +1113,10 @@ export const REACTIONS = [
     required_status: "burn",
     trigger_tags_any: ["element:wind"],
     consume_status: true,
-    damage_multiplier: 1.45,
-    splash_ratio: 0.75,
+    damage_multiplier: 1.25,
+    splash_ratio: 0.45,
     splash_status: { id: "burn", duration: 2 },
-    summary: "炎を巻き上げ敵全体へ75%拡散＋炎上伝播"
+    summary: "炎を巻き上げ敵全体へ45%拡散＋炎上伝播"
   },
   {
     id: "reaction_vaporize_fire",
@@ -1126,9 +1126,9 @@ export const REACTIONS = [
     required_status: "wet",
     trigger_tags_any: ["element:fire"],
     consume_status: true,
-    damage_multiplier: 1.65,
-    def_ignore_rate: 0.3,
-    summary: "水蒸気爆発で防御30%無視・威力1.65倍"
+    damage_multiplier: 1.35,
+    def_ignore_rate: 0.2,
+    summary: "水蒸気爆発で防御20%無視・威力1.35倍"
   },
   {
     id: "reaction_vaporize_water",
@@ -1138,9 +1138,9 @@ export const REACTIONS = [
     required_status: "burn",
     trigger_tags_any: ["element:water"],
     consume_status: true,
-    damage_multiplier: 1.55,
+    damage_multiplier: 1.3,
     apply_status: { id: "armor_break", duration: 3 },
-    summary: "急冷蒸気で威力1.55倍＋防御低下(3T)"
+    summary: "急冷蒸気で威力1.3倍＋防御低下(3T)"
   },
   {
     id: "reaction_melt_crush",
@@ -1150,9 +1150,9 @@ export const REACTIONS = [
     required_status: "freeze",
     trigger_tags_any: ["element:fire"],
     consume_status: true,
-    damage_multiplier: 1.75,
+    damage_multiplier: 1.4,
     apply_status: { id: "armor_break", duration: 3 },
-    summary: "急激な温度差で威力1.75倍＋防御低下(3T)"
+    summary: "急激な温度差で威力1.4倍＋防御低下(3T)"
   },
   {
     id: "reaction_venom_burst",
@@ -1162,10 +1162,10 @@ export const REACTIONS = [
     required_status: "poison",
     trigger_tags_any: ["element:fire", "element:wind"],
     consume_status: true,
-    damage_multiplier: 1.55,
-    splash_ratio: 0.55,
+    damage_multiplier: 1.3,
+    splash_ratio: 0.4,
     apply_status: { id: "armor_break", duration: 2 },
-    summary: "毒気を起爆し威力1.55倍＋55%周囲拡散＋防御低下"
+    summary: "毒気を起爆し威力1.3倍＋40%周囲拡散＋防御低下"
   },
   {
     id: "reaction_assassin_chain",
@@ -1175,10 +1175,11 @@ export const REACTIONS = [
     min_debuff_count: 2,
     trigger_tags_any: ["trigger:assassin"],
     consume_status: false,
-    damage_multiplier: 1.2,
+    damage_multiplier: 1.1,
     extra_hits_per_debuff: 1,
-    max_extra_hits: 3,
-    summary: "デバフ数に応じて追加連撃（最大+3回追撃）"
+    extra_hit_power_rate: 0.35,
+    max_extra_hits: 2,
+    summary: "デバフ数に応じて追加連撃（最大+2回追撃）"
   }
 ];
 

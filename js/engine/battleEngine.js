@@ -1007,7 +1007,10 @@ export class BattleEngine {
             let actualHits = 0;
             for (let h = 0; h < extraHits; h++) {
               if (target.hp <= 0) break;
-              const hitSkill = { ...skill, power_rate: (skill.power_rate || 1.0) * 0.55 };
+              const hitSkill = {
+                ...skill,
+                power_rate: (skill.power_rate || 1.0) * (reaction.extra_hit_power_rate || 0.35)
+              };
               const hitRes = this._calculateDamage(actor, target, hitSkill, null);
               target.hp = Math.max(0, target.hp - hitRes.damage);
               totalExtraDmg += hitRes.damage;
