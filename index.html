@@ -1,0 +1,61 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <title>エテルナ・キャラバン（Eterna Caravan）</title>
+  <link rel="stylesheet" href="./css/style.css" />
+</head>
+<body>
+  <div class="app-shell">
+    <!-- 上部ステータスバー -->
+    <header class="top-bar">
+      <div class="top-title-group">
+        <h1 class="game-title">エテルナ・キャラバン</h1>
+        <span class="top-location" id="top-location">アルカディア王国</span>
+      </div>
+      <div class="top-stats-group">
+        <span class="top-pill" id="top-hero-lv">Lv.1</span>
+        <span class="top-pill top-gold" id="top-gold">0 G</span>
+        <button type="button" class="btn-settings" id="btn-open-settings" title="設定・デバッグ">⚙ 設定</button>
+      </div>
+    </header>
+
+    <!-- 中央メインコンテンツ（5タブ切替） -->
+    <main class="main-content">
+      <div id="tab-explore" class="tab-panel active"></div>
+      <div id="tab-party" class="tab-panel"></div>
+      <div id="tab-job" class="tab-panel"></div>
+      <div id="tab-town" class="tab-panel"></div>
+      <div id="tab-map" class="tab-panel"></div>
+    </main>
+
+    <!-- 下部5タブナビゲーション -->
+    <nav class="bottom-nav" aria-label="メインメニュー">
+      <button type="button" class="nav-btn active" data-tab="explore">
+        <span class="nav-icon">⚔</span>
+        <span class="nav-label">探索・戦闘</span>
+      </button>
+      <button type="button" class="nav-btn" data-tab="party">
+        <span class="nav-icon">🛡<span id="nav-loot-badge" class="nav-badge" hidden>0</span></span>
+        <span class="nav-label">パーティ</span>
+      </button>
+      <button type="button" class="nav-btn" data-tab="job">
+        <span class="nav-icon">✦</span>
+        <span class="nav-label">ジョブ</span>
+      </button>
+      <button type="button" class="nav-btn" data-tab="town">
+        <span class="nav-icon">⚑</span>
+        <span class="nav-label">街・ギルド</span>
+      </button>
+      <button type="button" class="nav-btn" data-tab="map">
+        <span class="nav-icon">◈</span>
+        <span class="nav-label">マップ</span>
+      </button>
+    </nav>
+    <div id="settings-modal" class="modal-backdrop" hidden></div>
+  </div>
+
+  <script type="module" src="./js/main.js"></script>
+</body>
+</html>

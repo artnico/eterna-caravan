@@ -1,0 +1,168 @@
+/**
+ * 設定・デバッグモードのオーバーレイモーダルビュー
+ */
+
+let lastSettingsFeedback = "";
+
+/**
+ * 設定モーダルを描画する
+ * @param {HTMLElement} container
+ * @param {object} state
+ * @param {object} snapshot
+ * @param {object} handlers
+ */
+export function renderSettingsModal(container, state, snapshot, handlers) {
+  const settings = state.settings || {};
+  const baseTickMs = settings.baseTickMs || 1200;
+  const spdDynamic = settings.spdDynamicInterval !== false;
+  const debugMode = Boolean(settings.debugMode);
+  const autoSell = settings.autoSellMaxRarity || "none";
+  const delaySec = ((snapshot?.currentDelayMs || baseTickMs) / 1000).toFixed(2);
+  const spdFactor = snapshot?.spdFactor || 1.0;
+
+  container.innerHTML = `
+    <div class="modal-sheet" role="dialog" aria-modal="true" aria-label="設定">
+      <div class="modal-header">
+        <h2>⚙ 設定・デバッグ</h2>
+        <button type="button" class="btn btn-small" id="btn-close-settings">閉じる</button>
+      </div>
+
+      ${lastSettingsFeedback ? `<div class="feedback-banner" style="margin-bottom:8px;">${lastSettingsFeedback}</div>` : ""}
+
+      <section class="setting-section">
+        <h3 class="sub-heading">戦闘テンポ設定</h3>
+        <div class="setting-row">
+          <div>
+            <strong>基準の行動間隔</strong>
+            <div class="hint-text">1行動あたりのベース待ち時間（1x時）</div>
+          </div>
+          <select id="setting-base-tick" class="strategy-select">
+            <option value="1500" ${baseTickMs === 1500 ? "selected" : ""}>ゆったり (1.5秒)</option>
+            <option value="1200" ${baseTickMs === 1200 ? "selected" : ""}>標準 (1.2秒)</option>
+            <option value="900" ${baseTickMs === 900 ? "selected" : ""}>やや速め (0.9秒)</option>
+          </select>
+        </div>
+
+        <div class="setting-row">
+          <div>
+            <strong>SPD連動の戦闘間隔可変</strong>
+            <div class="hint-text">パーティのSPDが上がるほど周回テンポが速くなります（現在 ${delaySec}秒 / SPD補正 ×${spdFactor.toFixed(2)}）</div>
+          </div>
+          <button type="button" class="btn btn-small toggle-btn ${spdDynamic ? "active" : ""}" id="btn-toggle-spd-dynamic">
+            ${spdDynamic ? "ON" : "OFF"}
+          </button>
+        </div>
+
+        <div class="setting-row">
+          <div>
+            <strong>自動売却フィルター</strong>
+            <div class="hint-text">指定レアリティ以下のドロップを自動売却</div>
+          </div>
+          <select id="setting-autosell" class="strategy-select">
+            <option value="none" ${autoSell === "none" ? "selected" : ""}>オフ</option>
+            <option value="common" ${autoSell === "common" ? "selected" : ""}>コモン以下</option>
+            <option value="magic" ${autoSell === "magic" ? "selected" : ""}>マジック以下</option>
+            <option value="rare" ${autoSell === "rare" ? "selected" : ""}>レア以下</option>
+          </select>
+        </div>
+      </section>
+
+      <section class="setting-section">
+        <h3 class="sub-heading">デバッグモード（動作確認用）</h3>
+        <div class="setting-row">
+          <div>
+            <strong>デバッグモード</strong>
+            <div class="hint-text">ONにすると探索画面に8x倍速が追加され、テスト用コマンドが使えます</div>
+          </div>
+          <button type="button" class="btn btn-small toggle-btn ${debugMode ? "active" : ""}" id="btn-toggle-debug">
+            ${debugMode ? "ON" : "OFF"}
+          </button>
+        </div>
+
+        ${
+          debugMode
+            ? `
+          <div class="debug-grid">
+            <button type="button" class="btn btn-small" id="dbg-add-exp-100">全員 +100 EXP</button>
+            <button type="button" class="btn btn-small" id="dbg-add-exp-500">全員 +500 EXP</button>
+            <button type="button" class="btn btn-small" id="dbg-add-gold">所持金 +500 G</button>
+            <button type="button" class="btn btn-small" id="dbg-add-kills">討伐数 +5</button>
+            <button type="button" class="btn btn-small" id="dbg-drop-equip">ランダム装備生成</button>
+            <button type="button" class="btn btn-small" id="dbg-drop-crest">クレスト生成</button>
+            <button type="button" class="btn btn-small" id="dbg-mastery-exp">熟練度 +50 EXP</button>
+            <button type="button" class="btn btn-small" id="dbg-discover-dungeon">隠しダンジョン発見</button>
+          </div>
+        `
+            : ""
+        }
+      </section>
+
+      <section class="setting-section">
+        <h3 class="sub-heading">セーブデータ管理</h3>
+        <div class="setting-row">
+          <div>
+            <strong>データ初期化</strong>
+            <div class="hint-text">進行状況を消去し、主人公Lv.1からやり直します</div>
+          </div>
+          <button type="button" class="btn btn-small btn-danger" id="btn-modal-reset-save">初期化する</button>
+        </div>
+      </section>
+    </div>
+  `;
+
+  container.querySelector("#btn-close-settings").addEventListener("click", () => {
+    lastSettingsFeedback = "";
+    handlers.onClose();
+  });
+
+  container.querySelector("#setting-base-tick").addEventListener("change", (e) => {
+    lastSettingsFeedback = "基準の行動間隔を変更しました。";
+    handlers.onChangeBaseTickMs(Number(e.target.value));
+  });
+
+  container.querySelector("#btn-toggle-spd-dynamic").addEventListener("click", () => {
+    lastSettingsFeedback = `SPD連動テンポを ${!spdDynamic ? "ON" : "OFF"} にしました。`;
+    handlers.onToggleSpdDynamic();
+  });
+
+  container.querySelector("#setting-autosell").addEventListener("change", (e) => {
+    lastSettingsFeedback = "自動売却フィルターを更新しました。";
+    handlers.onChangeAutoSell(e.target.value);
+  });
+
+  container.querySelector("#btn-toggle-debug").addEventListener("click", () => {
+    lastSettingsFeedback = `デバッグモードを ${!debugMode ? "ON" : "OFF"} にしました。`;
+    handlers.onToggleDebugMode();
+  });
+
+  container.querySelector("#btn-modal-reset-save").addEventListener("click", () => {
+    handlers.onResetSave();
+  });
+
+  if (debugMode) {
+    container.querySelector("#dbg-add-exp-100").addEventListener("click", () => {
+      lastSettingsFeedback = handlers.onDebugAddExp(100);
+    });
+    container.querySelector("#dbg-add-exp-500").addEventListener("click", () => {
+      lastSettingsFeedback = handlers.onDebugAddExp(500);
+    });
+    container.querySelector("#dbg-add-gold").addEventListener("click", () => {
+      lastSettingsFeedback = handlers.onDebugAddGold(500);
+    });
+    container.querySelector("#dbg-add-kills").addEventListener("click", () => {
+      lastSettingsFeedback = handlers.onDebugAddKills(5);
+    });
+    container.querySelector("#dbg-drop-equip").addEventListener("click", () => {
+      lastSettingsFeedback = handlers.onDebugDropEquip();
+    });
+    container.querySelector("#dbg-drop-crest").addEventListener("click", () => {
+      lastSettingsFeedback = handlers.onDebugDropCrest();
+    });
+    container.querySelector("#dbg-mastery-exp").addEventListener("click", () => {
+      lastSettingsFeedback = handlers.onDebugAddMasteryExp(50);
+    });
+    container.querySelector("#dbg-discover-dungeon").addEventListener("click", () => {
+      lastSettingsFeedback = handlers.onDebugDiscoverDungeon();
+    });
+  }
+}

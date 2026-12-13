@@ -1,0 +1,1498 @@
+/**
+ * 自動周回＆手動コマンド対応バトルエンジン
+ * 行動タイムライン（CT）、状態異常管理＆REACTIONS連携、作戦AI、ドロップ・成長ループを担当
+ */
+
+import { getRegionById, getSpotById } from "../../data/regions.js";
+import { getEnemyById } from "../../data/enemies.js";
+import { getJobById } from "../../data/jobs.js";
+import { getSkillById, getStatusMeta, matchReaction, ELEMENT_LABELS } from "../../data/skills.js";
+import {
+  calculateCharacterStats,
+  getEquippedSkillIds,
+  getRequiredExp,
+  appendBattleLog,
+  saveState
+} from "../state.js";
+import { processActionTags, grantJobExp } from "./growthEngine.js";
+import { processBattleLoot } from "./lootEngine.js";
+import { addRegionContrib } from "./questEngine.js";
+
+const BASE_SPEED_MULTIPLIERS = [1, 2, 4];
+const DEBUG_SPEED_MULTIPLIERS = [1, 2, 4, 8];
+
+export class BattleEngine {
+  /**
+   * @param {object} state ゲーム状態
+   * @param {Function} onUpdate UI更新コールバック
+   */
+  constructor(state, onUpdate) {
+    this.state = state;
+    this.onUpdate = onUpdate;
+    this.timerId = null;
+    this.running = Boolean(state.settings?.autoBattleRunning);
+    this.speed = state.settings?.battleSpeed || 1;
+    this.controlMode = state.settings?.controlMode || "auto";
+
+    this.phase = "idle"; // idle | fighting | waiting_command | victory_wait | defeat_wait
+    this.mode = "field"; // field | dungeon
+    this.dungeonContext = null;
+    this.lastDiscovery = null;
+    this.pendingActorId = null;
+    this.selectedTargetId = null;
+    this.turn = 0;
+    this.allies = [];
+    this.enemies = [];
+    this.lastTickDelayMs = state.settings?.baseTickMs || 1200;
+    this.lastSpdFactor = 1.0;
+  }
+
+  /**
+   * 隠しスポット発見バナーを閉じる
+   */
+  clearDiscoveryBanner() {
+    this.lastDiscovery = null;
+    this._emit();
+  }
+
+  /**
+   * デバッグ用または直接呼び出しで未発見スポットを即時発見する
+   * @param {string} targetSpotId
+   * @param {string} message
+   * @returns {boolean}
+   */
+  unlockHiddenSpot(targetSpotId, message) {
+    const spot = getSpotById(targetSpotId);
+    if (!spot) return false;
+    if (!Array.isArray(this.state.unlockedSpots)) {
+      this.state.unlockedSpots = [];
+    }
+    if (this.state.unlockedSpots.includes(targetSpotId)) {
+      return false;
+    }
+    this.state.unlockedSpots.push(targetSpotId);
+    if (!Array.isArray(this.state.newUnlockedSpots)) {
+      this.state.newUnlockedSpots = [];
+    }
+    if (!this.state.newUnlockedSpots.includes(targetSpotId)) {
+      this.state.newUnlockedSpots.push(targetSpotId);
+    }
+    const text = message || `【新発見】《${spot.name}》が出現した！`;
+    this.lastDiscovery = {
+      spotId: targetSpotId,
+      spotName: spot.name,
+      message: text
+    };
+    appendBattleLog(this.state, `★ ${text}`, "discovery");
+    saveState(this.state);
+    this._emit();
+    return true;
+  }
+
+  /**
+   * 手動攻撃時のターゲット敵を切り替える
+   * @param {string} enemyId
+   */
+  selectTarget(enemyId) {
+    const target = this.enemies.find((e) => e.id === enemyId && e.hp > 0);
+    if (!target) return;
+    this.selectedTargetId = target.id;
+    this._emit();
+  }
+
+  /**
+   * 自動周回を開始する
+   */
+  start() {
+    this.running = true;
+    this.state.settings.autoBattleRunning = true;
+    if (this.allies.length === 0 || this.enemies.length === 0) {
+      this.startNewBattle();
+    }
+    this._scheduleNextTick();
+    this._emit();
+  }
+
+  /**
+   * 自動周回を一時停止する
+   */
+  stop() {
+    this.running = false;
+    this.state.settings.autoBattleRunning = false;
+    this._clearTimer();
+    saveState(this.state);
+    this._emit();
+  }
+
+  /**
+   * 実行状態を切り替える
+   */
+  toggleRunning() {
+    if (this.running) {
+      this.stop();
+    } else {
+      this.start();
+    }
+  }
+
+  /**
+   * オート／手動コマンド操作を切り替える
+   * @param {"auto"|"manual"} mode
+   */
+  setControlMode(mode) {
+    if (mode !== "auto" && mode !== "manual") return;
+    this.controlMode = mode;
+    this.state.settings.controlMode = mode;
+
+    // 手動待機中にオートへ戻した場合は待機中アクターをAIで即実行する
+    if (mode === "auto" && this.phase === "waiting_command") {
+      const pending = this.allies.find((a) => a.id === this.pendingActorId && a.hp > 0);
+      this.pendingActorId = null;
+      this.phase = "fighting";
+      if (pending) {
+        const aliveEnemies = this.enemies.filter((e) => e.hp > 0);
+        if (aliveEnemies.length > 0) {
+          this._executeAllyAction(pending, aliveEnemies);
+          this._checkBattleEnd();
+        }
+      }
+      if (this.running) {
+        this._scheduleNextTick(this.phase === "victory_wait" || this.phase === "defeat_wait");
+      }
+    }
+
+    saveState(this.state);
+    this._emit();
+  }
+
+  /**
+   * 戦闘速度を変更する（通常 1 / 2 / 4、デバッグ時 8 も可）
+   * @param {number} speed
+   */
+  setSpeed(speed) {
+    const allowed = this.state.settings?.debugMode
+      ? DEBUG_SPEED_MULTIPLIERS
+      : BASE_SPEED_MULTIPLIERS;
+    if (!allowed.includes(speed)) return;
+    this.speed = speed;
+    this.state.settings.battleSpeed = speed;
+    this._computeNextDelayMs(false);
+    saveState(this.state);
+    if (this.running && this.phase !== "waiting_command") {
+      this._scheduleNextTick();
+    }
+    this._emit();
+  }
+
+  /**
+   * 設定画面での変更（基準間隔・SPD可変・デバッグモード）を反映する
+   */
+  applySettings() {
+    if (!this.state.settings?.debugMode && this.speed > 4) {
+      this.speed = 4;
+      this.state.settings.battleSpeed = 4;
+    }
+    this._computeNextDelayMs(false);
+    saveState(this.state);
+    if (this.running && this.phase !== "waiting_command") {
+      this._scheduleNextTick();
+    }
+    this._emit();
+  }
+
+  /**
+   * キャラクターの作戦AIを更新する
+   * @param {string} charId
+   * @param {string} strategy
+   */
+  setCharacterStrategy(charId, strategy) {
+    const member = this.state.party.find((c) => c.id === charId);
+    if (!member) return;
+    member.aiStrategy = strategy;
+    const runtimeAlly = this.allies.find((a) => a.id === charId);
+    if (runtimeAlly) {
+      runtimeAlly.aiStrategy = strategy;
+    }
+    saveState(this.state);
+    this._emit();
+  }
+
+  /**
+   * 狩場を移動して新しい戦闘を開始する
+   * @param {string} regionId
+   * @param {string} spotId
+   */
+  changeSpot(regionId, spotId) {
+    const spot = getSpotById(spotId);
+    if (!spot) return;
+    this.state.currentRegionId = regionId;
+    this.state.currentSpotId = spotId;
+    this.pendingActorId = null;
+    saveState(this.state);
+    appendBattleLog(this.state, `移動：『${spot.name}』へ到着した。`, "system");
+    this.startNewBattle();
+    if (this.running) {
+      this._scheduleNextTick();
+    }
+  }
+
+  /**
+   * 装備変更・転職・仲間加入後に戦闘中味方を最新化する
+   */
+  syncParty() {
+    const updatedAllies = [];
+    for (const char of this.state.party) {
+      const existing = this.allies.find((a) => a.id === char.id);
+      const stats = calculateCharacterStats(char);
+      const job = getJobById(char.jobId);
+      const skills = [...(job ? job.fixed_skills : []), ...getEquippedSkillIds(char)];
+
+      if (existing) {
+        const hpRatio = existing.maxHp > 0 ? existing.hp / existing.maxHp : 1;
+        const mpRatio = existing.maxMp > 0 ? existing.mp / existing.maxMp : 1;
+        existing.row = char.row;
+        existing.jobName = job ? job.name : "冒険者";
+        existing.level = char.level;
+        existing.aiStrategy = char.aiStrategy;
+        existing.stats = stats;
+        existing.maxHp = stats.HP;
+        existing.hp = Math.min(stats.HP, Math.max(existing.hp > 0 ? 1 : 0, Math.round(stats.HP * hpRatio)));
+        existing.maxMp = stats.MP;
+        existing.mp = Math.min(stats.MP, Math.round(stats.MP * mpRatio));
+        existing.skills = skills;
+        updatedAllies.push(existing);
+      } else {
+        // 新加入メンバーを即座に戦闘へ合流させる
+        updatedAllies.push(this._createAllyRuntime(char));
+      }
+    }
+    this.allies = updatedAllies;
+    this._emit();
+  }
+
+  /**
+   * 手動ダンジョン内の戦闘を開始する（HP/MP引き継ぎ・常に手動コマンド）
+   * @param {object} options
+   */
+  startDungeonBattle(options) {
+    this._clearTimer();
+    this.mode = "dungeon";
+    this.dungeonContext = options;
+    this.state.battleCount += 1;
+    this.turn = 0;
+    this.phase = "fighting";
+    this.pendingActorId = null;
+
+    this.allies = this.state.party.map((char) => {
+      const runtime = this._createAllyRuntime(char);
+      const savedRes = options.partyResources?.[char.id];
+      if (savedRes) {
+        runtime.hp = Math.min(runtime.maxHp, Math.max(1, savedRes.hp));
+        runtime.mp = Math.min(runtime.maxMp, Math.max(0, savedRes.mp));
+      }
+      return runtime;
+    });
+
+    const isBoss = Boolean(options.isBoss);
+    const count = isBoss ? 1 : this._rollEnemyCount(Boolean(options.isElite));
+    const templates = [];
+
+    if (isBoss) {
+      templates.push(getEnemyById(options.enemyId) || getEnemyById("boss_chapel_warden"));
+    } else {
+      for (let i = 0; i < count; i++) {
+        if (i === 0 && options.enemyId) {
+          templates.push(getEnemyById(options.enemyId) || this._pickEnemyFromSpot(options.spot));
+        } else {
+          templates.push(this._pickEnemyFromSpot(options.spot));
+        }
+      }
+    }
+
+    this.enemies = this._instantiateEnemies(templates, {
+      idPrefix: "dg",
+      isElite: Boolean(options.isElite),
+      isBoss
+    });
+    this.selectedTargetId = this.enemies[0]?.id || null;
+
+    const enemySummary =
+      this.enemies.length === 1
+        ? `${this.enemies[0].name}(Lv.${this.enemies[0].level})`
+        : `${this.enemies.map((e) => e.name).join("・")}（${this.enemies.length}体）`;
+
+    appendBattleLog(
+      this.state,
+      `--- [ダンジョン戦] ${enemySummary} が立ちはだかった！ ---`,
+      isBoss ? "warning" : "system"
+    );
+
+    this.running = true;
+    this._scheduleNextTick();
+    this._emit();
+  }
+
+  /**
+   * ダンジョンモードを終了してフィールド自動周回モードへ戻る
+   */
+  exitDungeonMode() {
+    this._clearTimer();
+    this.mode = "field";
+    this.dungeonContext = null;
+    this.pendingActorId = null;
+    this.phase = "idle";
+  }
+
+  /**
+   * 手動コマンド待機中の味方にスキルまたはダンジョンポーションを実行させる
+   * @param {string} skillId
+   */
+  submitManualCommand(skillId) {
+    if (this.phase !== "waiting_command" || !this.pendingActorId) return;
+    const actor = this.allies.find((a) => a.id === this.pendingActorId && a.hp > 0);
+    if (!actor) return;
+
+    // ダンジョン戦闘中のポーション使用
+    if (skillId === "item_potion") {
+      const potionsRef = this.dungeonContext?.potionsRef;
+      if (!potionsRef || potionsRef.count <= 0) return;
+
+      // 最もHP割合が低い生存味方を回復
+      const aliveAllies = this.allies.filter((a) => a.hp > 0);
+      const target =
+        [...aliveAllies].sort((a, b) => a.hp / a.maxHp - b.hp / b.maxHp)[0] || actor;
+      potionsRef.count -= 1;
+      const healAmt = Math.round(target.maxHp * 0.5);
+      const before = target.hp;
+      target.hp = Math.min(target.maxHp, target.hp + healAmt);
+      appendBattleLog(
+        this.state,
+        `🧪 ${actor.name} はポーションを使った！ ${target.name} のHPが ${target.hp - before} 回復（残:${potionsRef.count}）`,
+        "heal"
+      );
+
+      this.pendingActorId = null;
+      this.phase = "fighting";
+      this._tickDownStatuses(actor);
+      if (this.running) {
+        this._scheduleNextTick(false);
+      }
+      this._emit();
+      return;
+    }
+
+    const skill = getSkillById(skillId);
+    if (!skill || actor.mp < (skill.mp_cost || 0)) return;
+
+    this.pendingActorId = null;
+    this.phase = "fighting";
+
+    const aliveEnemies = this.enemies.filter((e) => e.hp > 0);
+    if (aliveEnemies.length > 0) {
+      this._executeAllyAction(actor, aliveEnemies, skill);
+      this._checkBattleEnd();
+    }
+    if (this.running) {
+      this._scheduleNextTick(this.phase === "victory_wait" || this.phase === "defeat_wait");
+    }
+    this._emit();
+  }
+
+  /**
+   * セーブデータ初期化後にエンジン状態をリセットする
+   * @param {object} newState
+   */
+  reset(newState) {
+    this._clearTimer();
+    this.state = newState;
+    this.mode = "field";
+    this.dungeonContext = null;
+    this.lastDiscovery = null;
+    this.running = Boolean(newState.settings?.autoBattleRunning);
+    this.speed = newState.settings?.battleSpeed || 1;
+    this.controlMode = newState.settings?.controlMode || "auto";
+    this.phase = "idle";
+    this.pendingActorId = null;
+    this.allies = [];
+    this.enemies = [];
+    if (this.running) {
+      this.start();
+    } else {
+      this.startNewBattle();
+      this._emit();
+    }
+  }
+
+  /**
+   * 新しい戦闘を開始する（1戦ごとにパーティHP/MP・状態異常はリセット）
+   */
+  startNewBattle() {
+    this.state.battleCount += 1;
+    this.turn = 0;
+    this.phase = "fighting";
+    this.pendingActorId = null;
+
+    const spot = getSpotById(this.state.currentSpotId);
+    const count = this._rollEnemyCount(false);
+    const templates = [];
+    for (let i = 0; i < count; i++) {
+      templates.push(this._pickEnemyFromSpot(spot));
+    }
+
+    this.allies = this.state.party.map((char) => this._createAllyRuntime(char));
+    this.enemies = this._instantiateEnemies(templates, {
+      idPrefix: "fld",
+      isElite: false,
+      isBoss: false
+    });
+    this.selectedTargetId = this.enemies[0]?.id || null;
+
+    const spotName = spot ? spot.name : "未知の街道";
+    const enemySummary =
+      this.enemies.length === 1
+        ? `${this.enemies[0].name}(Lv.${this.enemies[0].level})`
+        : `${this.enemies.map((e) => e.name).join("・")}（${this.enemies.length}体）`;
+
+    appendBattleLog(
+      this.state,
+      `--- [第${this.state.battleCount}戦] ${spotName}：${enemySummary} が現れた！ ---`,
+      "system"
+    );
+    this._emit();
+  }
+
+  /**
+   * PT人数+1体（上限4体）までの範囲で敵出現数を抽選する
+   * @param {boolean} isElite
+   * @returns {number}
+   */
+  _rollEnemyCount(isElite = false) {
+    const maxCount = Math.max(1, Math.min(4, (this.state.party?.length || 1) + 1));
+    if (maxCount <= 1) return 1;
+    if (maxCount === 2) {
+      if (isElite) return 2;
+      return Math.random() < 0.62 ? 1 : 2;
+    }
+
+    const minCount = isElite ? 2 : 1;
+    const weights = [];
+    for (let n = minCount; n <= maxCount; n++) {
+      const w = n === 1 ? 25 : n === maxCount ? 30 : 40;
+      weights.push({ n, w });
+    }
+    const total = weights.reduce((s, e) => s + e.w, 0);
+    let roll = Math.random() * total;
+    for (const entry of weights) {
+      roll -= entry.w;
+      if (roll <= 0) return entry.n;
+    }
+    return minCount;
+  }
+
+  /**
+   * 敵テンプレート配列からランタイム敵ユニットを生成する（同種複数時はA/B/Cを付与）
+   * @param {Array<object>} templates
+   * @param {{ idPrefix: string, isElite: boolean, isBoss: boolean }} options
+   * @returns {Array<object>}
+   */
+  _instantiateEnemies(templates, options) {
+    const countsByTemplate = {};
+    for (const t of templates) {
+      countsByTemplate[t.id] = (countsByTemplate[t.id] || 0) + 1;
+    }
+    const seenByTemplate = {};
+    const letters = ["A", "B", "C", "D", "E"];
+    const eliteMult = options.isElite ? 1.2 : 1.0;
+
+    return templates.map((template, index) => {
+      const idx = seenByTemplate[template.id] || 0;
+      seenByTemplate[template.id] = idx + 1;
+      const suffix = countsByTemplate[template.id] > 1 ? letters[idx] || String(idx + 1) : "";
+      const baseName = options.isElite ? `強敵・${template.name}` : template.name;
+      const maxHp = Math.round(template.stats.HP * eliteMult);
+      const eStats = {
+        ...template.stats,
+        HP: maxHp,
+        ATK: Math.round(template.stats.ATK * eliteMult),
+        MATK: Math.round(template.stats.MATK * eliteMult),
+        critRate: 5 + template.stats.TEC * 0.2,
+        critMult: 1.5
+      };
+
+      return {
+        id: `${template.id}_${options.idPrefix}_${this.state.battleCount}_${index}`,
+        templateId: template.id,
+        name: `${baseName}${suffix}`,
+        side: "enemy",
+        isBoss: Boolean(options.isBoss || template.is_boss),
+        level: template.level,
+        element: template.element,
+        weaknesses: template.weaknesses || [],
+        resistances: template.resistances || [],
+        stats: eStats,
+        hp: maxHp,
+        maxHp,
+        mp: eStats.MP,
+        maxMp: eStats.MP,
+        ct: index * 8,
+        statuses: [],
+        charging: false,
+        chargeTurnCount: 0,
+        chargeInterval: template.charge_interval || 3,
+        chargeSkillId: template.charge_skill_id || null,
+        chargeWarning: template.charge_warning || "",
+        exp: Math.round((template.exp || 20) * eliteMult),
+        gold: Math.round((template.gold || 10) * eliteMult),
+        equip_drop_rate: options.isBoss
+          ? 1.0
+          : (template.equip_drop_rate || 0.2) + (options.isElite ? 0.2 : 0),
+        material_drops: template.material_drops || [],
+        skills: template.skills || ["skill_enemy_tackle"]
+      };
+    });
+  }
+
+  /**
+   * 味方ランタイムユニットを生成する
+   * @param {object} char
+   * @returns {object}
+   */
+  _createAllyRuntime(char) {
+    const stats = calculateCharacterStats(char);
+    const job = getJobById(char.jobId);
+    return {
+      id: char.id,
+      name: char.name,
+      side: "ally",
+      row: char.row,
+      jobName: job ? job.name : "冒険者",
+      level: char.level,
+      aiStrategy: char.aiStrategy,
+      stats,
+      hp: stats.HP,
+      maxHp: stats.HP,
+      mp: stats.MP,
+      maxMp: stats.MP,
+      ct: 0,
+      statuses: [],
+      defending: false,
+      skills: [...(job ? job.fixed_skills : []), ...getEquippedSkillIds(char)]
+    };
+  }
+
+  /**
+   * タイマー1ティックごとの処理
+   */
+  _tick() {
+    if (!this.running) return;
+    if (this.phase === "waiting_command") return;
+
+    if (this.phase === "victory_wait" || this.phase === "defeat_wait") {
+      this.startNewBattle();
+      this._scheduleNextTick();
+      return;
+    }
+
+    if (this.phase !== "fighting") {
+      this.startNewBattle();
+      this._scheduleNextTick();
+      return;
+    }
+
+    const aliveAllies = this.allies.filter((u) => u.hp > 0);
+    const aliveEnemies = this.enemies.filter((u) => u.hp > 0);
+    if (aliveAllies.length === 0 || aliveEnemies.length === 0) {
+      this._scheduleNextTick();
+      return;
+    }
+
+    const actor = this._advanceTimeline([...aliveAllies, ...aliveEnemies]);
+    if (!actor) {
+      this._scheduleNextTick();
+      return;
+    }
+
+    this.turn += 1;
+
+    // 行動開始時の状態異常処理（炎上・スタン等）
+    const canAct = this._processTurnStartStatuses(actor);
+    if (this._checkBattleEnd()) {
+      this._scheduleNextTick(true);
+      this._emit();
+      return;
+    }
+
+    if (!canAct) {
+      this._tickDownStatuses(actor);
+      this._scheduleNextTick();
+      this._emit();
+      return;
+    }
+
+    if (actor.side === "ally") {
+      if (this.mode === "dungeon" || this.controlMode === "manual") {
+        this.phase = "waiting_command";
+        this.pendingActorId = actor.id;
+        this._emit();
+        return;
+      }
+      this._executeAllyAction(actor, aliveEnemies);
+    } else {
+      this._executeEnemyAction(actor, aliveAllies);
+    }
+
+    const ended = this._checkBattleEnd();
+    this._scheduleNextTick(ended);
+    this._emit();
+  }
+
+  /**
+   * 勝敗判定を行い、終了していれば勝利/敗北処理を呼ぶ
+   * @returns {boolean} 戦闘が終了したか
+   */
+  _checkBattleEnd() {
+    if (this.enemies.every((e) => e.hp <= 0)) {
+      this._handleVictory();
+      return true;
+    }
+    if (this.allies.every((a) => a.hp <= 0)) {
+      this._handleDefeat();
+      return true;
+    }
+    return false;
+  }
+
+  /**
+   * 行動タイムラインを進め、次に行動するユニットを返す
+   * @param {Array} units
+   * @returns {object|null}
+   */
+  _advanceTimeline(units) {
+    let guard = 0;
+    while (guard < 100) {
+      guard += 1;
+      const ready = units.filter((u) => u.ct >= 100);
+      if (ready.length > 0) {
+        ready.sort((a, b) => b.ct - a.ct || b.stats.SPD - a.stats.SPD);
+        const actor = ready[0];
+        actor.ct -= 100;
+        return actor;
+      }
+      for (const u of units) {
+        const statuses = u.statuses || [];
+        let spdMult = 1.0;
+        if (statuses.some((s) => s.id === "freeze")) spdMult *= 0.7;
+        if (statuses.some((s) => s.id === "slow")) spdMult *= 0.75;
+        u.ct += Math.max(1, Math.floor(u.stats.SPD * spdMult));
+      }
+    }
+    return units[0] || null;
+  }
+
+  /**
+   * 行動開始時の状態異常を処理する
+   * @param {object} unit
+   * @returns {boolean} 行動可能かどうか
+   */
+  _processTurnStartStatuses(unit) {
+    if (unit.side === "ally") {
+      unit.defending = false;
+    }
+    const burn = (unit.statuses || []).find((s) => s.id === "burn");
+    if (burn && unit.hp > 0) {
+      const burnDmg = Math.max(3, Math.round(unit.maxHp * 0.06));
+      unit.hp = Math.max(0, unit.hp - burnDmg);
+      appendBattleLog(
+        this.state,
+        `🔥 ${unit.name} は炎上で ${burnDmg} のダメージを受けた！（残HP:${unit.hp}）`,
+        "enemy"
+      );
+      if (unit.hp <= 0) {
+        return false;
+      }
+    }
+
+    const poison = (unit.statuses || []).find((s) => s.id === "poison");
+    if (poison && unit.hp > 0) {
+      const poisonDmg = Math.max(3, Math.round(unit.maxHp * 0.05));
+      unit.hp = Math.max(0, unit.hp - poisonDmg);
+      appendBattleLog(
+        this.state,
+        `☠ ${unit.name} は毒で ${poisonDmg} のダメージを受けた！（残HP:${unit.hp}）`,
+        "enemy"
+      );
+      if (unit.hp <= 0) {
+        return false;
+      }
+    }
+
+    const stun = (unit.statuses || []).find((s) => s.id === "stun");
+    if (stun) {
+      appendBattleLog(
+        this.state,
+        `💫 ${unit.name} はスタンしていて動けない！`,
+        "system"
+      );
+      return false;
+    }
+
+    return true;
+  }
+
+  /**
+   * 行動終了時に持続ターンを1減少させて期限切れを解除する
+   * @param {object} unit
+   */
+  _tickDownStatuses(unit) {
+    if (!Array.isArray(unit.statuses) || unit.statuses.length === 0) return;
+    const remaining = [];
+    for (const s of unit.statuses) {
+      const nextDur = s.duration - 1;
+      if (nextDur > 0) {
+        remaining.push({ ...s, duration: nextDur });
+      } else {
+        const meta = getStatusMeta(s.id);
+        appendBattleLog(
+          this.state,
+          `${unit.name} の【${meta ? meta.name : s.id}】が解除された。`,
+          "system"
+        );
+      }
+    }
+    unit.statuses = remaining;
+  }
+
+  /**
+   * 対象の状態異常とスキルのタグから発動するREACTIONSを検索する
+   * @param {object} target
+   * @param {object} skill
+   * @returns {object|null}
+   */
+  _findReaction(target, skill) {
+    return matchReaction(target, skill);
+  }
+
+  /**
+   * スキルによる状態異常付与を試みる
+   * @param {object} actor
+   * @param {object} target
+   * @param {object} skill
+   */
+  _tryApplyStatus(actor, target, skill) {
+    if (!skill.apply_status || target.hp <= 0) return;
+    const { id, chance, duration } = skill.apply_status;
+    const tecBonus = Math.min(0.15, ((actor.stats?.TEC || 10) - 10) * 0.005);
+    const finalChance = Math.min(0.98, chance + Math.max(0, tecBonus));
+
+    if (Math.random() < finalChance) {
+      this._applyStatusToUnit(target, id, duration || 2);
+    }
+  }
+
+  /**
+   * ユニットに状態異常を付与（または持続延長）してログを出力する
+   * @param {object} unit
+   * @param {string} statusId
+   * @param {number} duration
+   */
+  _applyStatusToUnit(unit, statusId, duration) {
+    if (!Array.isArray(unit.statuses)) {
+      unit.statuses = [];
+    }
+    const existing = unit.statuses.find((s) => s.id === statusId);
+    if (existing) {
+      existing.duration = Math.max(existing.duration, duration);
+    } else {
+      unit.statuses.push({ id: statusId, duration });
+    }
+    const meta = getStatusMeta(statusId);
+    appendBattleLog(
+      this.state,
+      `${meta ? meta.icon : ""} ${unit.name} は【${meta ? meta.name : statusId}】状態になった！（${duration}T）`,
+      "system"
+    );
+  }
+
+  /**
+   * 味方の行動を実行する（自動AIまたは手動選択スキル）
+   * @param {object} actor
+   * @param {Array} aliveEnemies
+   * @param {object|null} [forcedSkill]
+   */
+  _executeAllyAction(actor, aliveEnemies, forcedSkill = null) {
+    const skill = forcedSkill || this._chooseAllySkill(actor, aliveEnemies);
+    if (!skill) return;
+
+    if (skill.mp_cost > 0) {
+      actor.mp = Math.max(0, actor.mp - skill.mp_cost);
+    }
+
+    const charModel = this.state.party.find((c) => c.id === actor.id);
+
+    // 防御スキルの処理
+    if (skill.is_defend) {
+      actor.defending = true;
+      actor.mp = Math.min(actor.maxMp, actor.mp + (skill.mp_recover || 4));
+      if (charModel) {
+        processActionTags(this.state, charModel, skill.tags || [], 2);
+      }
+      appendBattleLog(
+        this.state,
+        `🛡 ${actor.name} は身を固めて防御した！（被ダメ半減・MP+${skill.mp_recover || 4}）`,
+        "heal"
+      );
+      this._tickDownStatuses(actor);
+      return;
+    }
+
+    // 自己回復スキルの処理
+    if (skill.is_heal) {
+      const healAmount = Math.max(
+        1,
+        Math.round(actor.stats.MATK * (skill.heal_rate || 1.0) + actor.maxHp * (skill.hp_pct_heal || 0))
+      );
+      const beforeHp = actor.hp;
+      actor.hp = Math.min(actor.maxHp, actor.hp + healAmount);
+      const actualHeal = actor.hp - beforeHp;
+
+      if (skill.mp_recover) {
+        actor.mp = Math.min(actor.maxMp, actor.mp + skill.mp_recover);
+      }
+      if (charModel) {
+        processActionTags(this.state, charModel, skill.tags || [], 4);
+      }
+      appendBattleLog(
+        this.state,
+        `${actor.name} の【${skill.name}】！ HPが ${actualHeal} 回復した（${actor.hp}/${actor.maxHp}）`,
+        "heal"
+      );
+      this._tickDownStatuses(actor);
+      return;
+    }
+
+    const target = this._pickAllyTarget(aliveEnemies, skill, Boolean(forcedSkill));
+    const reaction = this._findReaction(target, skill);
+    const result = this._calculateDamage(actor, target, skill, reaction);
+    target.hp = Math.max(0, target.hp - result.damage);
+
+    const mpGain = (skill.mp_recover || 0) + 1;
+    actor.mp = Math.min(actor.maxMp, actor.mp + mpGain);
+
+    // 行動タグ＋装備武器タグで熟練度EXPを加算
+    if (charModel) {
+      const weaponTags = charModel.equipment?.main_weapon?.tags || [];
+      const combinedTags = Array.from(new Set([...(skill.tags || []), ...weaponTags]));
+      processActionTags(this.state, charModel, combinedTags, 3);
+      actor.stats = calculateCharacterStats(charModel);
+    }
+
+    const critText = result.isCrit ? "【会心!】" : "";
+    const elemTag =
+      skill.element && skill.element !== "none"
+        ? `[${ELEMENT_LABELS[skill.element] || skill.element}]`
+        : "";
+
+    if (reaction) {
+      if (reaction.consume_status && reaction.required_status) {
+        target.statuses = (target.statuses || []).filter(
+          (s) => s.id !== reaction.required_status
+        );
+      }
+      if (reaction.cancel_boss_charge && target.charging) {
+        target.charging = false;
+        target.chargeTurnCount = 0;
+        appendBattleLog(
+          this.state,
+          `${reaction.icon || "⚡"}【ブレイク成功！】${reaction.name} で ${target.name} の大技チャージを強制キャンセルした！`,
+          "reaction"
+        );
+      }
+
+      appendBattleLog(
+        this.state,
+        `${reaction.icon || "⚡"}【連携発動：${reaction.name}】${actor.name} の【${skill.name}】！ ${critText}${target.name} に ${result.damage} ダメージ！（残HP:${target.hp}）`,
+        "reaction"
+      );
+
+      if (target.hp > 0 && reaction.apply_stun_turns > 0) {
+        this._applyStatusToUnit(target, "stun", reaction.apply_stun_turns);
+      }
+      if (target.hp > 0 && reaction.apply_status) {
+        this._applyStatusToUnit(target, reaction.apply_status.id, reaction.apply_status.duration || 2);
+      }
+
+      // 周囲拡散（広域麻痺・烈火拡散・猛毒爆破など）
+      if (reaction.splash_ratio > 0) {
+        const others = aliveEnemies.filter((e) => e.id !== target.id && e.hp > 0);
+        if (others.length > 0) {
+          const splashDmg = Math.max(1, Math.round(result.damage * reaction.splash_ratio));
+          for (const other of others) {
+            other.hp = Math.max(0, other.hp - splashDmg);
+            if (other.hp > 0 && reaction.splash_status) {
+              this._applyStatusToUnit(
+                other,
+                reaction.splash_status.id,
+                reaction.splash_status.duration || 2
+              );
+            }
+          }
+          appendBattleLog(
+            this.state,
+            `↳ ${reaction.name} の余波が周囲 ${others.length}体 に広がり、各 ${splashDmg} ダメージ！`,
+            "reaction"
+          );
+        }
+      }
+
+      // デバフ数に応じた追加連撃（急所連撃）
+      if (target.hp > 0 && reaction.extra_hits_per_debuff > 0) {
+        const debuffCount = (target.statuses || []).length;
+        const extraHits = Math.min(
+          reaction.max_extra_hits || 3,
+          debuffCount * reaction.extra_hits_per_debuff
+        );
+        if (extraHits > 0) {
+          let totalExtraDmg = 0;
+          let actualHits = 0;
+          for (let h = 0; h < extraHits; h++) {
+            if (target.hp <= 0) break;
+            const hitSkill = { ...skill, power_rate: (skill.power_rate || 1.0) * 0.55 };
+            const hitRes = this._calculateDamage(actor, target, hitSkill, null);
+            target.hp = Math.max(0, target.hp - hitRes.damage);
+            totalExtraDmg += hitRes.damage;
+            actualHits += 1;
+          }
+          if (actualHits > 0) {
+            appendBattleLog(
+              this.state,
+              `↳ 弱点連撃 ${actualHits}ヒット！ ${target.name} に計 ${totalExtraDmg} 追加ダメージ！（残HP:${target.hp}）`,
+              "reaction"
+            );
+          }
+        }
+      }
+    } else {
+      appendBattleLog(
+        this.state,
+        `${actor.name} の${elemTag}【${skill.name}】！ ${critText}${target.name} に ${result.damage} ダメージ！（残HP:${target.hp}）`,
+        "player"
+      );
+    }
+
+    // 状態異常付与判定
+    this._tryApplyStatus(actor, target, skill);
+
+    // 装備OP「連撃手」などによる追撃判定
+    const followUpPct = actor.stats.followUpPct || 0;
+    if (target.hp > 0 && followUpPct > 0 && Math.random() * 100 < followUpPct) {
+      const followSkill = { ...skill, power_rate: (skill.power_rate || 1.0) * 0.55 };
+      const followRes = this._calculateDamage(actor, target, followSkill, null);
+      target.hp = Math.max(0, target.hp - followRes.damage);
+      appendBattleLog(
+        this.state,
+        `↳ ${actor.name} の追撃！ ${target.name} に ${followRes.damage} ダメージ！（残HP:${target.hp}）`,
+        "player"
+      );
+    }
+
+    // ターゲット中の敵が倒れたら次の生存敵へ自動切替
+    if (!this.enemies.some((e) => e.id === this.selectedTargetId && e.hp > 0)) {
+      const nextAlive = this.enemies.find((e) => e.hp > 0);
+      this.selectedTargetId = nextAlive ? nextAlive.id : null;
+    }
+
+    this._tickDownStatuses(actor);
+  }
+
+  /**
+   * 複数敵の中から攻撃対象を選定する（手動は選択ターゲット、オートは連携・未状態異常・低HP優先）
+   * @param {Array<object>} aliveEnemies
+   * @param {object} skill
+   * @param {boolean} isManual
+   * @returns {object}
+   */
+  _pickAllyTarget(aliveEnemies, skill, isManual) {
+    if (isManual) {
+      const chosen = aliveEnemies.find((e) => e.id === this.selectedTargetId);
+      if (chosen) return chosen;
+    }
+
+    // リアクション起爆できる敵がいれば最優先
+    const reactionTarget = aliveEnemies.find((e) => this._findReaction(e, skill) !== null);
+    if (reactionTarget) return reactionTarget;
+
+    // 状態異常付与スキルならまだその状態異常が付いていない敵を優先
+    if (skill.apply_status) {
+      const unStatused = aliveEnemies.find(
+        (e) => !(e.statuses || []).some((st) => st.id === skill.apply_status.id)
+      );
+      if (unStatused) return unStatused;
+    }
+
+    // 残HPが最も少ない敵から集中撃破
+    return [...aliveEnemies].sort((a, b) => a.hp - b.hp)[0] || aliveEnemies[0];
+  }
+
+  /**
+   * 敵の行動を実行する（ボス大技予兆・チャージ技・全体攻撃に対応）
+   * @param {object} actor
+   * @param {Array} aliveAllies
+   */
+  _executeEnemyAction(actor, aliveAllies) {
+    let skill = null;
+
+    // すでに予兆チャージ中なら大技を発動
+    if (actor.charging && actor.chargeSkillId) {
+      skill = getSkillById(actor.chargeSkillId) || getSkillById("skill_enemy_tackle");
+      actor.charging = false;
+      actor.chargeTurnCount = 0;
+      appendBattleLog(
+        this.state,
+        `💥 ${actor.name} の大技【${skill.name}】が炸裂した！`,
+        "warning"
+      );
+    } else {
+      // ボスの大技予兆カウント判定
+      if (actor.isBoss && actor.chargeSkillId) {
+        actor.chargeTurnCount = (actor.chargeTurnCount || 0) + 1;
+        if (actor.chargeTurnCount >= (actor.chargeInterval || 3)) {
+          actor.charging = true;
+          appendBattleLog(
+            this.state,
+            `⚠️【大技予兆】${actor.chargeWarning}`,
+            "warning"
+          );
+          this._tickDownStatuses(actor);
+          return;
+        }
+      }
+
+      const availableSkills = (actor.skills || [])
+        .map((id) => getSkillById(id))
+        .filter((s) => s && s.type === "active" && actor.mp >= (s.mp_cost || 0));
+
+      skill =
+        availableSkills.length > 0
+          ? availableSkills[Math.floor(Math.random() * availableSkills.length)]
+          : getSkillById("skill_enemy_tackle");
+    }
+
+    if (skill.mp_cost > 0) {
+      actor.mp = Math.max(0, actor.mp - skill.mp_cost);
+    }
+
+    // 全体攻撃または単体攻撃
+    const targets =
+      skill.target === "all"
+        ? aliveAllies
+        : [
+            (() => {
+              const frontAllies = aliveAllies.filter((a) => a.row === "front");
+              const pool = frontAllies.length > 0 ? frontAllies : aliveAllies;
+              return pool[Math.floor(Math.random() * pool.length)];
+            })()
+          ];
+
+    for (const target of targets) {
+      const result = this._calculateDamage(actor, target, skill, null);
+      const defendMult = target.defending ? 0.5 : 1.0;
+      const finalDmg = Math.max(1, Math.round(result.damage * defendMult));
+      target.hp = Math.max(0, target.hp - finalDmg);
+
+      const critText = result.isCrit ? "【痛恨!】" : "";
+      const defText = target.defending ? "[防御軽減]" : "";
+      appendBattleLog(
+        this.state,
+        `${actor.name} の【${skill.name}】！ ${critText}${defText}${target.name} に ${finalDmg} ダメージ！（残HP:${target.hp}/${target.maxHp}）`,
+        "enemy"
+      );
+      this._tryApplyStatus(actor, target, skill);
+    }
+
+    this._tickDownStatuses(actor);
+  }
+
+  /**
+   * 作戦AIに基づく味方スキル選択（状態異常起点・起爆連携に対応）
+   * @param {object} actor
+   * @param {Array} aliveEnemies
+   * @returns {object}
+   */
+  _chooseAllySkill(actor, aliveEnemies) {
+    const basicAttack = getSkillById("skill_basic_attack");
+    const activeSkills = (actor.skills || [])
+      .map((id) => getSkillById(id))
+      .filter((s) => s && s.type === "active" && actor.mp >= (s.mp_cost || 0));
+
+    const healSkills = activeSkills.filter((s) => s.is_heal);
+    const attackSkills = activeSkills.filter((s) => !s.is_heal && !s.is_defend);
+
+    // 複数敵の誰かに起爆できるスキルがあれば取得
+    const reactionSkill = attackSkills.find((s) =>
+      aliveEnemies.some((e) => this._findReaction(e, s) !== null)
+    );
+    const anyEnemyNeedsStatus = (skill) =>
+      skill.apply_status &&
+      aliveEnemies.some((e) => !(e.statuses || []).some((st) => st.id === skill.apply_status.id));
+
+    if (actor.aiStrategy === "combo") {
+      if (actor.hp <= actor.maxHp * 0.3 && healSkills.length > 0) {
+        return healSkills[0];
+      }
+      // 1. 起爆可能なら最優先
+      if (reactionSkill) {
+        return reactionSkill;
+      }
+      // 2. 敵にまだ付与していない状態異常の起点スキルがあれば優先
+      const setupSkill = attackSkills.find((s) => anyEnemyNeedsStatus(s));
+      if (setupSkill) {
+        return setupSkill;
+      }
+      // 3. 起点持ちでない場合、起爆用の烈断撃は感電待ちのためMP節約しつつ低コスト技または通常攻撃
+      const nonTriggerAttacks = attackSkills.filter(
+        (s) => !(s.tags || []).some((t) => t.startsWith("trigger:"))
+      );
+      if (nonTriggerAttacks.length > 0) {
+        return nonTriggerAttacks[0];
+      }
+      return basicAttack;
+    }
+
+    if (actor.aiStrategy === "heal_priority") {
+      if (actor.hp <= actor.maxHp * 0.5 && healSkills.length > 0) {
+        return healSkills[0];
+      }
+      if (reactionSkill) {
+        return reactionSkill;
+      }
+      if (attackSkills.length > 0) {
+        const sorted = [...attackSkills].sort((a, b) => a.mp_cost - b.mp_cost);
+        return sorted[0];
+      }
+      return basicAttack;
+    }
+
+    if (actor.aiStrategy === "conserve") {
+      return basicAttack;
+    }
+
+    // 全力攻撃（aggressive）
+    if (actor.hp <= actor.maxHp * 0.25 && healSkills.length > 0) {
+      return healSkills[0];
+    }
+    if (reactionSkill) {
+      return reactionSkill;
+    }
+    if (attackSkills.length > 0) {
+      const sorted = [...attackSkills].sort((a, b) => (b.power_rate || 1) - (a.power_rate || 1));
+      return sorted[0];
+    }
+    return basicAttack;
+  }
+
+  /**
+   * SPEC 8-2 に基づくダメージ計算（軽減率方式＋リアクション防御無視＆倍率）
+   * @param {object} attacker
+   * @param {object} defender
+   * @param {object} skill
+   * @param {object|null} reaction
+   * @returns {{ damage: number, isCrit: boolean, elementMult: number }}
+   */
+  _calculateDamage(attacker, defender, skill, reaction = null) {
+    const isMagic = skill.stat_type === "MATK";
+    let attackStat = isMagic ? attacker.stats.MATK : attacker.stats.ATK;
+    if (skill.hybrid_matk_rate) {
+      attackStat += attacker.stats.MATK * skill.hybrid_matk_rate;
+    }
+
+    const rawDef = isMagic ? defender.stats.MDEF : defender.stats.DEF;
+    const armorBreakMult = (defender.statuses || []).some((s) => s.id === "armor_break")
+      ? 0.7
+      : 1.0;
+    const defIgnoreRate = Math.min(
+      0.9,
+      (skill.def_ignore_rate || 0) + (reaction?.def_ignore_rate || 0)
+    );
+    const effectiveDef = rawDef * armorBreakMult * (1 - defIgnoreRate);
+
+    const rowMult = !isMagic && attacker.side === "ally" && attacker.row === "front" ? 1.05 : 1.0;
+
+    const baseDamage =
+      attackStat * (skill.power_rate || 1.0) * rowMult * (100 / (100 + effectiveDef));
+
+    let elementMult = 1.0;
+    if (skill.element && skill.element !== "none") {
+      if ((defender.weaknesses || []).includes(skill.element)) {
+        elementMult = 1.3;
+      } else if ((defender.resistances || []).includes(skill.element)) {
+        elementMult = 0.7;
+      }
+      const elemBonusPct = attacker.stats.elementDmgPct?.[skill.element] || 0;
+      elementMult *= 1 + elemBonusPct / 100;
+    }
+
+    const reactionMult = reaction?.damage_multiplier || 1.0;
+    const critChance = (attacker.stats.critRate || 5) / 100;
+    const isCrit = Boolean(reaction?.guaranteed_crit) || Math.random() < critChance;
+    const critMult = isCrit ? attacker.stats.critMult || 1.5 : 1.0;
+    const rand = 0.95 + Math.random() * 0.1;
+
+    const finalDamage = Math.max(
+      1,
+      Math.round(baseDamage * elementMult * reactionMult * critMult * rand)
+    );
+
+    return { damage: finalDamage, isCrit, elementMult };
+  }
+
+  /**
+   * 勝利処理：報酬加算・レベルアップ・ジョブ成長・地域貢献度・戦利品判定
+   */
+  _handleVictory() {
+    this.phase = "victory_wait";
+    this.pendingActorId = null;
+    let gainedExp = 0;
+    let gainedGold = 0;
+    for (const enemy of this.enemies) {
+      gainedExp += enemy.exp || 0;
+      gainedGold += enemy.gold || 0;
+    }
+
+    this.state.totalKills += this.enemies.length;
+    this.state.gold += gainedGold;
+
+    appendBattleLog(
+      this.state,
+      `勝利！ EXP +${gainedExp} / ${gainedGold} G を獲得した！`,
+      "win"
+    );
+
+    let totalDropBonus = 0;
+    let totalRareMatBonus = 0;
+    let totalRarityUp = 0;
+    for (const char of this.state.party) {
+      char.exp += gainedExp;
+      const job = getJobById(char.jobId);
+      while (char.exp >= getRequiredExp(char.level)) {
+        char.exp -= getRequiredExp(char.level);
+        char.level += 1;
+        if (job && job.level_up_growth) {
+          for (const [statKey, amount] of Object.entries(job.level_up_growth)) {
+            char.levelGrowth[statKey] = (char.levelGrowth[statKey] || 0) + amount;
+          }
+        }
+        appendBattleLog(
+          this.state,
+          `★ ${char.name} は Lv.${char.level} に上がった！（${job ? job.name : "冒険者"}成長）`,
+          "levelup"
+        );
+      }
+
+      grantJobExp(this.state, char, gainedExp);
+
+      const derived = calculateCharacterStats(char);
+      totalDropBonus += derived.dropRatePct || 0;
+      totalRareMatBonus += derived.rareMaterialPct || 0;
+      totalRarityUp += derived.rarityUpPct || 0;
+    }
+
+    addRegionContrib(this.state, this.state.currentRegionId || "arcadia", 3);
+
+    const spot =
+      this.mode === "dungeon"
+        ? this.dungeonContext?.spot
+        : getSpotById(this.state.currentSpotId);
+    const lootRes = processBattleLoot(this.state, this.enemies, spot, {
+      dropRatePct: totalDropBonus,
+      rareMaterialPct: totalRareMatBonus,
+      rarityUpPct: totalRarityUp
+    });
+
+    if (this.mode === "field") {
+      this._checkDiscoveryDrops(spot);
+      saveState(this.state);
+      return;
+    }
+
+    // ダンジョン戦勝利時はループを止めて DungeonEngine へ結果を引き渡す
+    this.running = false;
+    this._clearTimer();
+    saveState(this.state);
+    if (this.dungeonContext?.onComplete) {
+      const cb = this.dungeonContext.onComplete;
+      this.dungeonContext = null;
+      cb({
+        outcome: "victory",
+        alliesState: this.allies,
+        gainedGold,
+        droppedCount: lootRes?.droppedCount || 0
+      });
+    }
+  }
+
+  /**
+   * フィールド自動周回中の隠しスポット発見判定
+   * @param {object|undefined} spot
+   */
+  _checkDiscoveryDrops(spot) {
+    if (!spot || !Array.isArray(spot.discovery_drops)) return;
+    for (const drop of spot.discovery_drops) {
+      if ((this.state.unlockedSpots || []).includes(drop.target_spot_id)) {
+        continue;
+      }
+      const bonusMasteryId = drop.bonus_mastery;
+      const maxRank = bonusMasteryId
+        ? Math.max(0, ...this.state.party.map((c) => c.masteries?.[bonusMasteryId]?.rank || 0))
+        : 0;
+      const chance = Math.min(0.4, (drop.base_chance || 0.03) + maxRank * 0.005);
+      if (Math.random() < chance) {
+        this.unlockHiddenSpot(drop.target_spot_id, drop.message);
+        break;
+      }
+    }
+  }
+
+  /**
+   * 敗北処理（ストレスフリー設計：ペナルティなしで自動再出撃またはダンジョン安全帰還）
+   */
+  _handleDefeat() {
+    this.phase = "defeat_wait";
+    this.pendingActorId = null;
+
+    if (this.mode === "dungeon") {
+      this.running = false;
+      this._clearTimer();
+      appendBattleLog(
+        this.state,
+        `探索パーティは力尽きた……（装備・獲得品はそのままで安全に帰還します）`,
+        "lose"
+      );
+      saveState(this.state);
+      if (this.dungeonContext?.onComplete) {
+        const cb = this.dungeonContext.onComplete;
+        this.dungeonContext = null;
+        cb({
+          outcome: "defeat",
+          alliesState: this.allies,
+          gainedGold: 0,
+          droppedCount: 0
+        });
+      }
+      return;
+    }
+
+    appendBattleLog(
+      this.state,
+      `パーティは力尽きた……（ペナルティなし・全快して再出撃します）`,
+      "lose"
+    );
+    saveState(this.state);
+  }
+
+  /**
+   * スポットのenemy_poolから重み付きで敵を抽選する
+   * @param {object|undefined} spot
+   * @returns {object}
+   */
+  _pickEnemyFromSpot(spot) {
+    const pool = spot?.enemy_pool || [];
+    if (pool.length === 0) {
+      return getEnemyById("green_slime");
+    }
+    const totalWeight = pool.reduce((sum, entry) => sum + (entry.weight || 1), 0);
+    let roll = Math.random() * totalWeight;
+    for (const entry of pool) {
+      roll -= entry.weight || 1;
+      if (roll <= 0) {
+        return getEnemyById(entry.enemy_id) || getEnemyById("green_slime");
+      }
+    }
+    return getEnemyById(pool[0].enemy_id) || getEnemyById("green_slime");
+  }
+
+  /**
+   * 基準間隔・SPD連動可変・倍速を加味して次の待ち時間（ms）を算出する
+   * @param {boolean} [isTransition=false] 勝敗後の次戦遷移ウェイトか
+   * @returns {number}
+   */
+  _computeNextDelayMs(isTransition = false) {
+    const baseMs = this.state.settings?.baseTickMs || 1200;
+    const spdDynamic = this.state.settings?.spdDynamicInterval !== false;
+
+    const activeAllies = this.allies.filter((a) => a.hp > 0);
+    const sampleAllies = activeAllies.length > 0 ? activeAllies : this.allies;
+    let avgSpd = 14;
+    if (sampleAllies.length > 0) {
+      avgSpd =
+        sampleAllies.reduce((sum, a) => sum + (a.stats?.SPD || 12), 0) /
+        sampleAllies.length;
+    } else if (this.state.party?.length > 0) {
+      avgSpd =
+        this.state.party.reduce((sum, c) => sum + calculateCharacterStats(c).SPD, 0) /
+        this.state.party.length;
+    }
+
+    const spdFactor = spdDynamic
+      ? Math.max(0.6, Math.min(1.25, 14 / Math.max(6, avgSpd)))
+      : 1.0;
+
+    const transitionMult = isTransition ? 1.15 : 1.0;
+    const delayMs = Math.max(
+      75,
+      Math.round((baseMs * spdFactor * transitionMult) / (this.speed || 1))
+    );
+
+    this.lastSpdFactor = Number(spdFactor.toFixed(2));
+    this.lastTickDelayMs = delayMs;
+    return delayMs;
+  }
+
+  /**
+   * 現在の戦闘スナップショットを返す
+   * @returns {object}
+   */
+  getSnapshot() {
+    this._computeNextDelayMs(this.phase === "victory_wait" || this.phase === "defeat_wait");
+    return {
+      mode: this.mode,
+      phase: this.phase,
+      running: this.running,
+      speed: this.speed,
+      controlMode: this.controlMode,
+      pendingActorId: this.pendingActorId,
+      selectedTargetId: this.selectedTargetId,
+      waitingCommand: this.phase === "waiting_command",
+      potionsRemaining: this.dungeonContext?.potionsRef?.count ?? 0,
+      dungeonSpot: this.dungeonContext?.spot || null,
+      lastDiscovery: this.lastDiscovery,
+      currentDelayMs: this.lastTickDelayMs,
+      spdFactor: this.lastSpdFactor,
+      debugMode: Boolean(this.state.settings?.debugMode),
+      turn: this.turn,
+      allies: this.allies,
+      enemies: this.enemies,
+      region: getRegionById(this.state.currentRegionId),
+      spot: getSpotById(this.state.currentSpotId)
+    };
+  }
+
+  _scheduleNextTick(isTransition = false) {
+    this._clearTimer();
+    if (!this.running) return;
+    const delayMs = this._computeNextDelayMs(isTransition);
+    this.timerId = window.setTimeout(() => this._tick(), delayMs);
+  }
+
+  _clearTimer() {
+    if (this.timerId !== null) {
+      window.clearTimeout(this.timerId);
+      this.timerId = null;
+    }
+  }
+
+  _emit() {
+    if (typeof this.onUpdate === "function") {
+      this.onUpdate(this.getSnapshot());
+    }
+  }
+}

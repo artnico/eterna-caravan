@@ -1,0 +1,452 @@
+/**
+ * アプリケーションエントリーポイント
+ * セーブデータの読み込み、下部5タブ切替、設定・デバッグモーダル、バトル＆ダンジョンエンジンの連携を担当
+ */
+
+import { getRegionById } from "../data/regions.js";
+import { getJobById } from "../data/jobs.js";
+import { CRESTS, RARITY_META } from "../data/items.js";
+import { getMasteryById } from "../data/masteries.js";
+import {
+  loadState,
+  resetState,
+  saveState,
+  getRequiredExp,
+  appendBattleLog
+} from "./state.js";
+import { BattleEngine } from "./engine/battleEngine.js";
+import { DungeonEngine } from "./engine/dungeonEngine.js";
+import {
+  changeCharacterJob,
+  getRequiredMasteryExp,
+  checkAndUnlockMasteries
+} from "./engine/growthEngine.js";
+import {
+  equipItem,
+  unequipSlot,
+  autoEquipBest,
+  sellEquipment,
+  sellByMaxRarity,
+  rollEquipmentDrop,
+  createEquipmentInstance
+} from "./engine/lootEngine.js";
+import { claimQuestReward } from "./engine/questEngine.js";
+import { createExploreView } from "./ui/exploreView.js";
+import { renderPartyView } from "./ui/partyView.js";
+import { renderJobView } from "./ui/jobView.js";
+import { renderTownView, renderWorldMapView } from "./ui/townView.js";
+import { renderSettingsModal } from "./ui/settingsView.js";
+
+let state = loadState();
+let activeTab = "explore";
+let settingsOpen = false;
+
+const topLocationEl = document.getElementById("top-location");
+const topHeroLvEl = document.getElementById("top-hero-lv");
+const topGoldEl = document.getElementById("top-gold");
+const openSettingsBtnEl = document.getElementById("btn-open-settings");
+const settingsModalEl = document.getElementById("settings-modal");
+const lootBadgeEl = document.getElementById("nav-loot-badge");
+
+const tabPanels = {
+  explore: document.getElementById("tab-explore"),
+  party: document.getElementById("tab-party"),
+  job: document.getElementById("tab-job"),
+  town: document.getElementById("tab-town"),
+  map: document.getElementById("tab-map")
+};
+
+const navButtons = Array.from(document.querySelectorAll(".nav-btn"));
+
+let battleEngine = null;
+let dungeonEngine = null;
+
+const exploreView = createExploreView(tabPanels.explore, {
+  onToggleRun: () => {
+    if (battleEngine) battleEngine.toggleRunning();
+  },
+  onChangeSpeed: (speed) => {
+    if (battleEngine) battleEngine.setSpeed(speed);
+  },
+  onChangeStrategy: (charId, strategy) => {
+    if (battleEngine) battleEngine.setCharacterStrategy(charId, strategy);
+  },
+  onToggleControlMode: () => {
+    if (!battleEngine) return;
+    const nextMode = battleEngine.controlMode === "auto" ? "manual" : "auto";
+    battleEngine.setControlMode(nextMode);
+  },
+  onManualSkill: (skillId) => {
+    if (battleEngine) battleEngine.submitManualCommand(skillId);
+  },
+  onSelectTarget: (enemyId) => {
+    if (battleEngine) battleEngine.selectTarget(enemyId);
+  },
+  onDismissDiscovery: () => {
+    if (battleEngine) battleEngine.clearDiscoveryBanner();
+  },
+  onGotoMap: () => {
+    switchTab("map");
+  },
+  onSelectDungeonNode: (index) => {
+    if (dungeonEngine) dungeonEngine.selectNode(index);
+  },
+  onUseDungeonPotion: () => {
+    if (dungeonEngine) dungeonEngine.useFieldPotion();
+  },
+  onRetreatDungeon: () => {
+    if (dungeonEngine) dungeonEngine.retreatToField();
+  },
+  onRetreatToRegion: (regionId, spotId) => {
+    if (dungeonEngine) dungeonEngine.retreatToField(regionId, spotId);
+  }
+});
+
+const partyHandlers = {
+  onEquip: (charId, itemUid) => {
+    const res = equipItem(state, charId, itemUid);
+    if (res.ok && battleEngine) {
+      battleEngine.syncParty();
+    }
+    renderCurrentTab(battleEngine.getSnapshot());
+    return res;
+  },
+  onUnequip: (charId, slotId) => {
+    const res = unequipSlot(state, charId, slotId);
+    if (res.ok && battleEngine) {
+      battleEngine.syncParty();
+    }
+    renderCurrentTab(battleEngine.getSnapshot());
+  },
+  onAutoEquip: (charId) => {
+    const res = autoEquipBest(state, charId);
+    if (res.changedCount > 0 && battleEngine) {
+      battleEngine.syncParty();
+    }
+    renderCurrentTab(battleEngine.getSnapshot());
+    return res;
+  },
+  onToggleRow: (charId) => {
+    const char = state.party.find((c) => c.id === charId);
+    if (!char) return;
+    char.row = char.row === "front" ? "back" : "front";
+    saveState(state);
+    if (battleEngine) {
+      battleEngine.syncParty();
+    }
+    renderCurrentTab(battleEngine.getSnapshot());
+  },
+  onSellItem: (itemUid) => {
+    const gold = sellEquipment(state, itemUid);
+    renderCurrentTab(battleEngine.getSnapshot());
+    return gold;
+  },
+  onBulkSellCommon: () => {
+    const res = sellByMaxRarity(state, "common");
+    updateTopBar();
+    return res;
+  },
+  onChangeAutoSell: (maxRarity) => {
+    state.settings.autoSellMaxRarity = maxRarity;
+    saveState(state);
+    renderCurrentTab(battleEngine.getSnapshot());
+  }
+};
+
+const jobHandlers = {
+  onChangeJob: (charId, newJobId) => {
+    const char = state.party.find((c) => c.id === charId);
+    if (!char) return { ok: false, message: "キャラクターが見つかりません。" };
+    const res = changeCharacterJob(state, char, newJobId);
+    if (res.ok && battleEngine) {
+      battleEngine.syncParty();
+    }
+    renderCurrentTab(battleEngine.getSnapshot());
+    return res;
+  }
+};
+
+const townHandlers = {
+  onClaimQuest: (questId) => {
+    const res = claimQuestReward(state, questId);
+    if (res.ok && battleEngine) {
+      battleEngine.syncParty();
+    }
+    renderCurrentTab(battleEngine.getSnapshot());
+    return res;
+  }
+};
+
+const mapHandlers = {
+  onMoveSpot: (regionId, spotId) => {
+    if (dungeonEngine && dungeonEngine.active) {
+      dungeonEngine.retreatToField(regionId, spotId);
+    } else if (battleEngine) {
+      battleEngine.changeSpot(regionId, spotId);
+    }
+    switchTab("explore");
+  },
+  onEnterDungeon: (regionId, spotId) => {
+    if (dungeonEngine) {
+      dungeonEngine.enterDungeon(regionId, spotId);
+    }
+    switchTab("explore");
+  }
+};
+
+const settingsHandlers = {
+  onClose: () => {
+    closeSettings();
+  },
+  onChangeBaseTickMs: (ms) => {
+    state.settings.baseTickMs = ms;
+    if (battleEngine) battleEngine.applySettings();
+    refreshSettingsModal();
+  },
+  onToggleSpdDynamic: () => {
+    state.settings.spdDynamicInterval = state.settings.spdDynamicInterval === false;
+    if (battleEngine) battleEngine.applySettings();
+    refreshSettingsModal();
+  },
+  onToggleDebugMode: () => {
+    state.settings.debugMode = !state.settings.debugMode;
+    if (battleEngine) battleEngine.applySettings();
+    renderCurrentTab(battleEngine.getSnapshot());
+    refreshSettingsModal();
+  },
+  onChangeAutoSell: (maxRarity) => {
+    state.settings.autoSellMaxRarity = maxRarity;
+    saveState(state);
+    renderCurrentTab(battleEngine.getSnapshot());
+    refreshSettingsModal();
+  },
+  onResetSave: () => {
+    const ok = window.confirm("セーブデータを初期化して最初からやり直しますか？");
+    if (!ok) return;
+    state = resetState();
+    battleEngine.reset(state);
+    if (dungeonEngine) dungeonEngine.reset(state);
+    closeSettings();
+    renderCurrentTab(battleEngine.getSnapshot());
+  },
+  onDebugAddExp: (amount) => {
+    for (const char of state.party) {
+      char.exp += amount;
+      const job = getJobById(char.jobId);
+      while (char.exp >= getRequiredExp(char.level)) {
+        char.exp -= getRequiredExp(char.level);
+        char.level += 1;
+        if (job && job.level_up_growth) {
+          for (const [k, v] of Object.entries(job.level_up_growth)) {
+            char.levelGrowth[k] = (char.levelGrowth[k] || 0) + v;
+          }
+        }
+      }
+    }
+    appendBattleLog(state, `[DEBUG] パーティ全員に +${amount} EXP を付与した。`, "system");
+    saveState(state);
+    if (battleEngine) battleEngine.syncParty();
+    renderCurrentTab(battleEngine.getSnapshot());
+    refreshSettingsModal();
+    return `パーティ全員に +${amount} EXP を付与しました。`;
+  },
+  onDebugAddGold: (amount) => {
+    state.gold += amount;
+    saveState(state);
+    renderCurrentTab(battleEngine.getSnapshot());
+    refreshSettingsModal();
+    return `所持金 +${amount} G を付与しました。`;
+  },
+  onDebugAddKills: (amount) => {
+    state.totalKills += amount;
+    saveState(state);
+    renderCurrentTab(battleEngine.getSnapshot());
+    refreshSettingsModal();
+    return `討伐数を +${amount} 加算しました（現在 ${state.totalKills}体）。`;
+  },
+  onDebugDropEquip: () => {
+    const item = rollEquipmentDrop(state.currentRegionId || "arcadia", 5, {
+      rarityBonusPct: 150,
+      guaranteeMinRarity: "rare"
+    });
+    if (!item) return "装備生成に失敗しました。";
+    state.inventory.equipment.push(item);
+    state.unreadLootCount = (state.unreadLootCount || 0) + 1;
+    const label = RARITY_META[item.rarity]?.label || item.rarity;
+    appendBattleLog(state, `[DEBUG] ${label}『${item.name}』を生成した。`, "loot");
+    saveState(state);
+    renderCurrentTab(battleEngine.getSnapshot());
+    refreshSettingsModal();
+    return `${label}『${item.name}』を生成しました。`;
+  },
+  onDebugDropCrest: () => {
+    if (CRESTS.length === 0) return "クレストデータがありません。";
+    const pick = CRESTS[Math.floor(Math.random() * CRESTS.length)];
+    const crest = createEquipmentInstance(pick.id, { rarity: pick.rarity });
+    state.inventory.equipment.push(crest);
+    state.unreadLootCount = (state.unreadLootCount || 0) + 1;
+    appendBattleLog(state, `[DEBUG] クレスト『${crest.name}』を生成した。`, "loot");
+    saveState(state);
+    renderCurrentTab(battleEngine.getSnapshot());
+    refreshSettingsModal();
+    return `クレスト『${crest.name}』を生成しました。`;
+  },
+  onDebugAddMasteryExp: (amount) => {
+    for (const char of state.party) {
+      for (const [mId, entry] of Object.entries(char.masteries || {})) {
+        if (!getMasteryById(mId)) continue;
+        entry.exp += amount;
+        while (entry.exp >= getRequiredMasteryExp(entry.rank)) {
+          entry.exp -= getRequiredMasteryExp(entry.rank);
+          entry.rank += 1;
+        }
+      }
+      checkAndUnlockMasteries(state, char);
+    }
+    saveState(state);
+    if (battleEngine) battleEngine.syncParty();
+    renderCurrentTab(battleEngine.getSnapshot());
+    refreshSettingsModal();
+    return `解放済み熟練度に +${amount} EXP を付与しました。`;
+  },
+  onDebugDiscoverDungeon: () => {
+    if (!battleEngine) return "エンジン未起動";
+    const unlocked = battleEngine.unlockHiddenSpot(
+      "arcadia_hidden_chapel",
+      "街道の茂みの奥に、古びた石段への脇道を発見した！"
+    );
+    renderCurrentTab(battleEngine.getSnapshot());
+    refreshSettingsModal();
+    return unlocked
+      ? "『忘れられた地下礼拝堂』を発見しました！マップから突入できます。"
+      : "『忘れられた地下礼拝堂』はすでに発見済みです。";
+  }
+};
+
+function openSettings() {
+  settingsOpen = true;
+  settingsModalEl.hidden = false;
+  refreshSettingsModal();
+}
+
+function closeSettings() {
+  settingsOpen = false;
+  settingsModalEl.hidden = true;
+}
+
+function refreshSettingsModal() {
+  if (!settingsOpen || !battleEngine) return;
+  renderSettingsModal(settingsModalEl, state, battleEngine.getSnapshot(), settingsHandlers);
+}
+
+/**
+ * 上部ステータスバーと未読ドロップバッジを最新化する
+ */
+function updateTopBar() {
+  const region = getRegionById(state.currentRegionId);
+  const hero = state.party[0];
+  topLocationEl.textContent = region ? region.name : "アルカディア王国";
+  topHeroLvEl.textContent = hero ? `Lv.${hero.level} (${state.party.length}人)` : "Lv.1";
+  topGoldEl.textContent = `${state.gold.toLocaleString()} G`;
+
+  if (lootBadgeEl) {
+    const unread = state.unreadLootCount || 0;
+    if (unread > 0 && activeTab !== "party") {
+      lootBadgeEl.textContent = unread > 99 ? "99+" : String(unread);
+      lootBadgeEl.hidden = false;
+    } else {
+      lootBadgeEl.hidden = true;
+    }
+  }
+}
+
+/**
+ * 現在選択中のタブ内容を描画・更新する
+ * @param {object} snapshot
+ */
+function renderCurrentTab(snapshot) {
+  updateTopBar();
+  const dgSnap = dungeonEngine ? dungeonEngine.getSnapshot() : null;
+  if (activeTab === "explore") {
+    exploreView.update(state, snapshot, dgSnap);
+  } else if (activeTab === "party") {
+    renderPartyView(tabPanels.party, state, partyHandlers);
+  } else if (activeTab === "job") {
+    renderJobView(tabPanels.job, state, jobHandlers);
+  } else if (activeTab === "town") {
+    renderTownView(tabPanels.town, state, townHandlers);
+  } else if (activeTab === "map") {
+    renderWorldMapView(tabPanels.map, state, mapHandlers);
+  }
+}
+
+/**
+ * タブを切り替える
+ * @param {string} tabId
+ */
+function switchTab(tabId) {
+  if (!tabPanels[tabId]) return;
+  activeTab = tabId;
+
+  if (tabId === "party" && state.unreadLootCount > 0) {
+    state.unreadLootCount = 0;
+    saveState(state);
+  }
+
+  for (const [id, panel] of Object.entries(tabPanels)) {
+    panel.classList.toggle("active", id === tabId);
+  }
+  for (const btn of navButtons) {
+    btn.classList.toggle("active", btn.dataset.tab === tabId);
+  }
+
+  if (battleEngine) {
+    renderCurrentTab(battleEngine.getSnapshot());
+  }
+}
+
+for (const btn of navButtons) {
+  btn.addEventListener("click", () => {
+    switchTab(btn.dataset.tab);
+  });
+}
+
+openSettingsBtnEl.addEventListener("click", () => {
+  openSettings();
+});
+
+settingsModalEl.addEventListener("click", (event) => {
+  if (event.target === settingsModalEl) {
+    closeSettings();
+  }
+});
+
+window.addEventListener("beforeunload", () => {
+  saveState(state);
+});
+
+battleEngine = new BattleEngine(state, (snapshot) => {
+  if (activeTab === "party" && state.unreadLootCount > 0) {
+    state.unreadLootCount = 0;
+  }
+  updateTopBar();
+  if (activeTab === "explore") {
+    const dgSnap = dungeonEngine ? dungeonEngine.getSnapshot() : null;
+    exploreView.update(state, snapshot, dgSnap);
+  }
+});
+
+dungeonEngine = new DungeonEngine(state, battleEngine, () => {
+  if (activeTab === "explore") {
+    renderCurrentTab(battleEngine.getSnapshot());
+  } else {
+    updateTopBar();
+  }
+});
+
+if (state.settings.autoBattleRunning) {
+  battleEngine.start();
+} else {
+  battleEngine.startNewBattle();
+}
+renderCurrentTab(battleEngine.getSnapshot());

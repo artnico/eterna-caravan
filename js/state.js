@@ -1,0 +1,440 @@
+/**
+ * ゲーム状態の初期化・localStorage保存/読込・ステータス計算モジュール
+ */
+
+import { getJobById } from "../data/jobs.js";
+import { getMasteryById } from "../data/masteries.js";
+import { getSkillById } from "../data/skills.js";
+import { getItemById, RARITY_META } from "../data/items.js";
+
+export const SAVE_KEY = "eterna_caravan_save_v1";
+export const MAX_BATTLE_LOGS = 30;
+export const STAT_KEYS = ["HP", "MP", "ATK", "DEF", "MATK", "MDEF", "SPD", "TEC"];
+
+let logSerial = 1;
+
+/**
+ * ベースIDから最小限の装備インスタンスを生成する（初期化・仲間加入・マイグレーション用）
+ * @param {string} baseId
+ * @returns {object|null}
+ */
+export function buildStarterEquipInstance(baseId) {
+  const base = getItemById(baseId);
+  if (!base) return null;
+  const rarity = base.rarity || "common";
+  const rMeta = RARITY_META[rarity] || RARITY_META.common;
+  return {
+    uid: `eq_init_${baseId}_${Math.random().toString(36).slice(2, 6)}`,
+    baseId: base.id,
+    name: base.name,
+    slot: base.slot,
+    weapon_type: base.weapon_type || null,
+    sub_category: base.sub_category || "その他",
+    rarity,
+    prefixId: null,
+    suffixId: null,
+    stats: { ...(base.base_stats || {}) },
+    modifiers: { ...(base.modifiers || {}) },
+    tags: [...(base.tags || [])],
+    grant_skill_id: base.grant_skill_id || null,
+    unique_effect: base.unique_effect || null,
+    sellPrice: Math.max(5, Math.round((base.base_price || 15) * rMeta.priceMult))
+  };
+}
+
+/**
+ * 初期セーブデータを生成する（主人公1人旅のスタート状態）
+ * @returns {object}
+ */
+export function createInitialState() {
+  return {
+    version: 5,
+    currentRegionId: "arcadia",
+    currentSpotId: "arcadia_highway_1",
+    gold: 0,
+    totalKills: 0,
+    battleCount: 0,
+    unreadLootCount: 0,
+    unlockedRegions: ["arcadia"],
+    unlockedSpots: ["arcadia_highway_1", "arcadia_old_ruins", "arcadia_checkpoint_beluga"],
+    newUnlockedSpots: [],
+    clearedDungeons: [],
+    completedQuests: [],
+    regionContrib: {
+      arcadia: { rank: 1, exp: 0 },
+      beluga: { rank: 1, exp: 0 }
+    },
+    settings: {
+      autoBattleRunning: true,
+      battleSpeed: 1,
+      baseTickMs: 1200,
+      spdDynamicInterval: true,
+      debugMode: false,
+      autoSellMaxRarity: "none",
+      controlMode: "auto" // auto | manual
+    },
+    inventory: {
+      equipment: [
+        buildStarterEquipInstance("dagger_scout"),
+        buildStarterEquipInstance("staff_oak")
+      ].filter(Boolean),
+      materials: {},
+      keyItems: []
+    },
+    party: [
+      {
+        id: "hero_allen",
+        name: "アレン",
+        row: "front", // 前衛（front） / 後衛（back）
+        jobId: "warrior",
+        level: 1,
+        exp: 0,
+        aiStrategy: "aggressive", // aggressive | combo | heal_priority | conserve
+        jobLevels: {
+          warrior: { level: 1, exp: 0 }
+        },
+        baseStats: {
+          HP: 80,
+          MP: 20,
+          ATK: 12,
+          DEF: 10,
+          MATK: 6,
+          MDEF: 6,
+          SPD: 12,
+          TEC: 10
+        },
+        levelGrowth: {
+          HP: 0,
+          MP: 0,
+          ATK: 0,
+          DEF: 0,
+          MATK: 0,
+          MDEF: 0,
+          SPD: 0,
+          TEC: 0
+        },
+        masteries: {
+          swordsmanship: { rank: 1, exp: 0 },
+          gathering_excavation: { rank: 1, exp: 0 }
+        },
+        equipment: {
+          main_weapon: buildStarterEquipInstance("sword_apprentice"),
+          sub_weapon: null,
+          head: null,
+          body: buildStarterEquipInstance("armor_traveler"),
+          arms: null,
+          legs: null,
+          accessory_a: null,
+          accessory_b: null,
+          crest: null
+        }
+      }
+    ],
+    battleLogs: []
+  };
+}
+
+/**
+ * Step 1〜2 の古いセーブデータを最新構造（v3）へマイグレーションする
+ * @param {object} state
+ * @returns {object}
+ */
+function migrateState(state) {
+  const base = createInitialState();
+  const unlockedSet = new Set([
+    ...(state.unlockedSpots || []),
+    "arcadia_highway_1",
+    "arcadia_old_ruins",
+    "arcadia_checkpoint_beluga"
+  ]);
+  const unlockedRegionSet = new Set([...(state.unlockedRegions || []), "arcadia"]);
+
+  const merged = {
+    ...base,
+    ...state,
+    version: 5,
+    unreadLootCount: state.unreadLootCount || 0,
+    unlockedRegions: Array.from(unlockedRegionSet),
+    unlockedSpots: Array.from(unlockedSet),
+    newUnlockedSpots: Array.isArray(state.newUnlockedSpots) ? state.newUnlockedSpots : [],
+    clearedDungeons: Array.isArray(state.clearedDungeons) ? state.clearedDungeons : [],
+    completedQuests: Array.isArray(state.completedQuests) ? state.completedQuests : [],
+    regionContrib: {
+      ...base.regionContrib,
+      ...(state.regionContrib || {})
+    },
+    settings: {
+      ...base.settings,
+      ...(state.settings || {})
+    },
+    inventory: {
+      equipment: Array.isArray(state.inventory?.equipment)
+        ? state.inventory.equipment.map((item) => ({
+            ...item,
+            sub_category:
+              item.sub_category || getItemById(item.baseId)?.sub_category || "その他"
+          }))
+        : base.inventory.equipment,
+      materials: state.inventory?.materials || {},
+      keyItems: Array.isArray(state.inventory?.keyItems) ? state.inventory.keyItems : []
+    }
+  };
+
+  merged.party = merged.party.map((char) => {
+    const jobId = char.jobId || "warrior";
+    const jobLevels = char.jobLevels ? { ...char.jobLevels } : {};
+    if (!jobLevels[jobId]) {
+      jobLevels[jobId] = { level: char.level || 1, exp: 0 };
+    }
+
+    const equip = { ...(char.equipment || {}) };
+    for (const [slotId, val] of Object.entries(equip)) {
+      if (typeof val === "string") {
+        equip[slotId] = buildStarterEquipInstance(val);
+      } else if (val && !val.sub_category) {
+        equip[slotId] = {
+          ...val,
+          sub_category: getItemById(val.baseId)?.sub_category || "その他"
+        };
+      }
+    }
+
+    return {
+      ...char,
+      jobId,
+      jobLevels,
+      masteries: { ...(char.masteries || {}) },
+      equipment: equip
+    };
+  });
+
+  return merged;
+}
+
+/**
+ * localStorageからセーブデータを読み込む
+ * @returns {object}
+ */
+export function loadState() {
+  try {
+    const raw = localStorage.getItem(SAVE_KEY);
+    if (!raw) {
+      return createInitialState();
+    }
+    const parsed = JSON.parse(raw);
+    if (!parsed || !Array.isArray(parsed.party) || parsed.party.length === 0) {
+      return createInitialState();
+    }
+    const migrated = migrateState(parsed);
+    migrated.battleLogs = Array.isArray(parsed.battleLogs)
+      ? parsed.battleLogs.slice(-MAX_BATTLE_LOGS)
+      : [];
+    return migrated;
+  } catch (error) {
+    console.warn("セーブデータの読み込みに失敗したため初期化します:", error);
+    return createInitialState();
+  }
+}
+
+/**
+ * セーブデータをlocalStorageへ保存する
+ * @param {object} state
+ */
+export function saveState(state) {
+  try {
+    localStorage.setItem(SAVE_KEY, JSON.stringify(state));
+  } catch (error) {
+    console.warn("セーブデータの保存に失敗しました:", error);
+  }
+}
+
+/**
+ * セーブデータを初期状態にリセットして保存する
+ * @returns {object}
+ */
+export function resetState() {
+  const initial = createInitialState();
+  try {
+    localStorage.removeItem(SAVE_KEY);
+  } catch (error) {
+    console.warn("セーブデータの削除に失敗しました:", error);
+  }
+  saveState(initial);
+  return initial;
+}
+
+/**
+ * 次レベルに必要な経験値を返す
+ * @param {number} level
+ * @returns {number}
+ */
+export function getRequiredExp(level) {
+  return Math.floor(75 * Math.pow(level, 1.7));
+}
+
+/**
+ * 装備中アイテムが保持するスキルID一覧を返す
+ * @param {object} character
+ * @returns {Array<string>}
+ */
+export function getEquippedSkillIds(character) {
+  const ids = [];
+  for (const item of Object.values(character.equipment || {})) {
+    if (item && item.grant_skill_id) {
+      ids.push(item.grant_skill_id);
+    }
+  }
+  return ids;
+}
+
+/**
+ * SPEC 8-1 の計算式に基づきキャラクターの最終ステータスと派生ボーナスを算出する
+ * 最終ステータス = (素のステータス + 装備固定値) × ジョブ補正倍率 × (1 + 装備・バフ％補正)
+ * @param {object} character
+ * @returns {object}
+ */
+export function calculateCharacterStats(character) {
+  const job = getJobById(character.jobId);
+  const jobMult = job ? job.stat_multipliers : {};
+
+  // 1. 全熟練度ボーナス累計＆熟練度パッシブを計算
+  const masteryBonus = {};
+  for (const key of STAT_KEYS) {
+    masteryBonus[key] = 0;
+  }
+  let masteryDropBonus = 0;
+  let masteryRareMatBonus = 0;
+  let masteryRarityUpBonus = 0;
+
+  for (const [masteryId, entry] of Object.entries(character.masteries || {})) {
+    const masteryDef = getMasteryById(masteryId);
+    if (!masteryDef) continue;
+    const rank = entry?.rank || 0;
+    if (rank <= 0) continue;
+
+    for (const [statKey, perRank] of Object.entries(masteryDef.stat_per_rank || {})) {
+      if (masteryBonus[statKey] !== undefined) {
+        masteryBonus[statKey] += perRank * rank;
+      }
+    }
+    if (masteryDef.passive_bonus_per_rank) {
+      masteryDropBonus += (masteryDef.passive_bonus_per_rank.drop_rate_pct || 0) * rank;
+      masteryRareMatBonus += (masteryDef.passive_bonus_per_rank.rare_material_rate || 0) * rank;
+      masteryRarityUpBonus += (masteryDef.passive_bonus_per_rank.rarity_up_pct || 0) * rank;
+    }
+  }
+
+  // 2. 装備固定値および装備モディファイアを合算
+  const equipFlat = {};
+  for (const key of STAT_KEYS) {
+    equipFlat[key] = 0;
+  }
+  const mods = {
+    hp_pct: 0,
+    atk_pct: 0,
+    def_pct: 0,
+    matk_pct: 0,
+    spd_pct: 0,
+    crit_rate_pct: 0,
+    crit_dmg_pct: 0,
+    drop_rate_pct: masteryDropBonus,
+    rarity_up_pct: masteryRarityUpBonus,
+    rare_material_rate: masteryRareMatBonus,
+    follow_up_pct: 0,
+    on_kill_heal_pct: 0,
+    fire_dmg_pct: 0,
+    thunder_dmg_pct: 0,
+    wind_dmg_pct: 0
+  };
+
+  for (const rawEquip of Object.values(character.equipment || {})) {
+    if (!rawEquip) continue;
+    const item = typeof rawEquip === "string" ? getItemById(rawEquip) : rawEquip;
+    if (!item) continue;
+
+    const statSource = item.stats || item.base_stats || {};
+    for (const [statKey, val] of Object.entries(statSource)) {
+      if (equipFlat[statKey] !== undefined) {
+        equipFlat[statKey] += val;
+      }
+    }
+
+    for (const [modKey, val] of Object.entries(item.modifiers || {})) {
+      mods[modKey] = (mods[modKey] || 0) + val;
+    }
+  }
+
+  // 3. パッシブスキル由来の％補正とドロップ率等を合算
+  const pctBonus = {
+    HP: mods.hp_pct / 100,
+    MP: 0,
+    ATK: mods.atk_pct / 100,
+    DEF: mods.def_pct / 100,
+    MATK: mods.matk_pct / 100,
+    MDEF: 0,
+    SPD: mods.spd_pct / 100,
+    TEC: 0
+  };
+
+  if (job && Array.isArray(job.fixed_skills)) {
+    for (const skillId of job.fixed_skills) {
+      const skill = getSkillById(skillId);
+      if (!skill || skill.type !== "passive") continue;
+      for (const [statKey, pct] of Object.entries(skill.stat_pct_bonus || {})) {
+        if (pctBonus[statKey] !== undefined) {
+          pctBonus[statKey] += pct;
+        }
+      }
+      if (skill.drop_rate_pct) {
+        mods.drop_rate_pct += skill.drop_rate_pct;
+      }
+    }
+  }
+
+  // 4. 最終ステータス算出
+  const finalStats = {};
+  for (const key of STAT_KEYS) {
+    const base = character.baseStats[key] || 0;
+    const growth = character.levelGrowth[key] || 0;
+    const rawStat = base + growth + masteryBonus[key];
+    const mult = jobMult[key] !== undefined ? jobMult[key] : 1.0;
+    const pct = pctBonus[key] || 0;
+    finalStats[key] = Math.max(1, Math.floor((rawStat + equipFlat[key]) * mult * (1 + pct)));
+  }
+
+  // 派生ステータス
+  finalStats.critRate = Number((5 + finalStats.TEC * 0.2 + mods.crit_rate_pct).toFixed(1));
+  finalStats.critMult = Number((1.5 + mods.crit_dmg_pct / 100).toFixed(2));
+  finalStats.dropRatePct = Number(mods.drop_rate_pct.toFixed(1));
+  finalStats.rarityUpPct = Math.round(mods.rarity_up_pct);
+  finalStats.rareMaterialPct = Number(mods.rare_material_rate.toFixed(1));
+  finalStats.followUpPct = Math.round(mods.follow_up_pct);
+  finalStats.onKillHealPct = Math.round(mods.on_kill_heal_pct);
+  finalStats.elementDmgPct = {
+    fire: mods.fire_dmg_pct || 0,
+    thunder: mods.thunder_dmg_pct || 0,
+    wind: mods.wind_dmg_pct || 0
+  };
+
+  return finalStats;
+}
+
+/**
+ * 戦闘ログを追記し、直近30行（MAX_BATTLE_LOGS）に自動整理する
+ * @param {object} state
+ * @param {string} text
+ * @param {"normal"|"system"|"player"|"enemy"|"heal"|"win"|"levelup"|"lose"|"loot"|"reaction"} [type]
+ */
+export function appendBattleLog(state, text, type = "normal") {
+  if (!Array.isArray(state.battleLogs)) {
+    state.battleLogs = [];
+  }
+  state.battleLogs.push({
+    id: logSerial++,
+    text,
+    type
+  });
+  if (state.battleLogs.length > MAX_BATTLE_LOGS) {
+    state.battleLogs.splice(0, state.battleLogs.length - MAX_BATTLE_LOGS);
+  }
+}

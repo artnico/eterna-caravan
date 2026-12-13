@@ -1,0 +1,564 @@
+/**
+ * ハクスラ・トレハンエンジン
+ * 接頭辞・接尾辞付き装備およびクレストのランダム生成、自動売却フィルター、装備着脱管理を担当
+ */
+
+import {
+  BASE_ITEMS,
+  CRESTS,
+  AFFIXES,
+  EQUIP_SLOTS,
+  RARITY_META,
+  RARITY_BASE_WEIGHTS,
+  getItemById,
+  getAffixById,
+  getMaterialById
+} from "../../data/items.js";
+import { getJobById } from "../../data/jobs.js";
+import { appendBattleLog, saveState } from "../state.js";
+import { processActionTags } from "./growthEngine.js";
+
+/**
+ * 一意な装備インスタンスIDを生成する
+ * @returns {string}
+ */
+function generateEquipUid() {
+  return `eq_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 7)}`;
+}
+
+/**
+ * [min, max] の整数をランダムに引く
+ * @param {number} min
+ * @param {number} max
+ * @returns {number}
+ */
+function randInt(min, max) {
+  return Math.floor(min + Math.random() * (max - min + 1));
+}
+
+/**
+ * 地域重み付きで配列から1要素を抽選する
+ * @param {Array<object>} list
+ * @param {string} regionId
+ * @returns {object|null}
+ */
+function pickWeightedByRegion(list, regionId) {
+  if (!list || list.length === 0) return null;
+  const total = list.reduce((sum, entry) => {
+    const w = entry.weight_by_region?.[regionId] ?? entry.weight_by_region?.default ?? 1.0;
+    return sum + w;
+  }, 0);
+  let roll = Math.random() * total;
+  for (const entry of list) {
+    const w = entry.weight_by_region?.[regionId] ?? entry.weight_by_region?.default ?? 1.0;
+    roll -= w;
+    if (roll <= 0) return entry;
+  }
+  return list[0];
+}
+
+/**
+ * ベース装備・クレストから装備インスタンスを生成する
+ * @param {string} baseId
+ * @param {{ rarity?: string, prefix?: object|null, suffix?: object|null, extraBonus?: boolean }} [options]
+ * @returns {object|null}
+ */
+export function createEquipmentInstance(baseId, options = {}) {
+  const base = getItemById(baseId);
+  if (!base) return null;
+
+  const isCrest = base.slot === "crest";
+  const rarity = options.rarity || base.rarity || "common";
+  const rarityMeta = RARITY_META[rarity] || RARITY_META.common;
+
+  const stats = {};
+  for (const [k, v] of Object.entries(base.base_stats || {})) {
+    stats[k] = Math.max(1, Math.round(v * (isCrest ? 1.0 : rarityMeta.statMult)));
+  }
+
+  const modifiers = { ...(base.modifiers || {}) };
+  let prefixId = null;
+  let suffixId = null;
+  let displayName = base.name;
+
+  if (!isCrest) {
+    if (options.prefix) {
+      prefixId = options.prefix.id;
+      displayName = `${options.prefix.name}${displayName}`;
+      for (const [k, range] of Object.entries(options.prefix.flat_stats || {})) {
+        const val = Array.isArray(range) ? randInt(range[0], range[1]) : range;
+        stats[k] = (stats[k] || 0) + val;
+      }
+      for (const [k, range] of Object.entries(options.prefix.modifiers || {})) {
+        const val = Array.isArray(range) ? randInt(range[0], range[1]) : range;
+        modifiers[k] = (modifiers[k] || 0) + val;
+      }
+    }
+
+    if (options.suffix) {
+      suffixId = options.suffix.id;
+      displayName = `${displayName}${options.suffix.name}`;
+      for (const [k, range] of Object.entries(options.suffix.flat_stats || {})) {
+        const val = Array.isArray(range) ? randInt(range[0], range[1]) : range;
+        stats[k] = (stats[k] || 0) + val;
+      }
+      for (const [k, range] of Object.entries(options.suffix.modifiers || {})) {
+        const val = Array.isArray(range) ? randInt(range[0], range[1]) : range;
+        modifiers[k] = (modifiers[k] || 0) + val;
+      }
+    }
+
+    // エピック以上は追加ランダムOPを1〜2枠付与
+    if (options.extraBonus) {
+      const bonusPool = [
+        { type: "stat", key: "HP", range: [10, 22] },
+        { type: "stat", key: "ATK", range: [2, 5] },
+        { type: "stat", key: "MATK", range: [2, 5] },
+        { type: "mod", key: "crit_rate_pct", range: [2, 5] },
+        { type: "mod", key: "drop_rate_pct", range: [3, 7] }
+      ];
+      const pick = bonusPool[Math.floor(Math.random() * bonusPool.length)];
+      const val = randInt(pick.range[0], pick.range[1]);
+      if (pick.type === "stat") {
+        stats[pick.key] = (stats[pick.key] || 0) + val;
+      } else {
+        modifiers[pick.key] = (modifiers[pick.key] || 0) + val;
+      }
+    }
+  }
+
+  const sellPrice = Math.max(
+    5,
+    Math.round((base.base_price || 15) * rarityMeta.priceMult)
+  );
+
+  return {
+    uid: generateEquipUid(),
+    baseId: base.id,
+    name: displayName,
+    slot: base.slot,
+    weapon_type: base.weapon_type || null,
+    sub_category: base.sub_category || "その他",
+    rarity,
+    prefixId,
+    suffixId,
+    stats,
+    modifiers,
+    tags: [...(base.tags || [])],
+    grant_skill_id: base.grant_skill_id || null,
+    unique_effect: base.unique_effect || null,
+    sellPrice
+  };
+}
+
+/**
+ * 戦闘ドロップ用にランダム装備またはクレストを生成する
+ * @param {string} regionId
+ * @param {number} enemyLevel
+ * @param {number} [dropBonusPct=0]
+ * @returns {object|null}
+ */
+/**
+ * RARITY_BASE_WEIGHTS と「レア度UP（rarity_up_pct）」を用いてレアリティを抽選する
+ * 将来の街ランク・バフ・ダンジョン補正などは rarityBonusPct に合算して渡せる
+ * @param {number} [rarityBonusPct=0]
+ * @param {string|null} [minRarity=null]
+ * @returns {string}
+ */
+function rollRarity(rarityBonusPct = 0, minRarity = null) {
+  const minOrder = minRarity && RARITY_META[minRarity] ? RARITY_META[minRarity].order : 0;
+  const effectiveBonus = Math.max(0, rarityBonusPct);
+
+  const entries = Object.entries(RARITY_BASE_WEIGHTS)
+    .filter(([key]) => (RARITY_META[key]?.order ?? 0) >= minOrder)
+    .map(([key, def]) => ({
+      key,
+      weight: def.weight * (1 + effectiveBonus * (def.bonusScale || 0))
+    }));
+
+  const total = entries.reduce((sum, e) => sum + e.weight, 0);
+  let roll = Math.random() * total;
+  for (const entry of entries) {
+    roll -= entry.weight;
+    if (roll <= 0) return entry.key;
+  }
+  return entries[0]?.key || "common";
+}
+
+/**
+ * 戦闘ドロップ用にランダム装備またはクレストを生成する
+ * @param {string} regionId
+ * @param {number} enemyLevel
+ * @param {number|{ rarityBonusPct?: number, guaranteeMinRarity?: string|null }} [options=0]
+ * @returns {object|null}
+ */
+export function rollEquipmentDrop(regionId, enemyLevel, options = 0) {
+  const opts =
+    typeof options === "number" ? { rarityBonusPct: options } : options || {};
+  const rarity = rollRarity(opts.rarityBonusPct || 0, opts.guaranteeMinRarity || null);
+
+  // レジェンダリー、またはレア/エピック時の低確率（8%）でクレストを抽選
+  const regionCrests = CRESTS.filter(
+    (c) => !c.region_origin || c.region_origin === regionId
+  );
+  if (
+    regionCrests.length > 0 &&
+    (rarity === "legendary" || ((rarity === "rare" || rarity === "epic") && Math.random() < 0.08))
+  ) {
+    const crestPool =
+      rarity === "legendary"
+        ? regionCrests.filter((c) => c.rarity === "legendary")
+        : regionCrests;
+    const pickedCrest =
+      (crestPool.length > 0 ? crestPool : regionCrests)[
+        Math.floor(Math.random() * (crestPool.length > 0 ? crestPool.length : regionCrests.length))
+      ];
+    return createEquipmentInstance(pickedCrest.id, { rarity: pickedCrest.rarity });
+  }
+
+  // 敵レベルに応じて高ティア装備も混ざるようにベース品を抽選
+  const pool =
+    enemyLevel >= 3
+      ? BASE_ITEMS
+      : BASE_ITEMS.filter((item) => (item.base_price || 20) <= 40);
+  const basePool = pool.length > 0 ? pool : BASE_ITEMS;
+  const pickedBase = basePool[Math.floor(Math.random() * basePool.length)];
+
+  const prefixes = AFFIXES.filter((a) => a.type === "prefix");
+  const suffixes = AFFIXES.filter((a) => a.type === "suffix");
+
+  let prefix = null;
+  let suffix = null;
+  let extraBonus = false;
+
+  if (rarity === "magic") {
+    if (Math.random() < 0.5) {
+      prefix = pickWeightedByRegion(prefixes, regionId);
+    } else {
+      suffix = pickWeightedByRegion(suffixes, regionId);
+    }
+  } else if (rarity === "rare") {
+    prefix = pickWeightedByRegion(prefixes, regionId);
+    suffix = pickWeightedByRegion(suffixes, regionId);
+  } else if (rarity === "epic" || rarity === "legendary") {
+    prefix = pickWeightedByRegion(prefixes, regionId);
+    suffix = pickWeightedByRegion(suffixes, regionId);
+    extraBonus = true;
+  }
+
+  return createEquipmentInstance(pickedBase.id, {
+    rarity,
+    prefix,
+    suffix,
+    extraBonus
+  });
+}
+
+/**
+ * 勝利時の素材・装備ドロップ判定と自動売却フィルター・冒険熟練度処理を行う
+ * @param {object} state
+ * @param {Array<object>} defeatedEnemies
+ * @param {object|undefined} spot
+ * @param {{ dropRatePct: number, rareMaterialPct: number }} partyBonus
+ */
+export function processBattleLoot(state, defeatedEnemies, spot, partyBonus) {
+  if (!state.inventory) {
+    state.inventory = { equipment: [], materials: {}, keyItems: [] };
+  }
+  const regionId = state.currentRegionId || "arcadia";
+  const dropRateMult = 1 + (partyBonus?.dropRatePct || 0) / 100;
+  const rareMatBonus = (partyBonus?.rareMaterialPct || 0) / 100;
+  const totalRarityUpPct = (partyBonus?.rarityUpPct || 0) + (spot?.rarity_bonus_pct || 0);
+  const autoSellMax = state.settings?.autoSellMaxRarity || "none";
+  const autoSellOrder = RARITY_META[autoSellMax] ? RARITY_META[autoSellMax].order : -1;
+  let droppedCount = 0;
+
+  for (const enemy of defeatedEnemies) {
+    // 1. 素材ドロップ判定
+    for (const matDrop of enemy.material_drops || []) {
+      const chance = Math.min(0.95, matDrop.chance * dropRateMult + rareMatBonus);
+      if (Math.random() < chance) {
+        const matDef = getMaterialById(matDrop.material_id);
+        state.inventory.materials[matDrop.material_id] =
+          (state.inventory.materials[matDrop.material_id] || 0) + 1;
+        appendBattleLog(
+          state,
+          `素材【${matDef ? matDef.name : matDrop.material_id}】を手に入れた！`,
+          "loot"
+        );
+        for (const char of state.party) {
+          processActionTags(state, char, ["adventure:gather"], 3);
+        }
+      }
+    }
+
+    // 2. 装備ドロップ判定
+    const equipChance = Math.min(0.95, (enemy.equip_drop_rate || 0.2) * dropRateMult);
+    if (Math.random() < equipChance) {
+      const dropped = rollEquipmentDrop(regionId, enemy.level || 1, {
+        rarityBonusPct: totalRarityUpPct
+      });
+      if (!dropped) continue;
+
+      const rMeta = RARITY_META[dropped.rarity] || RARITY_META.common;
+      if (autoSellOrder >= 0 && rMeta.order <= autoSellOrder) {
+        state.gold += dropped.sellPrice;
+        appendBattleLog(
+          state,
+          `[自動売却] ${rMeta.label}『${dropped.name}』を ${dropped.sellPrice} G で売却した`,
+          "system"
+        );
+      } else {
+        state.inventory.equipment.push(dropped);
+        state.unreadLootCount = (state.unreadLootCount || 0) + 1;
+        droppedCount += 1;
+        appendBattleLog(
+          state,
+          `【ドロップ】${rMeta.label}『${dropped.name}』を獲得した！`,
+          "loot"
+        );
+      }
+
+      if (rMeta.order >= RARITY_META.magic.order) {
+        for (const char of state.party) {
+          processActionTags(state, char, ["adventure:appraise"], 3);
+        }
+      }
+    }
+  }
+  return { droppedCount };
+}
+
+/**
+ * キャラクターがそのアイテムを装備可能か判定する
+ * @param {object} character
+ * @param {object} item
+ * @returns {boolean}
+ */
+export function canEquipWeapon(character, item) {
+  if (!item) return false;
+  if (item.slot !== "main_weapon") return true;
+  const job = getJobById(character.jobId);
+  if (!job || !Array.isArray(job.equip_weapons)) return true;
+  return job.equip_weapons.includes(item.weapon_type);
+}
+
+/**
+ * キャラクターのジョブ傾向に基づき装備の評価スコアを算出する
+ * @param {object} character
+ * @param {object} item
+ * @returns {number}
+ */
+export function scoreEquipmentForCharacter(character, item) {
+  if (!item) return 0;
+  const job = getJobById(character.jobId);
+  const mults = job?.stat_multipliers || {};
+  const baseWeights = {
+    HP: 0.25,
+    MP: 0.4,
+    ATK: 2.2,
+    DEF: 1.4,
+    MATK: 2.2,
+    MDEF: 1.3,
+    SPD: 1.8,
+    TEC: 1.6
+  };
+
+  let score = 0;
+  for (const [k, val] of Object.entries(item.stats || {})) {
+    const jobWeight = Math.pow(mults[k] || 1.0, 2);
+    score += (val || 0) * (baseWeights[k] || 1.0) * jobWeight;
+  }
+
+  for (const [modKey, val] of Object.entries(item.modifiers || {})) {
+    if (modKey === "atk_pct") score += val * 1.4 * (mults.ATK || 1);
+    else if (modKey === "matk_pct") score += val * 1.4 * (mults.MATK || 1);
+    else if (modKey === "hp_pct") score += val * 0.8 * (mults.HP || 1);
+    else if (modKey === "crit_rate_pct") score += val * 1.6;
+    else if (modKey === "crit_dmg_pct") score += val * 0.8;
+    else if (modKey === "follow_up_pct") score += val * 1.4;
+    else if (modKey === "drop_rate_pct" || modKey === "rarity_up_pct") score += val * 0.7;
+    else score += val * 0.5;
+  }
+
+  if (item.grant_skill_id) {
+    score += 12;
+  }
+  return score;
+}
+
+/**
+ * 全9スロットについて所持品の中からジョブ適性最高の装備へ一括変更する
+ * @param {object} state
+ * @param {string} charId
+ * @returns {{ changedCount: number, message: string }}
+ */
+export function autoEquipBest(state, charId) {
+  const char = state.party.find((c) => c.id === charId);
+  if (!char) {
+    return { changedCount: 0, message: "キャラクターが見つかりません。" };
+  }
+  if (!state.inventory) {
+    state.inventory = { equipment: [], materials: {}, keyItems: [] };
+  }
+
+  const list = state.inventory.equipment;
+  let changedCount = 0;
+
+  for (const slot of EQUIP_SLOTS) {
+    const currentItem = char.equipment?.[slot.id] || null;
+    const currentScore = currentItem ? scoreEquipmentForCharacter(char, currentItem) : -1;
+
+    let bestIndex = -1;
+    let bestScore = currentScore;
+
+    for (let i = 0; i < list.length; i++) {
+      const candidate = list[i];
+      if (candidate.slot !== slot.id) continue;
+      if (!canEquipWeapon(char, candidate)) continue;
+      const candScore = scoreEquipmentForCharacter(char, candidate);
+      if (candScore > bestScore + 0.001) {
+        bestScore = candScore;
+        bestIndex = i;
+      }
+    }
+
+    if (bestIndex !== -1) {
+      const [chosen] = list.splice(bestIndex, 1);
+      if (currentItem) {
+        list.push(currentItem);
+      }
+      char.equipment[slot.id] = chosen;
+      changedCount += 1;
+    }
+  }
+
+  saveState(state);
+  const message =
+    changedCount > 0
+      ? `${char.name} の装備を ${changedCount}箇所 おすすめに変更しました！`
+      : `${char.name} は現在すでに最適な装備を装着しています。`;
+  return { changedCount, message };
+}
+
+/**
+ * インベントリの装備をキャラクターに装着する（元の装備があればインベントリへ戻す）
+ * @param {object} state
+ * @param {string} charId
+ * @param {string} itemUid
+ * @returns {{ ok: boolean, message: string }}
+ */
+export function equipItem(state, charId, itemUid) {
+  const char = state.party.find((c) => c.id === charId);
+  if (!char) return { ok: false, message: "キャラクターが見つかりません。" };
+
+  const list = state.inventory?.equipment || [];
+  const idx = list.findIndex((i) => i.uid === itemUid);
+  if (idx === -1) return { ok: false, message: "装備が見つかりません。" };
+
+  const item = list[idx];
+  if (!canEquipWeapon(char, item)) {
+    const job = getJobById(char.jobId);
+    return {
+      ok: false,
+      message: `${job ? job.name : "現在のジョブ"}はこの武器種を装備できません。`
+    };
+  }
+
+  list.splice(idx, 1);
+  const currentEquipped = char.equipment?.[item.slot];
+  if (currentEquipped) {
+    list.push(currentEquipped);
+  }
+  char.equipment[item.slot] = item;
+
+  saveState(state);
+  return { ok: true, message: `${char.name} に『${item.name}』を装備しました。` };
+}
+
+/**
+ * 指定スロットの装備を外してインベントリに戻す
+ * @param {object} state
+ * @param {string} charId
+ * @param {string} slotId
+ * @returns {{ ok: boolean }}
+ */
+export function unequipSlot(state, charId, slotId) {
+  const char = state.party.find((c) => c.id === charId);
+  if (!char || !char.equipment?.[slotId]) return { ok: false };
+  const item = char.equipment[slotId];
+  char.equipment[slotId] = null;
+  state.inventory.equipment.push(item);
+  saveState(state);
+  return { ok: true };
+}
+
+/**
+ * インベントリの装備を1つ売却する
+ * @param {object} state
+ * @param {string} itemUid
+ * @returns {number} 獲得ゴールド
+ */
+export function sellEquipment(state, itemUid) {
+  const list = state.inventory?.equipment || [];
+  const idx = list.findIndex((i) => i.uid === itemUid);
+  if (idx === -1) return 0;
+  const [item] = list.splice(idx, 1);
+  const gold = item.sellPrice || 5;
+  state.gold += gold;
+
+  if ((RARITY_META[item.rarity]?.order || 0) >= RARITY_META.magic.order) {
+    for (const char of state.party) {
+      processActionTags(state, char, ["adventure:appraise"], 2);
+    }
+  }
+  saveState(state);
+  return gold;
+}
+
+/**
+ * 指定レアリティ以下の所持装備を一括売却する
+ * @param {object} state
+ * @param {string} maxRarity
+ * @returns {{ count: number, gold: number }}
+ */
+export function sellByMaxRarity(state, maxRarity) {
+  const maxOrder = RARITY_META[maxRarity]?.order ?? 0;
+  const list = state.inventory?.equipment || [];
+  const kept = [];
+  let soldCount = 0;
+  let soldGold = 0;
+
+  for (const item of list) {
+    const order = RARITY_META[item.rarity]?.order ?? 0;
+    if (order <= maxOrder) {
+      soldCount += 1;
+      soldGold += item.sellPrice || 5;
+    } else {
+      kept.push(item);
+    }
+  }
+
+  state.inventory.equipment = kept;
+  state.gold += soldGold;
+  saveState(state);
+  return { count: soldCount, gold: soldGold };
+}
+
+/**
+ * アフィックスの補足名表示用ヘルパー（将来のリフォージ等でも再利用）
+ * @param {object} item
+ * @returns {string}
+ */
+export function getAffixSummary(item) {
+  const parts = [];
+  if (item.prefixId) {
+    const p = getAffixById(item.prefixId);
+    if (p) parts.push(`接頭:${p.name}`);
+  }
+  if (item.suffixId) {
+    const s = getAffixById(item.suffixId);
+    if (s) parts.push(`接尾:${s.name}`);
+  }
+  return parts.join(" / ");
+}
