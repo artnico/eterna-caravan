@@ -447,15 +447,22 @@ export class BattleEngine {
     });
     this.selectedTargetId = this.enemies[0]?.id || null;
 
-    const spotName = spot ? spot.name : "未知の街道";
-    const enemySummary =
-      this.enemies.length === 1
-        ? `${this.enemies[0].name}(Lv.${this.enemies[0].level})`
-        : `${this.enemies.map((e) => e.name).join("・")}（${this.enemies.length}体）`;
+    let enemySummary = "";
+    if (this.enemies.length === 1) {
+      enemySummary = `${this.enemies[0].name}(Lv.${this.enemies[0].level})`;
+    } else {
+      const counts = new Map();
+      for (const e of this.enemies) {
+        counts.set(e.name, (counts.get(e.name) || 0) + 1);
+      }
+      enemySummary = Array.from(counts.entries())
+        .map(([name, n]) => (n > 1 ? `${name}×${n}` : name))
+        .join("・");
+    }
 
     appendBattleLog(
       this.state,
-      `--- [第${this.state.battleCount}戦] ${spotName}：${enemySummary} が現れた！ ---`,
+      `── ${enemySummary} が現れた！ ──`,
       "system"
     );
     this._emit();

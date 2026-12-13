@@ -49,16 +49,20 @@ export function createExploreView(container, handlers) {
         <button type="button" class="btn btn-small btn-primary" id="btn-goto-map-discovery">マップで確認する</button>
       </section>
 
-      <!-- フィールド探索ヘッダー（ダンジョン分岐中は隠す） -->
+      <!-- フィールド探索ヘッダー（ダンジョン分岐中は隠す／詳細は折りたたみ） -->
       <section class="card spot-banner" id="exp-spot-banner">
         <div class="spot-header-row">
-          <div class="spot-title-wrap">
-            <span class="spot-region-label" id="exp-region-name"></span>
-            <h2 class="spot-title" id="exp-spot-name"></h2>
-          </div>
+          <button type="button" class="spot-toggle-btn" id="btn-toggle-spot-info" aria-expanded="false">
+            <span class="spot-pin">📍</span>
+            <span class="spot-title-inline" id="exp-spot-name"></span>
+            <span class="spot-caret" id="exp-spot-caret">▾</span>
+          </button>
           <span class="badge badge-field" id="exp-run-badge">自動周回中</span>
         </div>
-        <p class="spot-desc spot-desc-compact" id="exp-spot-desc"></p>
+        <div class="spot-details" id="exp-spot-details" hidden>
+          <div class="spot-region-label" id="exp-region-name"></div>
+          <p class="spot-desc spot-desc-compact" id="exp-spot-desc"></p>
+        </div>
         <div class="battle-controls" id="exp-field-controls">
           <div class="btn-group">
             <button type="button" class="btn btn-primary btn-compact" id="btn-toggle-battle">一時停止</button>
@@ -83,14 +87,11 @@ export function createExploreView(container, handlers) {
       <!-- 戦闘ステージ（コンパクト2列グリッド） -->
       <section class="card battle-stage" id="exp-battle-stage">
         <div class="stage-row-header">
-          <span class="stage-section-label">出現モンスター</span>
-          <span class="hint-text" id="exp-target-hint">タップでターゲット切替</span>
+          <span class="stage-section-label">敵</span>
+          <span class="hint-text" id="exp-target-hint">タップで対象切替</span>
         </div>
         <div id="exp-enemies-list" class="units-grid"></div>
         <div class="stage-divider">VS</div>
-        <div class="stage-row-header">
-          <span class="stage-section-label">パーティ（前衛・後衛）</span>
-        </div>
         <div id="exp-allies-list" class="units-grid"></div>
       </section>
 
@@ -107,7 +108,7 @@ export function createExploreView(container, handlers) {
       <section class="card log-card">
         <div class="log-header">
           <span>戦闘ログ（直近30行）</span>
-          <span class="log-meta" id="exp-battle-meta">第0戦 / 討伐 0</span>
+          <span class="log-meta" id="exp-battle-meta">討伐 0</span>
         </div>
         <div class="battle-log-list" id="exp-battle-logs"></div>
       </section>
@@ -120,6 +121,9 @@ export function createExploreView(container, handlers) {
   const gotoMapBtnEl = container.querySelector("#btn-goto-map-discovery");
 
   const spotBannerEl = container.querySelector("#exp-spot-banner");
+  const toggleSpotInfoBtnEl = container.querySelector("#btn-toggle-spot-info");
+  const spotCaretEl = container.querySelector("#exp-spot-caret");
+  const spotDetailsEl = container.querySelector("#exp-spot-details");
   const regionNameEl = container.querySelector("#exp-region-name");
   const spotNameEl = container.querySelector("#exp-spot-name");
   const spotDescEl = container.querySelector("#exp-spot-desc");
@@ -150,6 +154,14 @@ export function createExploreView(container, handlers) {
   gotoMapBtnEl.addEventListener("click", () => {
     handlers.onDismissDiscovery?.();
     handlers.onGotoMap?.();
+  });
+
+  let spotInfoOpen = false;
+  toggleSpotInfoBtnEl.addEventListener("click", () => {
+    spotInfoOpen = !spotInfoOpen;
+    spotDetailsEl.hidden = !spotInfoOpen;
+    spotCaretEl.textContent = spotInfoOpen ? "▴" : "▾";
+    toggleSpotInfoBtnEl.setAttribute("aria-expanded", String(spotInfoOpen));
   });
 
   toggleBtnEl.addEventListener("click", () => {
@@ -678,7 +690,9 @@ export function createExploreView(container, handlers) {
     }
 
     const delaySec = ((snapshot.currentDelayMs || 1200) / 1000).toFixed(2);
-    battleMetaEl.textContent = `第${state.battleCount}戦 / 討伐 ${state.totalKills} / ${delaySec}秒`;
+    battleMetaEl.textContent = snapshot.debugMode
+      ? `討伐 ${state.totalKills} / ${delaySec}秒`
+      : `討伐 ${state.totalKills}`;
 
     const logs = state.battleLogs || [];
     const lastLog = logs[logs.length - 1];
