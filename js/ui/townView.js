@@ -261,7 +261,7 @@ export function renderWorldMapView(container, state, handlers = {}) {
     <div class="stack-layout">
       <section class="card info-strip">
         <div>現在の階層構造：<strong>世界 ＞ リージョン ＞ スポット</strong></div>
-        <div class="hint-text">周回で隠しダンジョンを発見したり、関所ボスを倒して新しい国『群島連合ベルーガ』を解放しよう！</div>
+        <div class="hint-text">周回で隠しダンジョンを発見したり、各地の関所ボスを倒して新たな国を解放しよう！</div>
       </section>
       ${regionBlocks}
     </div>

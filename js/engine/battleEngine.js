@@ -365,6 +365,10 @@ export class BattleEngine {
       const healAmt = Math.round(target.maxHp * 0.5);
       const before = target.hp;
       target.hp = Math.min(target.maxHp, target.hp + healAmt);
+      const actorChar = this.state.party.find((c) => c.id === actor.id);
+      if (actorChar) {
+        processActionTags(this.state, actorChar, ["adventure:potion"], 5);
+      }
       appendBattleLog(
         this.state,
         `🧪 ${actor.name} はポーションを使った！ ${target.name} のHPが ${target.hp - before} 回復（残:${potionsRef.count}）`,
@@ -836,12 +840,19 @@ export class BattleEngine {
 
     const charModel = this.state.party.find((c) => c.id === actor.id);
 
+    const combineCharTags = (baseTags = []) => {
+      if (!charModel) return baseTags;
+      const wTags = charModel.equipment?.main_weapon?.tags || [];
+      const sTags = charModel.equipment?.sub_weapon?.tags || [];
+      return Array.from(new Set([...baseTags, ...wTags, ...sTags]));
+    };
+
     // 防御スキルの処理
     if (skill.is_defend) {
       actor.defending = true;
       actor.mp = Math.min(actor.maxMp, actor.mp + (skill.mp_recover || 4));
       if (charModel) {
-        processActionTags(this.state, charModel, skill.tags || [], 2);
+        processActionTags(this.state, charModel, combineCharTags(skill.tags || []), 2);
       }
       appendBattleLog(
         this.state,
@@ -852,152 +863,187 @@ export class BattleEngine {
       return;
     }
 
-    // 自己回復スキルの処理
+    // 回復スキルの処理（単体自己 / 味方単体 / 味方全体）
     if (skill.is_heal) {
-      const healAmount = Math.max(
-        1,
-        Math.round(actor.stats.MATK * (skill.heal_rate || 1.0) + actor.maxHp * (skill.hp_pct_heal || 0))
-      );
-      const beforeHp = actor.hp;
-      actor.hp = Math.min(actor.maxHp, actor.hp + healAmount);
-      const actualHeal = actor.hp - beforeHp;
+      const aliveAllies = this.allies.filter((a) => a.hp > 0);
+      let healTargets = [actor];
+      if (skill.target === "all_allies" && aliveAllies.length > 0) {
+        healTargets = aliveAllies;
+      } else if (skill.target === "ally" && aliveAllies.length > 0) {
+        const lowest = [...aliveAllies].sort((a, b) => a.hp / a.maxHp - b.hp / b.maxHp)[0];
+        healTargets = [lowest || actor];
+      }
+
+      let totalActual = 0;
+      for (const hTarget of healTargets) {
+        const healAmount = Math.max(
+          1,
+          Math.round(
+            actor.stats.MATK * (skill.heal_rate || 1.0) +
+              hTarget.maxHp * (skill.hp_pct_heal || 0)
+          )
+        );
+        const beforeHp = hTarget.hp;
+        hTarget.hp = Math.min(hTarget.maxHp, hTarget.hp + healAmount);
+        totalActual += hTarget.hp - beforeHp;
+      }
 
       if (skill.mp_recover) {
         actor.mp = Math.min(actor.maxMp, actor.mp + skill.mp_recover);
       }
       if (charModel) {
-        processActionTags(this.state, charModel, skill.tags || [], 4);
+        processActionTags(this.state, charModel, combineCharTags(skill.tags || []), 4);
       }
-      appendBattleLog(
-        this.state,
-        `${actor.name} の【${skill.name}】！ HPが ${actualHeal} 回復した（${actor.hp}/${actor.maxHp}）`,
-        "heal"
-      );
+
+      if (healTargets.length > 1) {
+        appendBattleLog(
+          this.state,
+          `${actor.name} の【${skill.name}】！ 味方全体のHPを合計 ${totalActual} 回復した！`,
+          "heal"
+        );
+      } else {
+        const t = healTargets[0];
+        appendBattleLog(
+          this.state,
+          `${actor.name} の【${skill.name}】！ ${t.name} のHPが ${totalActual} 回復した（${t.hp}/${t.maxHp}）`,
+          "heal"
+        );
+      }
       this._tickDownStatuses(actor);
       return;
     }
 
-    const target = this._pickAllyTarget(aliveEnemies, skill, Boolean(forcedSkill));
-    const reaction = this._findReaction(target, skill);
-    const result = this._calculateDamage(actor, target, skill, reaction);
-    target.hp = Math.max(0, target.hp - result.damage);
+    const targets =
+      skill.target === "all"
+        ? aliveEnemies.filter((e) => e.hp > 0)
+        : [this._pickAllyTarget(aliveEnemies, skill, Boolean(forcedSkill))];
 
     const mpGain = (skill.mp_recover || 0) + 1;
     actor.mp = Math.min(actor.maxMp, actor.mp + mpGain);
 
-    // 行動タグ＋装備武器タグで熟練度EXPを加算
+    // 行動タグ＋装備武器/盾タグで熟練度EXPを加算
     if (charModel) {
-      const weaponTags = charModel.equipment?.main_weapon?.tags || [];
-      const combinedTags = Array.from(new Set([...(skill.tags || []), ...weaponTags]));
-      processActionTags(this.state, charModel, combinedTags, 3);
+      processActionTags(this.state, charModel, combineCharTags(skill.tags || []), 3);
       actor.stats = calculateCharacterStats(charModel);
     }
 
-    const critText = result.isCrit ? "【会心!】" : "";
     const elemTag =
       skill.element && skill.element !== "none"
         ? `[${ELEMENT_LABELS[skill.element] || skill.element}]`
         : "";
 
-    if (reaction) {
-      if (reaction.consume_status && reaction.required_status) {
-        target.statuses = (target.statuses || []).filter(
-          (s) => s.id !== reaction.required_status
-        );
-      }
-      if (reaction.cancel_boss_charge && target.charging) {
-        target.charging = false;
-        target.chargeTurnCount = 0;
-        appendBattleLog(
-          this.state,
-          `${reaction.icon || "⚡"}【ブレイク成功！】${reaction.name} で ${target.name} の大技チャージを強制キャンセルした！`,
-          "reaction"
-        );
-      }
+    for (const target of targets) {
+      if (target.hp <= 0) continue;
+      const reaction = this._findReaction(target, skill);
+      const result = this._calculateDamage(actor, target, skill, reaction);
+      target.hp = Math.max(0, target.hp - result.damage);
+      const critText = result.isCrit ? "【会心!】" : "";
 
-      appendBattleLog(
-        this.state,
-        `${reaction.icon || "⚡"}【連携発動：${reaction.name}】${actor.name} の【${skill.name}】！ ${critText}${target.name} に ${result.damage} ダメージ！（残HP:${target.hp}）`,
-        "reaction"
-      );
-
-      if (target.hp > 0 && reaction.apply_stun_turns > 0) {
-        this._applyStatusToUnit(target, "stun", reaction.apply_stun_turns);
-      }
-      if (target.hp > 0 && reaction.apply_status) {
-        this._applyStatusToUnit(target, reaction.apply_status.id, reaction.apply_status.duration || 2);
-      }
-
-      // 周囲拡散（広域麻痺・烈火拡散・猛毒爆破など）
-      if (reaction.splash_ratio > 0) {
-        const others = aliveEnemies.filter((e) => e.id !== target.id && e.hp > 0);
-        if (others.length > 0) {
-          const splashDmg = Math.max(1, Math.round(result.damage * reaction.splash_ratio));
-          for (const other of others) {
-            other.hp = Math.max(0, other.hp - splashDmg);
-            if (other.hp > 0 && reaction.splash_status) {
-              this._applyStatusToUnit(
-                other,
-                reaction.splash_status.id,
-                reaction.splash_status.duration || 2
-              );
-            }
-          }
+      if (reaction) {
+        if (reaction.consume_status && reaction.required_status) {
+          target.statuses = (target.statuses || []).filter(
+            (s) => s.id !== reaction.required_status
+          );
+        }
+        if (reaction.cancel_boss_charge && target.charging) {
+          target.charging = false;
+          target.chargeTurnCount = 0;
           appendBattleLog(
             this.state,
-            `↳ ${reaction.name} の余波が周囲 ${others.length}体 に広がり、各 ${splashDmg} ダメージ！`,
+            `${reaction.icon || "⚡"}【ブレイク成功！】${reaction.name} で ${target.name} の大技チャージを強制キャンセルした！`,
             "reaction"
           );
         }
-      }
 
-      // デバフ数に応じた追加連撃（急所連撃）
-      if (target.hp > 0 && reaction.extra_hits_per_debuff > 0) {
-        const debuffCount = (target.statuses || []).length;
-        const extraHits = Math.min(
-          reaction.max_extra_hits || 3,
-          debuffCount * reaction.extra_hits_per_debuff
+        appendBattleLog(
+          this.state,
+          `${reaction.icon || "⚡"}【連携発動：${reaction.name}】${actor.name} の【${skill.name}】！ ${critText}${target.name} に ${result.damage} ダメージ！（残HP:${target.hp}）`,
+          "reaction"
         );
-        if (extraHits > 0) {
-          let totalExtraDmg = 0;
-          let actualHits = 0;
-          for (let h = 0; h < extraHits; h++) {
-            if (target.hp <= 0) break;
-            const hitSkill = { ...skill, power_rate: (skill.power_rate || 1.0) * 0.55 };
-            const hitRes = this._calculateDamage(actor, target, hitSkill, null);
-            target.hp = Math.max(0, target.hp - hitRes.damage);
-            totalExtraDmg += hitRes.damage;
-            actualHits += 1;
-          }
-          if (actualHits > 0) {
+
+        if (target.hp > 0 && reaction.apply_stun_turns > 0) {
+          this._applyStatusToUnit(target, "stun", reaction.apply_stun_turns);
+        }
+        if (target.hp > 0 && reaction.apply_status) {
+          this._applyStatusToUnit(
+            target,
+            reaction.apply_status.id,
+            reaction.apply_status.duration || 2
+          );
+        }
+
+        // 周囲拡散（広域麻痺・烈火拡散・猛毒爆破など）
+        if (reaction.splash_ratio > 0) {
+          const others = aliveEnemies.filter((e) => e.id !== target.id && e.hp > 0);
+          if (others.length > 0) {
+            const splashDmg = Math.max(1, Math.round(result.damage * reaction.splash_ratio));
+            for (const other of others) {
+              other.hp = Math.max(0, other.hp - splashDmg);
+              if (other.hp > 0 && reaction.splash_status) {
+                this._applyStatusToUnit(
+                  other,
+                  reaction.splash_status.id,
+                  reaction.splash_status.duration || 2
+                );
+              }
+            }
             appendBattleLog(
               this.state,
-              `↳ 弱点連撃 ${actualHits}ヒット！ ${target.name} に計 ${totalExtraDmg} 追加ダメージ！（残HP:${target.hp}）`,
+              `↳ ${reaction.name} の余波が周囲 ${others.length}体 に広がり、各 ${splashDmg} ダメージ！`,
               "reaction"
             );
           }
         }
+
+        // デバフ数に応じた追加連撃（急所連撃）
+        if (target.hp > 0 && reaction.extra_hits_per_debuff > 0) {
+          const debuffCount = (target.statuses || []).length;
+          const extraHits = Math.min(
+            reaction.max_extra_hits || 3,
+            debuffCount * reaction.extra_hits_per_debuff
+          );
+          if (extraHits > 0) {
+            let totalExtraDmg = 0;
+            let actualHits = 0;
+            for (let h = 0; h < extraHits; h++) {
+              if (target.hp <= 0) break;
+              const hitSkill = { ...skill, power_rate: (skill.power_rate || 1.0) * 0.55 };
+              const hitRes = this._calculateDamage(actor, target, hitSkill, null);
+              target.hp = Math.max(0, target.hp - hitRes.damage);
+              totalExtraDmg += hitRes.damage;
+              actualHits += 1;
+            }
+            if (actualHits > 0) {
+              appendBattleLog(
+                this.state,
+                `↳ 弱点連撃 ${actualHits}ヒット！ ${target.name} に計 ${totalExtraDmg} 追加ダメージ！（残HP:${target.hp}）`,
+                "reaction"
+              );
+            }
+          }
+        }
+      } else {
+        appendBattleLog(
+          this.state,
+          `${actor.name} の${elemTag}【${skill.name}】！ ${critText}${target.name} に ${result.damage} ダメージ！（残HP:${target.hp}）`,
+          "player"
+        );
       }
-    } else {
-      appendBattleLog(
-        this.state,
-        `${actor.name} の${elemTag}【${skill.name}】！ ${critText}${target.name} に ${result.damage} ダメージ！（残HP:${target.hp}）`,
-        "player"
-      );
+
+      // 状態異常付与判定
+      this._tryApplyStatus(actor, target, skill);
     }
 
-    // 状態異常付与判定
-    this._tryApplyStatus(actor, target, skill);
-
-    // 装備OP「連撃手」などによる追撃判定
+    // 装備OP「連撃手」などによる追撃判定（生存している主対象へ1回）
+    const followTarget = targets.find((t) => t.hp > 0);
     const followUpPct = actor.stats.followUpPct || 0;
-    if (target.hp > 0 && followUpPct > 0 && Math.random() * 100 < followUpPct) {
+    if (followTarget && followUpPct > 0 && Math.random() * 100 < followUpPct) {
       const followSkill = { ...skill, power_rate: (skill.power_rate || 1.0) * 0.55 };
-      const followRes = this._calculateDamage(actor, target, followSkill, null);
-      target.hp = Math.max(0, target.hp - followRes.damage);
+      const followRes = this._calculateDamage(actor, followTarget, followSkill, null);
+      followTarget.hp = Math.max(0, followTarget.hp - followRes.damage);
       appendBattleLog(
         this.state,
-        `↳ ${actor.name} の追撃！ ${target.name} に ${followRes.damage} ダメージ！（残HP:${target.hp}）`,
+        `↳ ${actor.name} の追撃！ ${followTarget.name} に ${followRes.damage} ダメージ！（残HP:${followTarget.hp}）`,
         "player"
       );
     }
@@ -1132,7 +1178,28 @@ export class BattleEngine {
       .filter((s) => s && s.type === "active" && actor.mp >= (s.mp_cost || 0));
 
     const healSkills = activeSkills.filter((s) => s.is_heal);
+    const allyHealSkills = healSkills.filter(
+      (s) => s.target === "ally" || s.target === "all_allies"
+    );
+    const selfHealSkills = healSkills.filter(
+      (s) => s.target !== "ally" && s.target !== "all_allies"
+    );
     const attackSkills = activeSkills.filter((s) => !s.is_heal && !s.is_defend);
+
+    const aliveAllies = this.allies.filter((a) => a.hp > 0);
+    const lowestAllyRatio =
+      aliveAllies.length > 0
+        ? Math.min(...aliveAllies.map((a) => a.hp / a.maxHp))
+        : actor.hp / actor.maxHp;
+    const hurtCount = aliveAllies.filter((a) => a.hp < a.maxHp * 0.75).length;
+
+    const pickAllyHeal = () => {
+      if (hurtCount >= 2) {
+        const group = allyHealSkills.find((s) => s.target === "all_allies");
+        if (group) return group;
+      }
+      return allyHealSkills[0];
+    };
 
     // 複数敵の誰かに起爆できるスキルがあれば取得
     const reactionSkill = attackSkills.find((s) =>
@@ -1143,8 +1210,11 @@ export class BattleEngine {
       aliveEnemies.some((e) => !(e.statuses || []).some((st) => st.id === skill.apply_status.id));
 
     if (actor.aiStrategy === "combo") {
-      if (actor.hp <= actor.maxHp * 0.3 && healSkills.length > 0) {
-        return healSkills[0];
+      if (lowestAllyRatio <= 0.45 && allyHealSkills.length > 0) {
+        return pickAllyHeal();
+      }
+      if (actor.hp <= actor.maxHp * 0.3 && selfHealSkills.length > 0) {
+        return selfHealSkills[0];
       }
       // 1. 起爆可能なら最優先
       if (reactionSkill) {
@@ -1166,8 +1236,11 @@ export class BattleEngine {
     }
 
     if (actor.aiStrategy === "heal_priority") {
-      if (actor.hp <= actor.maxHp * 0.5 && healSkills.length > 0) {
-        return healSkills[0];
+      if (lowestAllyRatio <= 0.65 && allyHealSkills.length > 0) {
+        return pickAllyHeal();
+      }
+      if (actor.hp <= actor.maxHp * 0.5 && selfHealSkills.length > 0) {
+        return selfHealSkills[0];
       }
       if (reactionSkill) {
         return reactionSkill;
@@ -1184,8 +1257,11 @@ export class BattleEngine {
     }
 
     // 全力攻撃（aggressive）
-    if (actor.hp <= actor.maxHp * 0.25 && healSkills.length > 0) {
-      return healSkills[0];
+    if (lowestAllyRatio <= 0.35 && allyHealSkills.length > 0) {
+      return pickAllyHeal();
+    }
+    if (actor.hp <= actor.maxHp * 0.25 && selfHealSkills.length > 0) {
+      return selfHealSkills[0];
     }
     if (reactionSkill) {
       return reactionSkill;

@@ -5,6 +5,7 @@
 import { getQuestById, getCompanionById, getRegionById } from "../../data/regions.js";
 import { getJobById } from "../../data/jobs.js";
 import { appendBattleLog, buildStarterEquipInstance, saveState } from "../state.js";
+import { processActionTags } from "./growthEngine.js";
 
 /**
  * 街ランクアップに必要な地域貢献度EXP
@@ -199,6 +200,9 @@ export function claimQuestReward(state, questId) {
   }
 
   const summary = `ギルド依頼『${quest.title}』を達成！ +${rewards.gold || 0} G`;
+  for (const char of state.party) {
+    processActionTags(state, char, ["adventure:trade"], 5);
+  }
   appendBattleLog(state, summary, "win");
   saveState(state);
 

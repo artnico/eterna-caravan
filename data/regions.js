@@ -1,8 +1,9 @@
 /**
- * 国（リージョン）・狩場・関所・隠しダンジョン・ギルド依頼・加入仲間のマスターデータ
+ * 国（リージョン全6エリア）・狩場・関所・隠しダンジョン・ギルド依頼・加入仲間のマスターデータ
  */
 
 export const REGIONS = [
+  // === 1. アルカディア王国（Lv.1〜8） ===
   {
     id: "arcadia",
     name: "アルカディア王国",
@@ -10,7 +11,8 @@ export const REGIONS = [
     unlocked_by_default: true,
     description: "緑豊かな草原と古代遺跡が点在する、冒険の始まりの王国。",
     theme_elements: ["none", "wind"],
-    specialty_item_id: "item_arcadia_wine",
+    specialty_item_id: "mat_ancient_shard",
+    gather_materials: ["mat_ancient_shard", "mat_wind_feather"],
     spots: [
       {
         id: "arcadia_highway_1",
@@ -101,6 +103,8 @@ export const REGIONS = [
       }
     ]
   },
+
+  // === 2. 群島連合ベルーガ（Lv.9〜17） ===
   {
     id: "beluga",
     name: "群島連合ベルーガ",
@@ -110,6 +114,7 @@ export const REGIONS = [
     description: "運河と港町が連なる海洋貿易国家。水・雷属性の魔物や追撃・雷強化のトレジャーが豊富。",
     theme_elements: ["water", "thunder"],
     specialty_item_id: "mat_beluga_pearl",
+    gather_materials: ["mat_beluga_scale", "mat_beluga_pearl"],
     spots: [
       {
         id: "beluga_canal_1",
@@ -123,7 +128,14 @@ export const REGIONS = [
           { enemy_id: "beluga_crab", weight: 55 },
           { enemy_id: "storm_jelly", weight: 45 }
         ],
-        discovery_drops: []
+        discovery_drops: [
+          {
+            target_spot_id: "beluga_hidden_shipwreck",
+            base_chance: 0.05,
+            bonus_mastery: "gathering_excavation",
+            message: "引き潮の砂州の先に、古びた沈没船への入り口を見つけた！"
+          }
+        ]
       },
       {
         id: "beluga_reef_2",
@@ -137,7 +149,442 @@ export const REGIONS = [
           { enemy_id: "storm_jelly", weight: 50 },
           { enemy_id: "deep_sahuagin", weight: 50 }
         ],
-        discovery_drops: []
+        discovery_drops: [
+          {
+            target_spot_id: "beluga_hidden_shipwreck",
+            base_chance: 0.08,
+            bonus_mastery: "gathering_excavation",
+            message: "珊瑚礁の裂け目から、宝物庫と化した巨大沈没船を発見した！"
+          }
+        ]
+      },
+      {
+        id: "beluga_hidden_shipwreck",
+        name: "沈没船の宝物庫",
+        type: "hidden_dungeon",
+        unlocked_by_default: false,
+        steps: 5,
+        recommended_lv: 15,
+        rarity_bonus_pct: 70,
+        description: "海賊王の財宝が眠る秘密の海底遺跡。最奥で深海王クラーケンが待ち受ける。",
+        enemy_pool: [
+          { enemy_id: "storm_jelly", weight: 45 },
+          { enemy_id: "deep_sahuagin", weight: 55 }
+        ],
+        boss_id: "boss_sunken_kraken",
+        first_clear_reward: {
+          crest_id: "crest_beluga_storm",
+          gold: 550,
+          message: "初踏破ボーナス！固有クレスト『嵐海の紋章』と 550 G を獲得した！"
+        }
+      },
+      {
+        id: "beluga_checkpoint_gearheim",
+        name: "蒸気航路の海門関所",
+        type: "checkpoint",
+        unlocked_by_default: true,
+        steps: 5,
+        recommended_lv: 17,
+        rarity_bonus_pct: 50,
+        description: "機工都市ギアヘイムへ抜ける蒸気船の関門。海門提督ヴァルガスを倒し次なる大陸へ！",
+        enemy_pool: [
+          { enemy_id: "beluga_crab", weight: 40 },
+          { enemy_id: "deep_sahuagin", weight: 60 }
+        ],
+        boss_id: "boss_steam_admiral",
+        unlock_region_id: "gearheim",
+        first_clear_reward: {
+          gold: 680,
+          keyItem: {
+            id: "key_gearheim_pass",
+            name: "ギアヘイム入港許可証"
+          },
+          message: "海門を突破！蒸気大陸『機工都市ギアヘイム』への航路が開かれた！"
+        }
+      }
+    ]
+  },
+
+  // === 3. 機工都市ギアヘイム（Lv.19〜28） ===
+  {
+    id: "gearheim",
+    name: "機工都市ギアヘイム",
+    town_name: "中央機関都市ギアヘイム",
+    unlocked_by_default: false,
+    unlock_hint: "群島連合ベルーガの関所『蒸気航路の海門関所』を突破すると解放されます。",
+    description: "蒸気と魔導機関が稼働する巨大な歯車都市。高防御の機甲兵や魔導銃・精密歯車の宝庫。",
+    theme_elements: ["fire", "thunder"],
+    specialty_item_id: "mat_precision_gear",
+    gather_materials: ["mat_precision_gear", "mat_steam_core"],
+    spots: [
+      {
+        id: "gearheim_foundry_1",
+        name: "外郭の蒸気鋳造街",
+        type: "field",
+        unlocked_by_default: true,
+        recommended_lv: 19,
+        rarity_bonus_pct: 55,
+        description: "蒸気が立ち込める工業地帯。暴走した歯車猟犬や蒸気機甲兵が徘徊する。",
+        enemy_pool: [
+          { enemy_id: "clockwork_hound", weight: 55 },
+          { enemy_id: "steam_golem", weight: 45 }
+        ],
+        discovery_drops: [
+          {
+            target_spot_id: "gearheim_hidden_factory",
+            base_chance: 0.05,
+            bonus_mastery: "gathering_excavation",
+            message: "鋳造街の地下ダクトから、閉鎖された第一自動人形工場への通路を発見した！"
+          }
+        ]
+      },
+      {
+        id: "gearheim_reactor_2",
+        name: "魔導発電炉の回廊",
+        type: "field",
+        unlocked_by_default: true,
+        recommended_lv: 24,
+        rarity_bonus_pct: 70,
+        description: "雷鳴が轟く中枢炉の周辺。高圧放電ドローンから貴重な蒸気コアが落ちる。",
+        enemy_pool: [
+          { enemy_id: "steam_golem", weight: 50 },
+          { enemy_id: "arc_drone", weight: 50 }
+        ],
+        discovery_drops: [
+          {
+            target_spot_id: "gearheim_hidden_factory",
+            base_chance: 0.08,
+            bonus_mastery: "gathering_excavation",
+            message: "発電炉の制御盤裏に、秘密の『廃棄された自動人形工場』への扉を見つけた！"
+          }
+        ]
+      },
+      {
+        id: "gearheim_hidden_factory",
+        name: "廃棄された自動人形工場",
+        type: "hidden_dungeon",
+        unlocked_by_default: false,
+        steps: 6,
+        recommended_lv: 26,
+        rarity_bonus_pct: 95,
+        description: "かつての最高傑作『女王オルゴール』が今も動き続ける地下工場。",
+        enemy_pool: [
+          { enemy_id: "steam_golem", weight: 45 },
+          { enemy_id: "arc_drone", weight: 55 }
+        ],
+        boss_id: "boss_automaton_queen",
+        first_clear_reward: {
+          crest_id: "crest_thunder_emperor",
+          gold: 1100,
+          message: "初踏破ボーナス！固有クレスト『雷帝の紋章』と 1100 G を獲得した！"
+        }
+      },
+      {
+        id: "gearheim_checkpoint_zahar",
+        name: "大陸横断鉄道の鉄門",
+        type: "checkpoint",
+        unlocked_by_default: true,
+        steps: 5,
+        recommended_lv: 28,
+        rarity_bonus_pct: 75,
+        description: "砂漠へ向かう巨大鉄道の防衛門。鉄路巨兵マグナを撃破すれば砂塵の大地へ進める。",
+        enemy_pool: [
+          { enemy_id: "steam_golem", weight: 50 },
+          { enemy_id: "arc_drone", weight: 50 }
+        ],
+        boss_id: "boss_rail_colossus",
+        unlock_region_id: "zahar",
+        first_clear_reward: {
+          gold: 1300,
+          keyItem: {
+            id: "key_zahar_pass",
+            name: "砂漠横断鉄道チケット"
+          },
+          message: "鉄門を突破！灼熱の王国『砂塵の皇国ザハール』への列車が開通した！"
+        }
+      }
+    ]
+  },
+
+  // === 4. 砂塵の皇国ザハール（Lv.30〜40） ===
+  {
+    id: "zahar",
+    name: "砂塵の皇国ザハール",
+    town_name: "オアシス都ザハール",
+    unlocked_by_default: false,
+    unlock_hint: "機工都市ギアヘイムの関所『大陸横断鉄道の鉄門』を突破すると解放されます。",
+    description: "広大な砂漠と黄金のオアシス、東方交易路が交わる皇国。火・土属性や会心特化装備が豊富。",
+    theme_elements: ["fire", "earth"],
+    specialty_item_id: "mat_desert_spice",
+    gather_materials: ["mat_desert_spice", "mat_sun_amber"],
+    spots: [
+      {
+        id: "zahar_dunes_1",
+        name: "紅砂の交易路",
+        type: "field",
+        unlocked_by_default: true,
+        recommended_lv: 30,
+        rarity_bonus_pct: 80,
+        description: "太陽の下で紅く輝く砂丘の交易路。紅砂の毒蠍や蜃気楼の精霊が出現する。",
+        enemy_pool: [
+          { enemy_id: "sand_scorpion", weight: 55 },
+          { enemy_id: "mirage_djinn", weight: 45 }
+        ],
+        discovery_drops: [
+          {
+            target_spot_id: "zahar_hidden_tomb",
+            base_chance: 0.05,
+            bonus_mastery: "gathering_excavation",
+            message: "砂丘の崩落から、古代太陽王の黄金墓所への入り口が現れた！"
+          }
+        ]
+      },
+      {
+        id: "zahar_pyramid_2",
+        name: "黒曜のオアシス遺跡",
+        type: "field",
+        unlocked_by_default: true,
+        recommended_lv: 35,
+        rarity_bonus_pct: 95,
+        description: "太陽琥珀が眠る古代の遺跡群。黒曜の砂狼たちが侵入者を狙っている。",
+        enemy_pool: [
+          { enemy_id: "mirage_djinn", weight: 45 },
+          { enemy_id: "obsidian_jackal", weight: 55 }
+        ],
+        discovery_drops: [
+          {
+            target_spot_id: "zahar_hidden_tomb",
+            base_chance: 0.08,
+            bonus_mastery: "gathering_excavation",
+            message: "オベリスクの地下に隠されていた『太陽王の黄金墓所』を発見した！"
+          }
+        ]
+      },
+      {
+        id: "zahar_hidden_tomb",
+        name: "太陽王の黄金墓所",
+        type: "hidden_dungeon",
+        unlocked_by_default: false,
+        steps: 6,
+        recommended_lv: 38,
+        rarity_bonus_pct: 120,
+        description: "まばゆい黄金と太陽の秘宝が眠る秘密墓所。最奥で太陽王の守護霊が試練を課す。",
+        enemy_pool: [
+          { enemy_id: "mirage_djinn", weight: 40 },
+          { enemy_id: "obsidian_jackal", weight: 60 }
+        ],
+        boss_id: "boss_solar_pharaoh",
+        first_clear_reward: {
+          crest_id: "crest_sun_king",
+          gold: 2000,
+          message: "初踏破ボーナス！固有クレスト『太陽王の紋章』と 2000 G を獲得した！"
+        }
+      },
+      {
+        id: "zahar_checkpoint_nornheim",
+        name: "白銀渓谷の境界関所",
+        type: "checkpoint",
+        unlocked_by_default: true,
+        steps: 5,
+        recommended_lv: 40,
+        rarity_bonus_pct: 100,
+        description: "北の極寒の地へと続く険しい渓谷。砂塵将軍カシムを打ち破り氷結領を目指せ！",
+        enemy_pool: [
+          { enemy_id: "sand_scorpion", weight: 40 },
+          { enemy_id: "obsidian_jackal", weight: 60 }
+        ],
+        boss_id: "boss_sand_emperor",
+        unlock_region_id: "nornheim",
+        first_clear_reward: {
+          gold: 2400,
+          keyItem: {
+            id: "key_nornheim_pass",
+            name: "氷結領越境符"
+          },
+          message: "境界関所を突破！万年雪の霊峰『氷結領ノルンヘイム』が解放された！"
+        }
+      }
+    ]
+  },
+
+  // === 5. 氷結領ノルンヘイム（Lv.42〜55） ===
+  {
+    id: "nornheim",
+    name: "氷結領ノルンヘイム",
+    town_name: "白銀砦ノルンヘイム",
+    unlocked_by_default: false,
+    unlock_hint: "砂塵の皇国ザハールの関所『白銀渓谷の境界関所』を突破すると解放されます。",
+    description: "万年雪と凍てつく霊峰・古竜の棲家。氷・水属性の難敵と古竜鱗の重装備が待つ。",
+    theme_elements: ["ice", "water"],
+    specialty_item_id: "mat_eternal_ice",
+    gather_materials: ["mat_eternal_ice", "mat_dragon_scale"],
+    spots: [
+      {
+        id: "nornheim_pass_1",
+        name: "白銀の吹雪峠",
+        type: "field",
+        unlocked_by_default: true,
+        recommended_lv: 42,
+        rarity_bonus_pct: 110,
+        description: "視界を奪う吹雪が吹き荒れる山道。銀狼フェンリルや氷晶の戦乙女が現れる。",
+        enemy_pool: [
+          { enemy_id: "frost_wolf", weight: 55 },
+          { enemy_id: "ice_valkyrie", weight: 45 }
+        ],
+        discovery_drops: [
+          {
+            target_spot_id: "nornheim_hidden_cavern",
+            base_chance: 0.05,
+            bonus_mastery: "gathering_excavation",
+            message: "吹雪の向こうの氷壁に、古竜の棲家『蒼氷竜の氷窟』の入り口を見つけた！"
+          }
+        ]
+      },
+      {
+        id: "nornheim_peak_2",
+        name: "万年氷の霊峰",
+        type: "field",
+        unlocked_by_default: true,
+        recommended_lv: 48,
+        rarity_bonus_pct: 130,
+        description: "氷河飛竜が舞う極寒の高嶺。古氷竜の鱗など最高クラスの素材が狙える。",
+        enemy_pool: [
+          { enemy_id: "ice_valkyrie", weight: 45 },
+          { enemy_id: "glacier_wyvern", weight: 55 }
+        ],
+        discovery_drops: [
+          {
+            target_spot_id: "nornheim_hidden_cavern",
+            base_chance: 0.08,
+            bonus_mastery: "gathering_excavation",
+            message: "万年氷の裂け目の奥に『蒼氷竜の氷窟』を発見した！"
+          }
+        ]
+      },
+      {
+        id: "nornheim_hidden_cavern",
+        name: "蒼氷竜の氷窟",
+        type: "hidden_dungeon",
+        unlocked_by_default: false,
+        steps: 6,
+        recommended_lv: 52,
+        rarity_bonus_pct: 155,
+        description: "古蒼氷竜ニヴルヘイムが眠る神域の氷窟。火属性やシャッター連携が鍵を握る。",
+        enemy_pool: [
+          { enemy_id: "ice_valkyrie", weight: 40 },
+          { enemy_id: "glacier_wyvern", weight: 60 }
+        ],
+        boss_id: "boss_frost_dragon",
+        first_clear_reward: {
+          crest_id: "crest_frost_dragon",
+          gold: 3500,
+          message: "初踏破ボーナス！固有クレスト『蒼氷竜の紋章』と 3500 G を獲得した！"
+        }
+      },
+      {
+        id: "nornheim_checkpoint_aeterna",
+        name: "天界への氷結転移門",
+        type: "checkpoint",
+        unlocked_by_default: true,
+        steps: 6,
+        recommended_lv: 55,
+        rarity_bonus_pct: 140,
+        description: "雲上の空中浮遊遺跡へ通じる古代転移門。天穹の氷機神を倒せば最終領域へ！",
+        enemy_pool: [
+          { enemy_id: "ice_valkyrie", weight: 45 },
+          { enemy_id: "glacier_wyvern", weight: 55 }
+        ],
+        boss_id: "boss_sky_gatekeeper",
+        unlock_region_id: "aeterna",
+        first_clear_reward: {
+          gold: 4000,
+          keyItem: {
+            id: "key_aeterna_sigil",
+            name: "天界転移の星印"
+          },
+          message: "転移門が起動！未知なる最終領域『空中浮遊遺跡エテルナ』への道が開かれた！"
+        }
+      }
+    ]
+  },
+
+  // === ＋α. 空中浮遊遺跡エテルナ（Lv.58〜70：エンドコンテンツ） ===
+  {
+    id: "aeterna",
+    name: "空中浮遊遺跡エテルナ",
+    town_name: "星見の浮島エテルナ",
+    unlocked_by_default: false,
+    unlock_hint: "氷結領ノルンヘイムの関所『天界への氷結転移門』を突破すると解放されます。",
+    description: "雲海の彼方に浮かぶ古代文明の結晶。聖・闇の最高位魔物と伝説の星環装備が眠る終着点。",
+    theme_elements: ["holy", "dark", "wind"],
+    specialty_item_id: "mat_astral_crystal",
+    gather_materials: ["mat_astral_crystal", "mat_dragon_scale"],
+    spots: [
+      {
+        id: "aeterna_corridor_1",
+        name: "雲上の星辰回廊",
+        type: "field",
+        unlocked_by_default: true,
+        recommended_lv: 58,
+        rarity_bonus_pct: 160,
+        description: "星光が降り注ぐ空中回廊。星屑の熾天使たちが神域を守っている。",
+        enemy_pool: [
+          { enemy_id: "starlight_seraph", weight: 65 },
+          { enemy_id: "void_construct", weight: 35 }
+        ],
+        discovery_drops: [
+          {
+            target_spot_id: "aeterna_throne",
+            base_chance: 0.06,
+            bonus_mastery: "gathering_excavation",
+            message: "回廊の星盤が共鳴し、最奥『星環の玉座』への光の橋が架かった！"
+          }
+        ]
+      },
+      {
+        id: "aeterna_core_2",
+        name: "虚空の星辰炉",
+        type: "field",
+        unlocked_by_default: true,
+        recommended_lv: 64,
+        rarity_bonus_pct: 190,
+        description: "無限の魔力が渦巻く古代炉心。レジェンダリー装備や星辰結晶の最高峰ドロップを狙える。",
+        enemy_pool: [
+          { enemy_id: "starlight_seraph", weight: 40 },
+          { enemy_id: "void_construct", weight: 60 }
+        ],
+        discovery_drops: [
+          {
+            target_spot_id: "aeterna_throne",
+            base_chance: 0.10,
+            bonus_mastery: "gathering_excavation",
+            message: "星辰炉の中枢から、古神が待つ『星環の玉座』への転移陣を発見した！"
+          }
+        ]
+      },
+      {
+        id: "aeterna_throne",
+        name: "星環の玉座",
+        type: "hidden_dungeon",
+        unlocked_by_default: false,
+        steps: 7,
+        recommended_lv: 70,
+        rarity_bonus_pct: 250,
+        description: "エテルナ・キャラバンの旅の終着点。最奥に星環の古神エテルナが君臨する。",
+        enemy_pool: [
+          { enemy_id: "starlight_seraph", weight: 45 },
+          { enemy_id: "void_construct", weight: 55 }
+        ],
+        boss_id: "boss_eternal_sovereign",
+        first_clear_reward: {
+          crest_id: "crest_astral_ring",
+          gold: 10000,
+          keyItem: {
+            id: "key_eternal_crown",
+            name: "星環踏破の証"
+          },
+          message: "完全踏破！至高のクレスト『星環の紋章』と 10000 G を獲得した！"
+        }
       }
     ]
   }
@@ -152,18 +599,12 @@ export const GUILD_QUESTS = [
     regionId: "arcadia",
     title: "【仲間加入】街道の魔物討伐",
     description: "王都周辺の魔物を5体討伐し、腕前を証明しよう。待機中の魔術師『ライラ』がパーティに加わる。",
-    condition: {
-      type: "total_kills",
-      target: 5
-    },
+    condition: { type: "total_kills", target: 5 },
     rewards: {
       gold: 50,
       contribExp: 35,
       companionId: "ally_lyra",
-      keyItem: {
-        id: "key_arcadia_badge",
-        name: "アルカディア冒険者登録証"
-      }
+      keyItem: { id: "key_arcadia_badge", name: "アルカディア冒険者登録証" }
     }
   },
   {
@@ -171,35 +612,69 @@ export const GUILD_QUESTS = [
     regionId: "arcadia",
     title: "スライムゼリーの納品",
     description: "ポーション調合の材料となるスライムゼリーを3個集めてギルドへ納品する。",
-    condition: {
-      type: "material",
-      materialId: "mat_slime_gel",
-      target: 3
-    },
-    rewards: {
-      gold: 90,
-      contribExp: 45
-    }
+    condition: { type: "material", materialId: "mat_slime_gel", target: 3 },
+    rewards: { gold: 90, contribExp: 45 }
+  },
+  {
+    id: "quest_beluga_recruit_gald",
+    regionId: "beluga",
+    title: "【仲間加入】港都の聖職者ガルド",
+    description: "ベルーガの特産品『ベルーガの真珠』を2個納品すると、癒やしの達人『ガルド』が仲間になる。",
+    condition: { type: "material", materialId: "mat_beluga_pearl", target: 2 },
+    rewards: { gold: 300, contribExp: 70, companionId: "ally_gald" }
   },
   {
     id: "quest_beluga_scale_hunt",
     regionId: "beluga",
     title: "深海獣の蒼鱗の納品",
     description: "群島連合ベルーガの造船・防具工房へ深海獣の蒼鱗を3枚納品する。",
-    condition: {
-      type: "material",
-      materialId: "mat_beluga_scale",
-      target: 3
-    },
-    rewards: {
-      gold: 240,
-      contribExp: 60
-    }
+    condition: { type: "material", materialId: "mat_beluga_scale", target: 3 },
+    rewards: { gold: 240, contribExp: 60 }
+  },
+  {
+    id: "quest_gearheim_recruit_celes",
+    regionId: "gearheim",
+    title: "【仲間加入】精密歯車の調達依頼",
+    description: "精密歯車を4個集めてギルドへ届けると、凄腕の機工士『セレス』が仲間に加わる。",
+    condition: { type: "material", materialId: "mat_precision_gear", target: 4 },
+    rewards: { gold: 650, contribExp: 90, companionId: "ally_celes" }
+  },
+  {
+    id: "quest_gearheim_steam_core",
+    regionId: "gearheim",
+    title: "高圧蒸気コアの研究支援",
+    description: "魔導発電炉の周辺から高圧蒸気コアを4個回収して提出する。",
+    condition: { type: "material", materialId: "mat_steam_core", target: 4 },
+    rewards: { gold: 800, contribExp: 95 }
+  },
+  {
+    id: "quest_zahar_spice_trade",
+    regionId: "zahar",
+    title: "黄金香辛料の交易調達",
+    description: "ザハールの特産品である黄金香辛料を5個集めてキャラバンギルドに納品する。",
+    condition: { type: "material", materialId: "mat_desert_spice", target: 5 },
+    rewards: { gold: 1400, contribExp: 110 }
+  },
+  {
+    id: "quest_nornheim_dragon_scale",
+    regionId: "nornheim",
+    title: "古氷竜の鱗の献上",
+    description: "極寒防具の試作に用いる古氷竜の鱗を4枚納品する。",
+    condition: { type: "material", materialId: "mat_dragon_scale", target: 4 },
+    rewards: { gold: 2400, contribExp: 130 }
+  },
+  {
+    id: "quest_aeterna_astral_study",
+    regionId: "aeterna",
+    title: "星辰結晶の解析依頼",
+    description: "天空遺跡の星辰結晶を5個持ち帰り、世界の真理の解明に貢献する。",
+    condition: { type: "material", materialId: "mat_astral_crystal", target: 5 },
+    rewards: { gold: 5000, contribExp: 180 }
   }
 ];
 
 /**
- * 各地で出会うネームド仲間のマスターデータ
+ * 各地で出会うネームド仲間のマスターデータ（主人公＋3名＝最大4人パーティ）
  */
 export const RECRUITABLE_COMPANIONS = [
   {
@@ -209,16 +684,7 @@ export const RECRUITABLE_COMPANIONS = [
     row: "back",
     jobId: "mage",
     aiStrategy: "combo",
-    baseStats: {
-      HP: 66,
-      MP: 34,
-      ATK: 7,
-      DEF: 7,
-      MATK: 15,
-      MDEF: 13,
-      SPD: 15,
-      TEC: 13
-    },
+    baseStats: { HP: 66, MP: 34, ATK: 7, DEF: 7, MATK: 15, MDEF: 13, SPD: 15, TEC: 13 },
     masteries: {
       thunder_magic: { rank: 2, exp: 0 },
       fire_magic: { rank: 1, exp: 0 }
@@ -228,6 +694,41 @@ export const RECRUITABLE_COMPANIONS = [
       body: "robe_apprentice"
     },
     bio: "雷属性魔導を研究する若手魔術師。サンダーショットで敵を感電させ、前衛の重撃と連携する戦術を得意とする。"
+  },
+  {
+    id: "ally_gald",
+    name: "ガルド",
+    title: "港都の守護聖職者",
+    row: "back",
+    jobId: "cleric",
+    aiStrategy: "heal_priority",
+    baseStats: { HP: 82, MP: 36, ATK: 9, DEF: 12, MATK: 14, MDEF: 16, SPD: 13, TEC: 11 },
+    masteries: {
+      holy_healing: { rank: 3, exp: 0 }
+    },
+    starterEquipment: {
+      main_weapon: "mace_prayer",
+      body: "robe_apprentice"
+    },
+    bio: "港都ベルーガで船乗りたちを癒やす心優しき聖職者。仲間の傷を癒やし、司祭・賢者・聖騎士への道も開ける。"
+  },
+  {
+    id: "ally_celes",
+    name: "セレス",
+    title: "歯車都市の凄腕機工士",
+    row: "back",
+    jobId: "engineer",
+    aiStrategy: "combo",
+    baseStats: { HP: 76, MP: 28, ATK: 15, DEF: 10, MATK: 12, MDEF: 11, SPD: 16, TEC: 17 },
+    masteries: {
+      ranged_gun_arts: { rank: 4, exp: 0 },
+      thunder_magic: { rank: 2, exp: 0 }
+    },
+    starterEquipment: {
+      main_weapon: "gun_steam_rifle",
+      head: "head_steam_goggles"
+    },
+    bio: "ギアヘイム出身の天才技師。サンダーライフルと防御貫通の徹甲弾を操り、魔導砲手や海賊・重装機神としても活躍する。"
   }
 ];
 
@@ -238,9 +739,10 @@ export const BOARD_RUMORS = [
   "【噂】王都南の緑風街道や古代遺跡を周回していると、隠しダンジョン『忘れられた地下礼拝堂』が見つかることがあるぞ。",
   "【攻略】遺跡の石像兵は硬いが、魔術師の『サンダーショット』で感電させてから戦士の『烈断撃』を当てると大ダメージが出せるぞ！",
   "【警告】関所ボス『機甲隊長バルド』が大技をチャージし始めたら、感電＋烈断撃の『超電導ブレイク』で叩き潰すか、防御で凌ごう！",
-  "【速報】剣士ガイルが《群島連合ベルーガ》でレア銘装備を発掘したようだ。",
-  "【相場】遠くの国の特産品を別の国の交易所へ持ち込むと、高値で売れるらしい。",
-  "【助言】潮風の国境関所を突破すれば、海を越えて『群島連合ベルーガ』へ行けるようになるぞ。"
+  "【仲間】ベルーガのギルド依頼で聖職者『ガルド』、ギアヘイムの依頼で機工士『セレス』が4人目の仲間として迎えられるらしいぞ。",
+  "【噂】各国のフィールドを周回していると『沈没船の宝物庫』『廃棄工場』『太陽王の墓所』『蒼氷竜の氷窟』などの隠しダンジョンが見つかる！",
+  "【熟練度】上位職の『魔導砲手』『聖騎士』『賢者』『影縫い』『重装機神』へは、基本職や熟練度を育てると自動解放されるぞ。",
+  "【終着点】氷結領ノルンヘイムの転移門を抜けた先に、伝説の『空中浮遊遺跡エテルナ』が存在するという噂だ…！"
 ];
 
 /**

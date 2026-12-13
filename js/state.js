@@ -6,6 +6,7 @@ import { getJobById } from "../data/jobs.js";
 import { getMasteryById } from "../data/masteries.js";
 import { getSkillById } from "../data/skills.js";
 import { getItemById, RARITY_META } from "../data/items.js";
+import { REGIONS } from "../data/regions.js";
 
 export const SAVE_KEY = "eterna_caravan_save_v1";
 export const MAX_BATTLE_LOGS = 30;
@@ -141,13 +142,22 @@ export function createInitialState() {
  */
 function migrateState(state) {
   const base = createInitialState();
+  const unlockedRegionSet = new Set([...(state.unlockedRegions || []), "arcadia"]);
   const unlockedSet = new Set([
     ...(state.unlockedSpots || []),
     "arcadia_highway_1",
     "arcadia_old_ruins",
     "arcadia_checkpoint_beluga"
   ]);
-  const unlockedRegionSet = new Set([...(state.unlockedRegions || []), "arcadia"]);
+  for (const rId of unlockedRegionSet) {
+    const region = REGIONS.find((r) => r.id === rId);
+    if (!region) continue;
+    for (const spot of region.spots || []) {
+      if (spot.unlocked_by_default) {
+        unlockedSet.add(spot.id);
+      }
+    }
+  }
 
   const merged = {
     ...base,
@@ -344,7 +354,12 @@ export function calculateCharacterStats(character) {
     on_kill_heal_pct: 0,
     fire_dmg_pct: 0,
     thunder_dmg_pct: 0,
-    wind_dmg_pct: 0
+    wind_dmg_pct: 0,
+    water_dmg_pct: 0,
+    ice_dmg_pct: 0,
+    earth_dmg_pct: 0,
+    holy_dmg_pct: 0,
+    dark_dmg_pct: 0
   };
 
   for (const rawEquip of Object.values(character.equipment || {})) {
@@ -413,7 +428,12 @@ export function calculateCharacterStats(character) {
   finalStats.elementDmgPct = {
     fire: mods.fire_dmg_pct || 0,
     thunder: mods.thunder_dmg_pct || 0,
-    wind: mods.wind_dmg_pct || 0
+    wind: mods.wind_dmg_pct || 0,
+    water: mods.water_dmg_pct || 0,
+    ice: mods.ice_dmg_pct || 0,
+    earth: mods.earth_dmg_pct || 0,
+    holy: mods.holy_dmg_pct || 0,
+    dark: mods.dark_dmg_pct || 0
   };
 
   return finalStats;

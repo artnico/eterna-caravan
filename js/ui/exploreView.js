@@ -210,9 +210,9 @@ export function createExploreView(container, handlers) {
       handlers.onRetreatDungeon?.();
       return;
     }
-    const belugaBtn = event.target.closest("#btn-dg-go-beluga");
-    if (belugaBtn) {
-      handlers.onRetreatToRegion?.("beluga", "beluga_canal_1");
+    const goRegionBtn = event.target.closest("#btn-dg-go-region");
+    if (goRegionBtn) {
+      handlers.onRetreatToRegion?.(goRegionBtn.dataset.regionId, goRegionBtn.dataset.spotId);
     }
   });
 
@@ -534,8 +534,8 @@ export function createExploreView(container, handlers) {
         ${bonusHtml}
         <div class="btn-group" style="margin-top:10px;">
           ${
-            summary.unlockedRegionId === "beluga"
-              ? `<button type="button" class="btn btn-primary" id="btn-dg-go-beluga">⛵ ${summary.unlockedRegionName}へ旅立つ！</button>`
+            summary.unlockedRegionId && summary.unlockedRegionFirstSpotId
+              ? `<button type="button" class="btn btn-primary" id="btn-dg-go-region" data-region-id="${summary.unlockedRegionId}" data-spot-id="${summary.unlockedRegionFirstSpotId}">⛵ ${summary.unlockedRegionName}へ旅立つ！</button>`
               : ""
           }
           <button type="button" class="btn btn-small" id="btn-dg-retreat">フィールド周回へ戻る</button>

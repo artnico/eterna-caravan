@@ -48,16 +48,23 @@ export const MODIFIER_LABELS = {
   on_kill_heal_pct: "討伐時回復",
   fire_dmg_pct: "火属性与ダメ",
   thunder_dmg_pct: "雷属性与ダメ",
-  wind_dmg_pct: "風属性与ダメ"
+  wind_dmg_pct: "風属性与ダメ",
+  water_dmg_pct: "水属性与ダメ",
+  ice_dmg_pct: "氷属性与ダメ",
+  earth_dmg_pct: "土属性与ダメ",
+  holy_dmg_pct: "聖属性与ダメ",
+  dark_dmg_pct: "闇属性与ダメ"
 };
 
 export const BASE_ITEMS = [
+  // === メイン武器：序盤（アルカディア〜ベルーガ） ===
   {
     id: "sword_apprentice",
     name: "見習いの鉄剣",
     slot: "main_weapon",
     weapon_type: "sword",
     sub_category: "剣",
+    min_level: 1,
     base_price: 18,
     base_stats: { ATK: 6, SPD: 1 },
     tags: ["weapon:sword"],
@@ -69,10 +76,35 @@ export const BASE_ITEMS = [
     slot: "main_weapon",
     weapon_type: "sword",
     sub_category: "剣",
+    min_level: 4,
     base_price: 42,
     base_stats: { ATK: 11, DEF: 2, SPD: 2 },
     tags: ["weapon:sword"],
     description: "アルカディア騎士団が制式採用するバランスの良い長剣。"
+  },
+  {
+    id: "greatsword_iron",
+    name: "鉄の大剣",
+    slot: "main_weapon",
+    weapon_type: "greatsword",
+    sub_category: "大剣",
+    min_level: 5,
+    base_price: 48,
+    base_stats: { ATK: 15, HP: 12 },
+    tags: ["weapon:greatsword"],
+    description: "ずっしりとした重みで敵の装甲を叩き割る両手大剣。"
+  },
+  {
+    id: "axe_battle",
+    name: "旅人の戦斧",
+    slot: "main_weapon",
+    weapon_type: "axe",
+    sub_category: "斧",
+    min_level: 3,
+    base_price: 34,
+    base_stats: { ATK: 12, HP: 8 },
+    tags: ["weapon:axe"],
+    description: "力強い一撃を叩き込める実践向けの片手戦斧。"
   },
   {
     id: "dagger_scout",
@@ -80,10 +112,47 @@ export const BASE_ITEMS = [
     slot: "main_weapon",
     weapon_type: "dagger",
     sub_category: "短剣",
+    min_level: 1,
     base_price: 28,
     base_stats: { ATK: 7, SPD: 5, TEC: 4 },
     tags: ["weapon:dagger"],
     description: "取り回しに優れ、手数と急所攻撃を支える軽量短剣。"
+  },
+  {
+    id: "spear_iron",
+    name: "騎士の鉄槍",
+    slot: "main_weapon",
+    weapon_type: "spear",
+    sub_category: "槍",
+    min_level: 5,
+    base_price: 44,
+    base_stats: { ATK: 12, SPD: 4, TEC: 2 },
+    tags: ["weapon:spear"],
+    description: "長いリーチと鋭い突きで敵を貫く長槍。"
+  },
+  {
+    id: "bow_hunter",
+    name: "狩人の短弓",
+    slot: "main_weapon",
+    weapon_type: "bow",
+    sub_category: "弓",
+    min_level: 2,
+    base_price: 30,
+    base_stats: { ATK: 9, SPD: 4, TEC: 5 },
+    tags: ["weapon:bow"],
+    description: "軽快に連射できる狩猟用の短弓。"
+  },
+  {
+    id: "gun_apprentice",
+    name: "見習いの魔導銃",
+    slot: "main_weapon",
+    weapon_type: "gun",
+    sub_category: "魔導銃",
+    min_level: 3,
+    base_price: 36,
+    base_stats: { ATK: 10, MATK: 4, TEC: 5 },
+    tags: ["weapon:gun"],
+    description: "魔石の火花で弾丸を撃ち出す入門用の魔導銃。"
   },
   {
     id: "staff_oak",
@@ -91,10 +160,50 @@ export const BASE_ITEMS = [
     slot: "main_weapon",
     weapon_type: "staff",
     sub_category: "杖",
+    min_level: 1,
     base_price: 28,
     base_stats: { MATK: 9, MP: 8 },
     tags: ["weapon:staff"],
     description: "魔力伝導に優れた樫の木から削り出された魔術師用の杖。"
+  },
+  {
+    id: "wand_arcane",
+    name: "秘術の魔導ワンド",
+    slot: "main_weapon",
+    weapon_type: "wand",
+    sub_category: "ワンド",
+    min_level: 4,
+    base_price: 40,
+    base_stats: { MATK: 11, TEC: 4, SPD: 3 },
+    tags: ["weapon:wand"],
+    description: "状態異常や呪詛の詠唱に適した細身の短杖。"
+  },
+  {
+    id: "mace_prayer",
+    name: "祈りの戦鎚",
+    slot: "main_weapon",
+    weapon_type: "mace",
+    sub_category: "メイス",
+    min_level: 2,
+    base_price: 32,
+    base_stats: { ATK: 7, MATK: 8, MDEF: 4 },
+    tags: ["weapon:mace"],
+    description: "聖職者が護身と聖魔法の媒介に用いる白銀のメイス。"
+  },
+
+  // === メイン武器：中盤（ベルーガ〜ギアヘイム〜ザハール） ===
+  {
+    id: "sword_lightning_rod",
+    name: "ベルーガの避雷針剣",
+    slot: "main_weapon",
+    weapon_type: "sword",
+    sub_category: "剣",
+    min_level: 8,
+    base_price: 78,
+    base_stats: { ATK: 17, SPD: 4 },
+    modifiers: { thunder_dmg_pct: 12 },
+    tags: ["weapon:sword"],
+    description: "嵐の海の避雷針技術を鍛え込んだ群島連合ベルーガの銘剣。"
   },
   {
     id: "staff_coral",
@@ -102,6 +211,7 @@ export const BASE_ITEMS = [
     slot: "main_weapon",
     weapon_type: "staff",
     sub_category: "杖",
+    min_level: 8,
     base_price: 72,
     base_stats: { MATK: 15, MP: 12, MDEF: 4 },
     grant_skill_id: "skill_tidal_surge",
@@ -109,13 +219,213 @@ export const BASE_ITEMS = [
     description: "水属性スキル『タイダルサージ』を宿した海洋魔導杖。"
   },
   {
+    id: "gun_steam_rifle",
+    name: "ギアヘイム式蒸気銃",
+    slot: "main_weapon",
+    weapon_type: "gun",
+    sub_category: "魔導銃",
+    min_level: 16,
+    base_price: 125,
+    base_stats: { ATK: 24, MATK: 10, TEC: 9 },
+    modifiers: { fire_dmg_pct: 12 },
+    tags: ["weapon:gun"],
+    description: "高圧蒸気機関を内蔵した機工都市製の最新式ライフル。"
+  },
+  {
+    id: "spear_steam_lance",
+    name: "蒸気竜騎槍",
+    slot: "main_weapon",
+    weapon_type: "spear",
+    sub_category: "槍",
+    min_level: 18,
+    base_price: 135,
+    base_stats: { ATK: 28, SPD: 8, DEF: 4 },
+    modifiers: { wind_dmg_pct: 12 },
+    tags: ["weapon:spear"],
+    description: "蒸気噴射で突きを加速させる竜騎兵向けの機工槍。"
+  },
+  {
+    id: "axe_blazing",
+    name: "業火の戦斧",
+    slot: "main_weapon",
+    weapon_type: "axe",
+    sub_category: "斧",
+    min_level: 20,
+    base_price: 145,
+    base_stats: { ATK: 34, HP: 28 },
+    modifiers: { fire_dmg_pct: 15 },
+    tags: ["weapon:axe"],
+    description: "赤熱した刃で装甲ごと焼き斬る狂戦士用の大斧。"
+  },
+  {
+    id: "sword_desert_scimitar",
+    name: "砂塵の曲刀",
+    slot: "main_weapon",
+    weapon_type: "sword",
+    sub_category: "剣",
+    min_level: 26,
+    base_price: 190,
+    base_stats: { ATK: 36, SPD: 10, TEC: 6 },
+    modifiers: { earth_dmg_pct: 15 },
+    tags: ["weapon:sword"],
+    description: "ザハールの名工が鍛えた軽量かつ鋭利な砂漠の曲刀。"
+  },
+  {
+    id: "bow_desert_composite",
+    name: "砂漠の複合弓",
+    slot: "main_weapon",
+    weapon_type: "bow",
+    sub_category: "弓",
+    min_level: 28,
+    base_price: 200,
+    base_stats: { ATK: 38, SPD: 12, TEC: 12 },
+    modifiers: { crit_rate_pct: 8 },
+    tags: ["weapon:bow"],
+    description: "角と木を貼り合わせて高い張力と連射性を両立した強弓。"
+  },
+  {
+    id: "mace_sun_scepter",
+    name: "太陽王の聖杖鎚",
+    slot: "main_weapon",
+    weapon_type: "mace",
+    sub_category: "メイス",
+    min_level: 30,
+    base_price: 220,
+    base_stats: { ATK: 26, MATK: 34, MDEF: 12 },
+    modifiers: { holy_dmg_pct: 16 },
+    tags: ["weapon:mace"],
+    description: "ザハールの黄金宝飾を施した、治癒と聖光を強める聖鎚。"
+  },
+  {
+    id: "wand_obsidian_curse",
+    name: "黒曜の呪杖",
+    slot: "main_weapon",
+    weapon_type: "wand",
+    sub_category: "ワンド",
+    min_level: 30,
+    base_price: 215,
+    base_stats: { MATK: 38, TEC: 12, MP: 18 },
+    modifiers: { dark_dmg_pct: 16 },
+    tags: ["weapon:wand"],
+    description: "闇の呪詛を凝縮して放つ黒曜石削り出しの魔導ワンド。"
+  },
+
+  // === メイン武器：終盤（ノルンヘイム〜エテルナ） ===
+  {
+    id: "greatsword_frost_dragon",
+    name: "蒼氷竜の大剣",
+    slot: "main_weapon",
+    weapon_type: "greatsword",
+    sub_category: "大剣",
+    min_level: 38,
+    base_price: 310,
+    base_stats: { ATK: 58, MATK: 22, HP: 45 },
+    modifiers: { ice_dmg_pct: 18 },
+    tags: ["weapon:greatsword"],
+    description: "古氷竜の牙を鍛え上げた、凍気を纏う巨剣。"
+  },
+  {
+    id: "dagger_shadow_fang",
+    name: "影縫いの暗殺刃",
+    slot: "main_weapon",
+    weapon_type: "dagger",
+    sub_category: "短剣",
+    min_level: 38,
+    base_price: 295,
+    base_stats: { ATK: 44, MATK: 20, SPD: 18, TEC: 16 },
+    modifiers: { dark_dmg_pct: 15, crit_rate_pct: 8 },
+    tags: ["weapon:dagger"],
+    description: "影を縫い止める闇魔導の術式が刻まれた双刃短剣。"
+  },
+  {
+    id: "spear_glacial_dragon",
+    name: "氷結の竜槍",
+    slot: "main_weapon",
+    weapon_type: "spear",
+    sub_category: "槍",
+    min_level: 40,
+    base_price: 320,
+    base_stats: { ATK: 54, SPD: 14, TEC: 10 },
+    modifiers: { ice_dmg_pct: 18 },
+    tags: ["weapon:spear"],
+    description: "極寒の霊峰で鍛えられた冷気を纏う竜騎士の槍。"
+  },
+  {
+    id: "gun_railgun",
+    name: "高圧電磁レールガン",
+    slot: "main_weapon",
+    weapon_type: "gun",
+    sub_category: "魔導銃",
+    min_level: 42,
+    base_price: 350,
+    base_stats: { ATK: 58, MATK: 28, TEC: 16 },
+    modifiers: { thunder_dmg_pct: 20 },
+    tags: ["weapon:gun"],
+    description: "超伝導コイルで弾丸を音速の数倍へ加速させる魔導銃。"
+  },
+  {
+    id: "staff_glacial_sage",
+    name: "氷晶の賢者杖",
+    slot: "main_weapon",
+    weapon_type: "staff",
+    sub_category: "杖",
+    min_level: 44,
+    base_price: 360,
+    base_stats: { MATK: 62, MDEF: 20, MP: 34 },
+    modifiers: { ice_dmg_pct: 18, matk_pct: 10 },
+    tags: ["weapon:staff"],
+    description: "万年氷の結晶を杖頭に据えた賢者用の最高級魔導杖。"
+  },
+  {
+    id: "sword_astral_star",
+    name: "星屑の聖剣",
+    slot: "main_weapon",
+    weapon_type: "sword",
+    sub_category: "剣",
+    min_level: 52,
+    base_price: 520,
+    base_stats: { ATK: 74, MATK: 42, SPD: 16, TEC: 14 },
+    modifiers: { holy_dmg_pct: 22, crit_rate_pct: 10 },
+    tags: ["weapon:sword"],
+    description: "空中遺跡エテルナの星晶石から鍛え上げられた伝説の聖剣。"
+  },
+  {
+    id: "bow_astral_sky",
+    name: "星環の天弓",
+    slot: "main_weapon",
+    weapon_type: "bow",
+    sub_category: "弓",
+    min_level: 52,
+    base_price: 500,
+    base_stats: { ATK: 72, SPD: 22, TEC: 22 },
+    modifiers: { wind_dmg_pct: 20, crit_dmg_pct: 20 },
+    tags: ["weapon:bow"],
+    description: "星光の矢を放ちあらゆる障壁を貫く古代天弓。"
+  },
+  {
+    id: "gun_astral_cannon",
+    name: "星環魔導砲",
+    slot: "main_weapon",
+    weapon_type: "gun",
+    sub_category: "魔導銃",
+    min_level: 54,
+    base_price: 540,
+    base_stats: { ATK: 76, MATK: 44, TEC: 20 },
+    modifiers: { thunder_dmg_pct: 22, holy_dmg_pct: 15 },
+    tags: ["weapon:gun"],
+    description: "星辰炉の魔力を圧縮して発射する究極の携帯魔導砲。"
+  },
+
+  // === サブ武器・盾 ===
+  {
     id: "shield_buckler",
     name: "旅人のバックラー",
     slot: "sub_weapon",
     sub_category: "盾",
+    min_level: 1,
     base_price: 22,
     base_stats: { DEF: 4, HP: 10 },
-    tags: [],
+    tags: ["weapon:shield"],
     description: "携帯しやすい小型の円盾。"
   },
   {
@@ -123,16 +433,125 @@ export const BASE_ITEMS = [
     name: "騎士団の鉄盾",
     slot: "sub_weapon",
     sub_category: "盾",
+    min_level: 4,
     base_price: 45,
     base_stats: { DEF: 8, HP: 22, MDEF: 3 },
-    tags: [],
+    tags: ["weapon:shield"],
     description: "堅牢な造りで攻撃を受け止める騎士用の盾。"
   },
+  {
+    id: "shield_steam_aegis",
+    name: "蒸気装甲盾",
+    slot: "sub_weapon",
+    sub_category: "盾",
+    min_level: 18,
+    base_price: 120,
+    base_stats: { DEF: 18, HP: 48, MDEF: 8, ATK: 4 },
+    tags: ["weapon:shield"],
+    description: "衝撃吸収機構を備えたギアヘイム製の重厚な機工盾。"
+  },
+  {
+    id: "shield_glacial_dragon",
+    name: "竜鱗の氷盾",
+    slot: "sub_weapon",
+    sub_category: "盾",
+    min_level: 40,
+    base_price: 280,
+    base_stats: { DEF: 34, MDEF: 22, HP: 95 },
+    modifiers: { def_pct: 8 },
+    tags: ["weapon:shield"],
+    description: "古竜の鱗で覆われ、物理も魔法も弾き返す大盾。"
+  },
+  {
+    id: "grimoire_astral",
+    name: "星導の魔導書",
+    slot: "sub_weapon",
+    sub_category: "魔導書",
+    min_level: 28,
+    base_price: 195,
+    base_stats: { MATK: 22, MP: 24, MDEF: 12 },
+    modifiers: { matk_pct: 8 },
+    tags: [],
+    description: "副手に携えることで魔力循環を高める古の魔導書。"
+  },
+
+  // === 頭（head） ===
+  {
+    id: "head_leather_cap",
+    name: "旅人の革帽",
+    slot: "head",
+    sub_category: "帽子",
+    min_level: 1,
+    base_price: 18,
+    base_stats: { DEF: 3, HP: 10, SPD: 2 },
+    tags: [],
+    description: "日差しと風から頭を守る軽装の革帽子。"
+  },
+  {
+    id: "head_knight_helm",
+    name: "騎士団の鉄兜",
+    slot: "head",
+    sub_category: "兜",
+    min_level: 6,
+    base_price: 46,
+    base_stats: { DEF: 7, HP: 24, MDEF: 3 },
+    tags: [],
+    description: "アルカディア騎士団が用いる視界の良い鉄兜。"
+  },
+  {
+    id: "head_steam_goggles",
+    name: "蒸気技師のゴーグル",
+    slot: "head",
+    sub_category: "帽子",
+    min_level: 18,
+    base_price: 115,
+    base_stats: { DEF: 10, TEC: 10, SPD: 6 },
+    modifiers: { crit_rate_pct: 5 },
+    tags: [],
+    description: "照準補助レンズを内蔵したギアヘイム特製のゴーグル。"
+  },
+  {
+    id: "head_desert_turban",
+    name: "砂塵の金糸ターバン",
+    slot: "head",
+    sub_category: "帽子",
+    min_level: 28,
+    base_price: 185,
+    base_stats: { MDEF: 16, MP: 20, SPD: 10, MATK: 8 },
+    tags: [],
+    description: "熱砂と呪詛を防ぐ金糸織りの豪奢なターバン。"
+  },
+  {
+    id: "head_dragon_helm",
+    name: "蒼氷竜の兜",
+    slot: "head",
+    sub_category: "兜",
+    min_level: 40,
+    base_price: 290,
+    base_stats: { DEF: 26, MDEF: 16, HP: 65, ATK: 10 },
+    tags: [],
+    description: "氷竜の角をあしらった勇壮な重兜。"
+  },
+  {
+    id: "head_astral_circlet",
+    name: "星環の宝冠",
+    slot: "head",
+    sub_category: "兜",
+    min_level: 52,
+    base_price: 450,
+    base_stats: { DEF: 32, MDEF: 32, MATK: 22, MP: 35 },
+    modifiers: { rarity_up_pct: 10 },
+    tags: [],
+    description: "星辰の輝きを宿し、あらゆる魔導と幸運を引き寄せる宝冠。"
+  },
+
+  // === 胴（body） ===
   {
     id: "armor_traveler",
     name: "旅人の革鎧",
     slot: "body",
     sub_category: "軽鎧",
+    min_level: 1,
     base_price: 20,
     base_stats: { HP: 15, DEF: 5 },
     tags: [],
@@ -143,6 +562,7 @@ export const BASE_ITEMS = [
     name: "鎖帷子",
     slot: "body",
     sub_category: "重鎧",
+    min_level: 4,
     base_price: 44,
     base_stats: { HP: 28, DEF: 9, MDEF: 2 },
     tags: [],
@@ -153,52 +573,258 @@ export const BASE_ITEMS = [
     name: "見習いのローブ",
     slot: "body",
     sub_category: "ローブ",
+    min_level: 1,
     base_price: 24,
     base_stats: { MP: 12, MATK: 4, MDEF: 6 },
     tags: [],
     description: "魔力を保護し魔法攻撃を補助する布製の法衣。"
   },
   {
+    id: "armor_beluga_scale",
+    name: "深海獣の鱗鎧",
+    slot: "body",
+    sub_category: "重鎧",
+    min_level: 8,
+    base_price: 82,
+    base_stats: { HP: 46, DEF: 15, MDEF: 8 },
+    tags: [],
+    description: "深海の巨獣の蒼鱗を継ぎ合わせた、水と雷に強い重厚な鎧。"
+  },
+  {
+    id: "armor_steam_plate",
+    name: "歯車機甲鎧",
+    slot: "body",
+    sub_category: "重鎧",
+    min_level: 18,
+    base_price: 140,
+    base_stats: { HP: 78, DEF: 24, ATK: 6 },
+    tags: [],
+    description: "ギアヘイムの精密装甲板で組まれた機甲兵仕様のプレート。"
+  },
+  {
+    id: "robe_solar_silk",
+    name: "太陽絹の法衣",
+    slot: "body",
+    sub_category: "ローブ",
+    min_level: 28,
+    base_price: 210,
+    base_stats: { HP: 65, MP: 32, MATK: 20, MDEF: 24 },
+    modifiers: { fire_dmg_pct: 12, holy_dmg_pct: 12 },
+    tags: [],
+    description: "ザハールの陽光を織り込んだ、魔導士向けの最高級絹ローブ。"
+  },
+  {
+    id: "armor_glacial_dragon",
+    name: "氷竜鱗の重鎧",
+    slot: "body",
+    sub_category: "重鎧",
+    min_level: 40,
+    base_price: 340,
+    base_stats: { HP: 145, DEF: 42, MDEF: 24 },
+    modifiers: { hp_pct: 10 },
+    tags: [],
+    description: "ノルンヘイムの古竜鱗を惜しみなく使った絶対防御の鎧。"
+  },
+  {
+    id: "armor_astral_vestment",
+    name: "星辰の聖衣",
+    slot: "body",
+    sub_category: "ローブ",
+    min_level: 52,
+    base_price: 490,
+    base_stats: { HP: 160, MP: 48, DEF: 44, MDEF: 44, MATK: 26 },
+    modifiers: { atk_pct: 10, matk_pct: 10 },
+    tags: [],
+    description: "空中遺跡に伝わる星辰の加護を宿した至高の礼装。"
+  },
+
+  // === 腕（arms） ===
+  {
+    id: "arms_leather_band",
+    name: "革のリストバンド",
+    slot: "arms",
+    sub_category: "腕輪",
+    min_level: 1,
+    base_price: 16,
+    base_stats: { ATK: 2, TEC: 3, SPD: 2 },
+    tags: [],
+    description: "手首を保護し武器の取り回しを安定させる革製腕輪。"
+  },
+  {
+    id: "arms_iron_gauntlet",
+    name: "騎士の鉄篭手",
+    slot: "arms",
+    sub_category: "篭手",
+    min_level: 6,
+    base_price: 42,
+    base_stats: { DEF: 6, ATK: 5, HP: 14 },
+    tags: [],
+    description: "前衛の拳と腕をしっかり守る硬質な鉄篭手。"
+  },
+  {
+    id: "arms_gear_gauntlet",
+    name: "精密歯車の篭手",
+    slot: "arms",
+    sub_category: "篭手",
+    min_level: 18,
+    base_price: 118,
+    base_stats: { ATK: 12, DEF: 11, TEC: 9 },
+    modifiers: { follow_up_pct: 8 },
+    tags: [],
+    description: "歯車アシストで腕力と追撃のキレを高める機工篭手。"
+  },
+  {
+    id: "arms_sun_bangle",
+    name: "太陽の黄金腕輪",
+    slot: "arms",
+    sub_category: "腕輪",
+    min_level: 28,
+    base_price: 190,
+    base_stats: { MATK: 16, TEC: 12, MP: 16 },
+    modifiers: { crit_dmg_pct: 15 },
+    tags: [],
+    description: "魔導の増幅と精密操作を助けるザハールの黄金腕輪。"
+  },
+  {
+    id: "arms_dragon_claw",
+    name: "竜鱗の豪篭手",
+    slot: "arms",
+    sub_category: "篭手",
+    min_level: 40,
+    base_price: 300,
+    base_stats: { ATK: 26, DEF: 22, HP: 40, TEC: 12 },
+    tags: [],
+    description: "竜の鉤爪のように鋭く重い一撃を繰り出せる篭手。"
+  },
+
+  // === 脚（legs） ===
+  {
+    id: "legs_traveler_boots",
+    name: "旅人の革靴",
+    slot: "legs",
+    sub_category: "靴",
+    min_level: 1,
+    base_price: 16,
+    base_stats: { SPD: 4, DEF: 2 },
+    tags: [],
+    description: "長距離の行軍でも疲れにくい丈夫なブーツ。"
+  },
+  {
+    id: "legs_knight_greaves",
+    name: "騎士の鉄具足",
+    slot: "legs",
+    sub_category: "具足",
+    min_level: 6,
+    base_price: 44,
+    base_stats: { DEF: 6, HP: 18, SPD: 3 },
+    tags: [],
+    description: "踏ん張りを効かせ安定した立ち回りを支える鉄具足。"
+  },
+  {
+    id: "legs_steam_boosters",
+    name: "蒸気ブースター靴",
+    slot: "legs",
+    sub_category: "靴",
+    min_level: 18,
+    base_price: 122,
+    base_stats: { SPD: 14, DEF: 9, ATK: 6 },
+    modifiers: { spd_pct: 8 },
+    tags: [],
+    description: "着地と同時に蒸気を噴射し加速する機工ブーツ。"
+  },
+  {
+    id: "legs_desert_sandals",
+    name: "砂渡りの疾風靴",
+    slot: "legs",
+    sub_category: "靴",
+    min_level: 28,
+    base_price: 188,
+    base_stats: { SPD: 18, TEC: 10, MDEF: 12 },
+    tags: [],
+    description: "深い砂漠でも沈まず駆け抜けられる軽量靴。"
+  },
+  {
+    id: "legs_dragon_greaves",
+    name: "氷結竜の具足",
+    slot: "legs",
+    sub_category: "具足",
+    min_level: 40,
+    base_price: 300,
+    base_stats: { DEF: 24, SPD: 16, HP: 55 },
+    tags: [],
+    description: "凍った地面でも滑らず踏み込める蒼氷竜の具足。"
+  },
+
+  // === 装飾品（accessory_a / accessory_b） ===
+  {
     id: "ring_copper",
     name: "銅の指輪",
     slot: "accessory_a",
     sub_category: "指輪",
+    min_level: 1,
     base_price: 25,
     base_stats: { ATK: 3, MATK: 3, TEC: 2 },
     tags: [],
     description: "魔導の刻印が淡く施された汎用アクセサリー。"
   },
   {
+    id: "ring_gear_clock",
+    name: "精密歯車の指輪",
+    slot: "accessory_a",
+    sub_category: "指輪",
+    min_level: 18,
+    base_price: 110,
+    base_stats: { ATK: 10, MATK: 10, TEC: 10 },
+    modifiers: { crit_rate_pct: 6 },
+    tags: [],
+    description: "微細な歯車が休まず噛み合い集中力を研ぎ澄ます指輪。"
+  },
+  {
+    id: "ring_astral_star",
+    name: "星辰の指輪",
+    slot: "accessory_a",
+    sub_category: "指輪",
+    min_level: 45,
+    base_price: 340,
+    base_stats: { ATK: 24, MATK: 24, SPD: 14, TEC: 14 },
+    modifiers: { crit_rate_pct: 8, follow_up_pct: 10 },
+    tags: [],
+    description: "天空遺跡の星石を嵌め込んだ万能の秘宝指輪。"
+  },
+  {
     id: "amulet_breeze",
     name: "緑風のアミュレット",
     slot: "accessory_b",
     sub_category: "護符",
+    min_level: 1,
     base_price: 36,
     base_stats: { SPD: 4, HP: 12, MDEF: 3 },
     tags: [],
     description: "街道のそよ風を封じたお守り。"
   },
   {
-    id: "sword_lightning_rod",
-    name: "ベルーガの避雷針剣",
-    slot: "main_weapon",
-    weapon_type: "sword",
-    sub_category: "剣",
-    base_price: 78,
-    base_stats: { ATK: 17, SPD: 4 },
-    modifiers: { thunder_dmg_pct: 12 },
-    tags: ["weapon:sword"],
-    description: "嵐の海の避雷針技術を鍛え込んだ群島連合ベルーガの銘剣。"
+    id: "amulet_sun_amber",
+    name: "太陽琥珀の護符",
+    slot: "accessory_b",
+    sub_category: "護符",
+    min_level: 28,
+    base_price: 180,
+    base_stats: { HP: 50, MP: 22, MDEF: 14 },
+    modifiers: { drop_rate_pct: 10 },
+    tags: [],
+    description: "熱砂の中で輝く太陽琥珀を彫り込んだ守護と幸運の護符。"
   },
   {
-    id: "armor_beluga_scale",
-    name: "深海獣の鱗鎧",
-    slot: "body",
-    sub_category: "重鎧",
-    base_price: 82,
-    base_stats: { HP: 46, DEF: 15, MDEF: 8 },
+    id: "amulet_eternal_ice",
+    name: "万年氷のロケット",
+    slot: "accessory_b",
+    sub_category: "護符",
+    min_level: 42,
+    base_price: 320,
+    base_stats: { HP: 75, MP: 30, DEF: 18, MDEF: 22 },
+    modifiers: { ice_dmg_pct: 15, rarity_up_pct: 12 },
     tags: [],
-    description: "深海の巨獣の蒼鱗を継ぎ合わせた、水と雷に強い重厚な鎧。"
+    description: "決して溶けない万年氷を封じ込めた気高い護符。"
   }
 ];
 
@@ -266,6 +892,102 @@ export const CRESTS = [
       id: "beluga_tide_blessing",
       description: "水技『タイダルサージ』付与・雷属性与ダメ+15%・追撃+8%"
     }
+  },
+  {
+    id: "crest_beluga_storm",
+    name: "嵐海の紋章",
+    slot: "crest",
+    sub_category: "紋章",
+    rarity: "legendary",
+    region_origin: "beluga",
+    base_price: 240,
+    base_stats: { HP: 45, ATK: 16, MATK: 16, SPD: 12 },
+    modifiers: { water_dmg_pct: 18, thunder_dmg_pct: 18, drop_rate_pct: 12 },
+    grant_skill_id: "skill_pirate_barrage",
+    unique_effect: {
+      id: "beluga_storm_blessing",
+      description: "水・雷属性+18%、ドロップ率+12%、水技『海賊乱射』付与"
+    }
+  },
+  {
+    id: "crest_gear_core",
+    name: "歯車機関の紋章",
+    slot: "crest",
+    sub_category: "紋章",
+    rarity: "epic",
+    region_origin: "gearheim",
+    base_price: 260,
+    base_stats: { ATK: 20, DEF: 14, TEC: 16 },
+    modifiers: { crit_rate_pct: 10, crit_dmg_pct: 20 },
+    grant_skill_id: "skill_armor_piercer",
+    unique_effect: {
+      id: "gear_core_blessing",
+      description: "会心率+10%・会心ダメ+20%、防御貫通重撃『徹甲弾』付与"
+    }
+  },
+  {
+    id: "crest_thunder_emperor",
+    name: "雷帝の紋章",
+    slot: "crest",
+    sub_category: "紋章",
+    rarity: "legendary",
+    region_origin: "gearheim",
+    base_price: 340,
+    base_stats: { ATK: 26, MATK: 26, SPD: 16 },
+    modifiers: { thunder_dmg_pct: 25, follow_up_pct: 12 },
+    grant_skill_id: "skill_thunder_overload",
+    unique_effect: {
+      id: "thunder_emperor_blessing",
+      description: "雷属性与ダメ+25%・追撃+12%、全体雷魔法『雷帝降臨』付与"
+    }
+  },
+  {
+    id: "crest_sun_king",
+    name: "太陽王の紋章",
+    slot: "crest",
+    sub_category: "紋章",
+    rarity: "legendary",
+    region_origin: "zahar",
+    base_price: 420,
+    base_stats: { HP: 80, MATK: 34, MDEF: 22 },
+    modifiers: { fire_dmg_pct: 25, holy_dmg_pct: 20, on_kill_heal_pct: 8 },
+    grant_skill_id: "skill_solar_flare",
+    unique_effect: {
+      id: "sun_king_blessing",
+      description: "火+25%・聖+20%・討伐時回復+8%、全体炎上奥義『太陽王の業火』付与"
+    }
+  },
+  {
+    id: "crest_frost_dragon",
+    name: "蒼氷竜の紋章",
+    slot: "crest",
+    sub_category: "紋章",
+    rarity: "legendary",
+    region_origin: "nornheim",
+    base_price: 520,
+    base_stats: { HP: 110, ATK: 34, DEF: 30, MATK: 30 },
+    modifiers: { ice_dmg_pct: 28, crit_dmg_pct: 25 },
+    grant_skill_id: "skill_frost_breath",
+    unique_effect: {
+      id: "frost_dragon_blessing",
+      description: "氷属性与ダメ+28%・会心ダメ+25%、全体凍結奥義『蒼氷竜の息吹』付与"
+    }
+  },
+  {
+    id: "crest_astral_ring",
+    name: "星環の紋章",
+    slot: "crest",
+    sub_category: "紋章",
+    rarity: "legendary",
+    region_origin: "aeterna",
+    base_price: 750,
+    base_stats: { HP: 140, MP: 60, ATK: 44, MATK: 44, SPD: 24, TEC: 24 },
+    modifiers: { holy_dmg_pct: 30, rarity_up_pct: 25, drop_rate_pct: 15, follow_up_pct: 15 },
+    grant_skill_id: "skill_astral_nova",
+    unique_effect: {
+      id: "astral_ring_blessing",
+      description: "全能力大幅強化・レア度UP+25%・貫通全体奥義『星環ノヴァ』付与"
+    }
   }
 ];
 
@@ -275,31 +997,31 @@ export const AFFIXES = [
     type: "prefix",
     name: "業火の",
     weight_by_region: { zahar: 2.5, gearheim: 1.5, default: 1.0 },
-    flat_stats: { ATK: [2, 5] },
+    flat_stats: { ATK: [2, 6] },
     modifiers: { fire_dmg_pct: [12, 24] }
   },
   {
     id: "prefix_gale",
     type: "prefix",
     name: "疾風の",
-    weight_by_region: { arcadia: 1.8, default: 1.0 },
+    weight_by_region: { arcadia: 1.8, aeterna: 1.8, default: 1.0 },
     flat_stats: { SPD: [3, 8], TEC: [2, 5] },
-    modifiers: { wind_dmg_pct: [8, 16] }
+    modifiers: { wind_dmg_pct: [10, 18] }
   },
   {
     id: "prefix_heavy",
     type: "prefix",
     name: "重厚な",
     weight_by_region: { arcadia: 1.6, nornheim: 2.0, default: 1.0 },
-    flat_stats: { HP: [12, 28], DEF: [3, 7] },
+    flat_stats: { HP: [14, 34], DEF: [3, 8] },
     modifiers: {}
   },
   {
     id: "prefix_sage",
     type: "prefix",
     name: "賢者の",
-    weight_by_region: { default: 1.0 },
-    flat_stats: { MATK: [3, 8], MP: [5, 12] },
+    weight_by_region: { aeterna: 1.8, default: 1.0 },
+    flat_stats: { MATK: [3, 9], MP: [6, 14] },
     modifiers: { matk_pct: [5, 12] }
   },
   {
@@ -307,16 +1029,56 @@ export const AFFIXES = [
     type: "prefix",
     name: "鋭利な",
     weight_by_region: { arcadia: 1.8, default: 1.0 },
-    flat_stats: { ATK: [3, 7], TEC: [2, 5] },
+    flat_stats: { ATK: [3, 8], TEC: [2, 5] },
     modifiers: { crit_rate_pct: [3, 7] }
   },
   {
     id: "prefix_thunder",
     type: "prefix",
     name: "雷鳴の",
-    weight_by_region: { beluga: 1.8, gearheim: 1.6, default: 1.0 },
-    flat_stats: { MATK: [2, 6], SPD: [2, 4] },
+    weight_by_region: { beluga: 1.8, gearheim: 1.8, default: 1.0 },
+    flat_stats: { MATK: [2, 6], SPD: [2, 5] },
     modifiers: { thunder_dmg_pct: [12, 22] }
+  },
+  {
+    id: "prefix_steam",
+    type: "prefix",
+    name: "蒸気の",
+    weight_by_region: { gearheim: 2.4, beluga: 1.3, default: 1.0 },
+    flat_stats: { ATK: [4, 9], DEF: [2, 6] },
+    modifiers: { atk_pct: [5, 12] }
+  },
+  {
+    id: "prefix_earth",
+    type: "prefix",
+    name: "大地の",
+    weight_by_region: { zahar: 2.2, default: 1.0 },
+    flat_stats: { DEF: [4, 9], HP: [15, 32] },
+    modifiers: { earth_dmg_pct: [12, 22] }
+  },
+  {
+    id: "prefix_glacial",
+    type: "prefix",
+    name: "氷結の",
+    weight_by_region: { nornheim: 2.5, default: 1.0 },
+    flat_stats: { MATK: [4, 9], MDEF: [3, 8] },
+    modifiers: { ice_dmg_pct: [12, 24] }
+  },
+  {
+    id: "prefix_holy",
+    type: "prefix",
+    name: "聖光の",
+    weight_by_region: { aeterna: 2.4, zahar: 1.5, default: 1.0 },
+    flat_stats: { MATK: [4, 9], MDEF: [4, 9] },
+    modifiers: { holy_dmg_pct: [12, 22] }
+  },
+  {
+    id: "prefix_abyss",
+    type: "prefix",
+    name: "深淵の",
+    weight_by_region: { beluga: 1.6, zahar: 1.6, default: 1.0 },
+    flat_stats: { MATK: [4, 8], TEC: [3, 7] },
+    modifiers: { dark_dmg_pct: [12, 22] }
   },
   {
     id: "suffix_plunderer",
@@ -331,40 +1093,64 @@ export const AFFIXES = [
     type: "suffix",
     name: "の連撃手",
     weight_by_region: { beluga: 1.8, default: 1.0 },
-    flat_stats: { SPD: [2, 5] },
+    flat_stats: { SPD: [2, 6] },
     modifiers: { follow_up_pct: [10, 18] }
   },
   {
     id: "suffix_guardian",
     type: "suffix",
     name: "の守護者",
-    weight_by_region: { arcadia: 1.7, default: 1.0 },
-    flat_stats: { DEF: [3, 6], MDEF: [2, 5] },
+    weight_by_region: { arcadia: 1.7, nornheim: 1.7, default: 1.0 },
+    flat_stats: { DEF: [3, 8], MDEF: [3, 7] },
     modifiers: { hp_pct: [5, 12] }
   },
   {
     id: "suffix_artisan",
     type: "suffix",
     name: "の技巧師",
-    weight_by_region: { default: 1.0 },
-    flat_stats: { TEC: [3, 8] },
+    weight_by_region: { gearheim: 1.6, default: 1.0 },
+    flat_stats: { TEC: [3, 9] },
     modifiers: { crit_dmg_pct: [10, 22] }
   },
   {
     id: "suffix_circuit",
     type: "suffix",
     name: "の魔導回路",
-    weight_by_region: { gearheim: 2.0, default: 1.0 },
-    flat_stats: { MP: [4, 10], MATK: [2, 5] },
+    weight_by_region: { gearheim: 2.2, default: 1.0 },
+    flat_stats: { MP: [5, 12], MATK: [3, 7] },
     modifiers: { matk_pct: [5, 10] }
   },
   {
     id: "suffix_seeker",
     type: "suffix",
     name: "の探求者",
-    weight_by_region: { arcadia: 1.5, default: 1.0 },
-    flat_stats: { HP: [8, 16] },
+    weight_by_region: { arcadia: 1.5, aeterna: 1.8, default: 1.0 },
+    flat_stats: { HP: [10, 20] },
     modifiers: { drop_rate_pct: [4, 10], rarity_up_pct: [5, 12], crit_rate_pct: [2, 5] }
+  },
+  {
+    id: "suffix_gunner",
+    type: "suffix",
+    name: "の砲手",
+    weight_by_region: { gearheim: 2.0, beluga: 1.4, default: 1.0 },
+    flat_stats: { ATK: [4, 8], TEC: [3, 7] },
+    modifiers: { atk_pct: [5, 10], crit_rate_pct: [3, 6] }
+  },
+  {
+    id: "suffix_dragonslayer",
+    type: "suffix",
+    name: "の竜殺し",
+    weight_by_region: { nornheim: 2.4, aeterna: 1.6, default: 1.0 },
+    flat_stats: { ATK: [5, 10], HP: [16, 32] },
+    modifiers: { crit_dmg_pct: [12, 24] }
+  },
+  {
+    id: "suffix_astrologer",
+    type: "suffix",
+    name: "の星詠み",
+    weight_by_region: { aeterna: 2.4, zahar: 1.5, default: 1.0 },
+    flat_stats: { MATK: [5, 10], SPD: [3, 7] },
+    modifiers: { rarity_up_pct: [8, 15], spd_pct: [5, 10] }
   }
 ];
 
@@ -393,6 +1179,41 @@ export const MATERIALS = [
     id: "mat_beluga_pearl",
     name: "ベルーガの真珠",
     description: "群島連合ベルーガの特産品。遠方の国で高値で取引される美しい真珠。"
+  },
+  {
+    id: "mat_precision_gear",
+    name: "精密歯車",
+    description: "機工都市ギアヘイムの工房で作られる精巧な真鍮製の歯車。"
+  },
+  {
+    id: "mat_steam_core",
+    name: "高圧蒸気コア",
+    description: "魔導機関を駆動させる熱と雷のエネルギー結晶。"
+  },
+  {
+    id: "mat_desert_spice",
+    name: "ザハールの黄金香辛料",
+    description: "砂塵の皇国ザハールのオアシスで取引される希少な特産香辛料。"
+  },
+  {
+    id: "mat_sun_amber",
+    name: "太陽琥珀",
+    description: "砂漠の奥地で採掘される、燃えるような輝きを放つ琥珀。"
+  },
+  {
+    id: "mat_eternal_ice",
+    name: "万年氷の結晶",
+    description: "氷結領ノルンヘイムの霊峰でしか採れない決して溶けない氷晶。"
+  },
+  {
+    id: "mat_dragon_scale",
+    name: "古氷竜の鱗",
+    description: "氷結領に棲む古竜から剥ぎ取られた、魔法さえ弾く堅牢な鱗。"
+  },
+  {
+    id: "mat_astral_crystal",
+    name: "星辰結晶",
+    description: "空中浮遊遺跡エテルナに漂う、世界の根源魔力を宿した最高位結晶。"
   }
 ];
 

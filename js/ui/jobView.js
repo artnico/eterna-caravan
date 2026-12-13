@@ -13,8 +13,16 @@ import {
 } from "../engine/growthEngine.js";
 
 let activeMemberId = null;
+let currentJobTierFilter = "all";
 let currentMasteryCategory = "combat";
 let lastJobFeedback = "";
+
+const JOB_TIER_TABS = [
+  { id: "all", label: "すべて" },
+  { id: "1", label: "Tier 1 (基本)" },
+  { id: "2", label: "Tier 2 (上位)" },
+  { id: "3", label: "Tier 3 (複合)" }
+];
 
 const MASTERY_TABS = [
   { id: "combat", label: "戦闘（武器・魔法）" },
@@ -79,7 +87,24 @@ export function renderJobView(container, state, handlers = {}) {
     .map(([k, v]) => `<span class="chip">${k} ×${v.toFixed(2)}</span>`)
     .join("");
 
-  const jobTreeCards = JOBS.map((jobDef) => {
+  const filteredJobs =
+    currentJobTierFilter === "all"
+      ? JOBS
+      : JOBS.filter((j) => String(j.tier) === currentJobTierFilter);
+
+  const jobTierButtons = JOB_TIER_TABS.map(
+    (tab) => `
+      <button
+        type="button"
+        class="subtab-btn job-tier-btn ${tab.id === currentJobTierFilter ? "active" : ""}"
+        data-tier="${tab.id}"
+      >
+        ${tab.label}
+      </button>
+    `
+  ).join("");
+
+  const jobTreeCards = filteredJobs.map((jobDef) => {
     const isCurrent = selectedChar.jobId === jobDef.id;
     const jobProg = selectedChar.jobLevels?.[jobDef.id] || { level: 0, exp: 0 };
     const status = getJobUnlockStatus(selectedChar, jobDef);
@@ -210,8 +235,12 @@ export function renderJobView(container, state, handlers = {}) {
       </section>
 
       <section class="card">
-        <h2>ジョブツリー＆転職（${selectedChar.name}）</h2>
+        <div class="section-header-row">
+          <h2>ジョブツリー＆転職（${selectedChar.name}）</h2>
+          <span class="badge badge-subtle">全${JOBS.length}職</span>
+        </div>
         <p class="hint-text">転職しても各ジョブのレベルや熟練度ボーナスは引き継がれます。</p>
+        <div class="subtabs">${jobTierButtons}</div>
         <div class="mastery-list">${jobTreeCards}</div>
       </section>
 
@@ -252,7 +281,14 @@ export function renderJobView(container, state, handlers = {}) {
     });
   }
 
-  for (const btn of container.querySelectorAll(".subtab-btn")) {
+  for (const btn of container.querySelectorAll(".job-tier-btn")) {
+    btn.addEventListener("click", () => {
+      currentJobTierFilter = btn.dataset.tier;
+      renderJobView(container, state, handlers);
+    });
+  }
+
+  for (const btn of container.querySelectorAll(".subtab-btn[data-category]")) {
     btn.addEventListener("click", () => {
       currentMasteryCategory = btn.dataset.category;
       renderJobView(container, state, handlers);

@@ -9,7 +9,9 @@ export const ELEMENT_LABELS = {
   wind: "風",
   earth: "土",
   thunder: "雷",
-  ice: "氷"
+  ice: "氷",
+  holy: "聖",
+  dark: "闇"
 };
 
 export const STATUS_META = {
@@ -444,6 +446,616 @@ export const SKILLS = [
     tags: ["element:thunder", "action:magic"],
     apply_status: { id: "shock", chance: 0.5, duration: 2 },
     description: "パーティ全体へ雷撃砲を浴びせる関所ボスの必殺技。"
+  },
+
+  // --- 聖職者・司祭・戦巫女・賢者系 ---
+  {
+    id: "skill_heal",
+    name: "ヒール",
+    type: "active",
+    target: "ally",
+    is_heal: true,
+    mp_cost: 6,
+    heal_rate: 1.3,
+    hp_pct_heal: 0.22,
+    stat_type: "MATK",
+    element: "holy",
+    tags: ["element:holy", "action:heal"],
+    apply_status: null,
+    description: "最も傷ついた味方単体のHPを聖なる光で回復する。"
+  },
+  {
+    id: "skill_group_heal",
+    name: "ホーリーヒール",
+    type: "active",
+    target: "all_allies",
+    is_heal: true,
+    mp_cost: 12,
+    heal_rate: 1.0,
+    hp_pct_heal: 0.2,
+    stat_type: "MATK",
+    element: "holy",
+    tags: ["element:holy", "action:heal"],
+    apply_status: null,
+    description: "パーティ全員のHPを同時に大きく回復する上位治癒術。"
+  },
+  {
+    id: "skill_holy_light",
+    name: "ホーリーライト",
+    type: "active",
+    mp_cost: 7,
+    power_rate: 1.35,
+    stat_type: "MATK",
+    element: "holy",
+    tags: ["element:holy", "action:magic"],
+    apply_status: null,
+    description: "聖光の閃きで敵単体に1.35倍の聖属性ダメージを与える。"
+  },
+  {
+    id: "skill_divine_judgment",
+    name: "ディバインレイ",
+    type: "active",
+    target: "all",
+    mp_cost: 14,
+    power_rate: 1.45,
+    stat_type: "MATK",
+    element: "holy",
+    tags: ["element:holy", "action:magic"],
+    apply_status: null,
+    description: "天からの審判の光で敵全体へ1.45倍の聖属性魔法ダメージを与える。"
+  },
+  {
+    id: "skill_sacred_lance",
+    name: "聖槍閃",
+    type: "active",
+    mp_cost: 10,
+    power_rate: 1.55,
+    stat_type: "ATK",
+    hybrid_matk_rate: 0.45,
+    element: "holy",
+    tags: ["weapon:spear", "element:holy", "action:melee"],
+    apply_status: null,
+    description: "聖気を纏った槍の一閃。物理と魔法の複合倍率で貫く。"
+  },
+  {
+    id: "passive_holy_grace",
+    name: "聖女の祈り",
+    type: "passive",
+    stat_pct_bonus: { MP: 0.12, MDEF: 0.1 },
+    tags: [],
+    description: "パッシブ：最大MPを12%、魔法防御力を10%上昇させる。"
+  },
+
+  // --- 機工士・魔導砲手・錬金術師・海賊・竜騎兵・重装機神系 ---
+  {
+    id: "skill_thunder_rifle",
+    name: "サンダーライフル",
+    type: "active",
+    mp_cost: 7,
+    power_rate: 1.35,
+    stat_type: "ATK",
+    element: "thunder",
+    tags: ["weapon:gun", "element:thunder", "action:ranged"],
+    apply_status: { id: "shock", chance: 0.8, duration: 3 },
+    description: "帯電弾を撃ち込み1.35倍の雷属性ダメージ＋高確率で『感電』を付与する。"
+  },
+  {
+    id: "skill_flare_cannon",
+    name: "フレイムカノン",
+    type: "active",
+    mp_cost: 9,
+    power_rate: 1.45,
+    stat_type: "ATK",
+    element: "fire",
+    tags: ["weapon:gun", "element:fire", "action:ranged"],
+    apply_status: { id: "burn", chance: 0.65, duration: 2 },
+    description: "焼夷弾を撃ち出し1.45倍の火属性ダメージ＋『炎上』を付与する。"
+  },
+  {
+    id: "skill_armor_piercer",
+    name: "徹甲弾",
+    type: "active",
+    mp_cost: 10,
+    power_rate: 1.5,
+    def_ignore_rate: 0.35,
+    stat_type: "ATK",
+    element: "none",
+    tags: ["weapon:gun", "action:ranged", "trigger:heavy_impact"],
+    apply_status: { id: "armor_break", chance: 0.7, duration: 3 },
+    description: "防御35%無視の重撃弾。『超電導ブレイク』『シャッター』起爆＆防御低下付与。"
+  },
+  {
+    id: "skill_railgun_barrage",
+    name: "魔導レールガン",
+    type: "active",
+    target: "all",
+    mp_cost: 15,
+    power_rate: 1.5,
+    def_ignore_rate: 0.25,
+    stat_type: "ATK",
+    hybrid_matk_rate: 0.4,
+    element: "thunder",
+    tags: ["weapon:gun", "element:thunder", "action:ranged"],
+    apply_status: null,
+    description: "電磁加速砲で敵全体を一掃する1.50倍の雷属性貫通射撃。"
+  },
+  {
+    id: "skill_alch_bomb",
+    name: "毒炎フラスコ",
+    type: "active",
+    mp_cost: 8,
+    power_rate: 1.35,
+    stat_type: "MATK",
+    element: "fire",
+    tags: ["weapon:gun", "element:fire", "action:magic"],
+    apply_status: { id: "poison", chance: 0.85, duration: 3 },
+    description: "錬金爆薬を投擲し、火属性ダメージと同時に『毒』を付与する。"
+  },
+  {
+    id: "skill_alch_elixir",
+    name: "錬金エリクサー",
+    type: "active",
+    target: "all_allies",
+    is_heal: true,
+    mp_cost: 10,
+    heal_rate: 0.85,
+    hp_pct_heal: 0.22,
+    stat_type: "MATK",
+    element: "none",
+    tags: ["action:heal", "adventure:potion"],
+    apply_status: null,
+    description: "特製エリクサーを散布し、味方全員のHPを大きく回復する。"
+  },
+  {
+    id: "skill_pirate_barrage",
+    name: "海賊乱射",
+    type: "active",
+    mp_cost: 10,
+    power_rate: 1.45,
+    stat_type: "ATK",
+    element: "water",
+    tags: ["weapon:gun", "element:water", "action:ranged"],
+    apply_status: { id: "wet", chance: 0.8, duration: 3 },
+    description: "水圧弾を連射し1.45倍の水属性ダメージ＋高確率で『浸水』を付与する。"
+  },
+  {
+    id: "skill_dragon_dive",
+    name: "ドラゴンダイブ",
+    type: "active",
+    mp_cost: 13,
+    power_rate: 1.8,
+    stat_type: "ATK",
+    element: "wind",
+    tags: ["weapon:spear", "element:wind", "action:melee", "trigger:heavy_impact"],
+    apply_status: null,
+    description: "上空からの竜騎士降下強襲。1.80倍の風属性重撃で各種リアクションを起爆！"
+  },
+  {
+    id: "skill_aegis_buster",
+    name: "イージスバスター",
+    type: "active",
+    target: "all",
+    mp_cost: 16,
+    power_rate: 1.65,
+    def_ignore_rate: 0.3,
+    stat_type: "ATK",
+    element: "thunder",
+    tags: ["weapon:gun", "weapon:shield", "element:thunder", "trigger:heavy_impact"],
+    apply_status: null,
+    description: "盾と魔導砲の同時斉射。敵全体に雷属性＋重撃の複合殲滅砲を放つ。"
+  },
+  {
+    id: "passive_mechanic_eye",
+    name: "精密照準",
+    type: "passive",
+    stat_pct_bonus: { TEC: 0.1, ATK: 0.06 },
+    tags: [],
+    description: "パッシブ：技巧を10%、物理攻撃力を6%上昇させる。"
+  },
+
+  // --- 聖騎士・狂戦士・暗殺者・狩人・大魔導士・呪術師・影縫い系 ---
+  {
+    id: "skill_shield_bash",
+    name: "シールドバッシュ",
+    type: "active",
+    mp_cost: 8,
+    power_rate: 1.4,
+    stat_type: "ATK",
+    element: "none",
+    tags: ["weapon:shield", "action:melee", "trigger:heavy_impact"],
+    apply_status: { id: "stun", chance: 0.35, duration: 1 },
+    description: "盾で強打する重撃技。リアクション起爆に加え、確率で『スタン』させる。"
+  },
+  {
+    id: "skill_holy_aegis",
+    name: "聖騎士の守り",
+    type: "active",
+    target: "all_allies",
+    is_heal: true,
+    mp_cost: 10,
+    heal_rate: 0.7,
+    hp_pct_heal: 0.18,
+    stat_type: "MATK",
+    element: "holy",
+    tags: ["weapon:shield", "element:holy", "action:heal"],
+    apply_status: null,
+    description: "聖騎士の加護で味方全員の傷を癒やす。"
+  },
+  {
+    id: "skill_berserk_cleave",
+    name: "狂戦士の剛撃",
+    type: "active",
+    mp_cost: 12,
+    power_rate: 1.95,
+    stat_type: "ATK",
+    element: "none",
+    tags: ["weapon:axe", "action:melee", "trigger:heavy_impact"],
+    apply_status: null,
+    description: "渾身の力で斧を振り下ろす1.95倍の特大重撃。"
+  },
+  {
+    id: "skill_earthquake_smash",
+    name: "大地粉砕",
+    type: "active",
+    mp_cost: 11,
+    power_rate: 1.55,
+    stat_type: "ATK",
+    element: "earth",
+    tags: ["weapon:axe", "element:earth", "action:melee", "trigger:heavy_impact"],
+    apply_status: { id: "armor_break", chance: 0.7, duration: 3 },
+    description: "大地を砕く土属性の重撃。確率で敵の『防御低下』を付与する。"
+  },
+  {
+    id: "skill_shadow_execute",
+    name: "影絶ち",
+    type: "active",
+    mp_cost: 11,
+    power_rate: 1.55,
+    stat_type: "ATK",
+    element: "dark",
+    tags: ["weapon:dagger", "element:dark", "action:melee", "trigger:assassin"],
+    apply_status: null,
+    description: "闇を纏う暗殺技。状態異常2種以上の敵に『急所連撃』を叩き込む。"
+  },
+  {
+    id: "skill_snipe_arrow",
+    name: "疾風狙撃",
+    type: "active",
+    mp_cost: 8,
+    power_rate: 1.5,
+    stat_type: "ATK",
+    element: "wind",
+    tags: ["weapon:bow", "element:wind", "action:ranged"],
+    apply_status: null,
+    description: "風を切る矢で1.50倍の風属性遠距離ダメージを与える。"
+  },
+  {
+    id: "skill_frost_arrow",
+    name: "氷結矢",
+    type: "active",
+    mp_cost: 9,
+    power_rate: 1.4,
+    stat_type: "ATK",
+    element: "ice",
+    tags: ["weapon:bow", "element:ice", "action:ranged"],
+    apply_status: { id: "freeze", chance: 0.75, duration: 2 },
+    description: "冷気を宿した矢で1.40倍の氷属性ダメージ＋高確率で『凍結』を付与する。"
+  },
+  {
+    id: "skill_meteor_flare",
+    name: "メテオフレア",
+    type: "active",
+    target: "all",
+    mp_cost: 16,
+    power_rate: 1.65,
+    stat_type: "MATK",
+    element: "fire",
+    tags: ["element:fire", "element:earth", "action:magic"],
+    apply_status: { id: "burn", chance: 0.6, duration: 2 },
+    description: "灼熱の隕石を降らせ、敵全体に1.65倍の火属性ダメージ＋『炎上』を与える。"
+  },
+  {
+    id: "skill_gravity_crush",
+    name: "グラビティクラッシュ",
+    type: "active",
+    mp_cost: 11,
+    power_rate: 1.55,
+    stat_type: "MATK",
+    element: "earth",
+    tags: ["element:earth", "action:magic"],
+    apply_status: { id: "slow", chance: 0.75, duration: 2 },
+    description: "重力場で敵を押し潰し、1.55倍の土属性ダメージ＋『鈍足』を付与する。"
+  },
+  {
+    id: "skill_dark_curse",
+    name: "深淵の呪詛",
+    type: "active",
+    mp_cost: 9,
+    power_rate: 1.35,
+    stat_type: "MATK",
+    element: "dark",
+    tags: ["element:dark", "action:curse", "action:magic"],
+    apply_status: { id: "poison", chance: 0.85, duration: 3 },
+    description: "呪いの霧で1.35倍の闇属性ダメージ＋高確率で『毒』を付与する。"
+  },
+  {
+    id: "skill_abyss_bind",
+    name: "影縫い縛り",
+    type: "active",
+    mp_cost: 10,
+    power_rate: 1.4,
+    stat_type: "MATK",
+    element: "dark",
+    tags: ["element:dark", "action:curse", "action:magic"],
+    apply_status: { id: "armor_break", chance: 0.85, duration: 3 },
+    description: "影の鎖で動きを縛り、闇属性ダメージ＋高確率で『防御低下』を付与する。"
+  },
+  {
+    id: "skill_shadow_needle",
+    name: "影縫い連針",
+    type: "active",
+    mp_cost: 12,
+    power_rate: 1.5,
+    stat_type: "ATK",
+    hybrid_matk_rate: 0.45,
+    element: "dark",
+    tags: ["weapon:dagger", "element:dark", "action:curse", "trigger:assassin"],
+    apply_status: null,
+    description: "物理と闇魔導の複合連撃。弱体化した敵には『急所連撃』が発動する。"
+  },
+
+  // --- 追加パッシブ ---
+  {
+    id: "passive_guardian_vow",
+    name: "守護者の誓い",
+    type: "passive",
+    stat_pct_bonus: { HP: 0.1, DEF: 0.12 },
+    tags: [],
+    description: "パッシブ：最大HP+10%、物理防御力+12%。"
+  },
+  {
+    id: "passive_bloodlust",
+    name: "狂戦士の闘気",
+    type: "passive",
+    stat_pct_bonus: { ATK: 0.14, HP: 0.06 },
+    tags: [],
+    description: "パッシブ：物理攻撃力+14%、最大HP+6%。"
+  },
+  {
+    id: "passive_deadly_edge",
+    name: "暗殺者の流儀",
+    type: "passive",
+    stat_pct_bonus: { SPD: 0.1, TEC: 0.12 },
+    tags: [],
+    description: "パッシブ：行動速度+10%、技巧+12%。"
+  },
+  {
+    id: "passive_hawk_eye",
+    name: "鷹の目",
+    type: "passive",
+    stat_pct_bonus: { TEC: 0.12, ATK: 0.08 },
+    tags: [],
+    description: "パッシブ：技巧+12%、物理攻撃力+8%。"
+  },
+  {
+    id: "passive_grand_arcana",
+    name: "大魔導の叡智",
+    type: "passive",
+    stat_pct_bonus: { MATK: 0.14, MP: 0.14 },
+    tags: [],
+    description: "パッシブ：魔法攻撃力+14%、最大MP+14%。"
+  },
+  {
+    id: "passive_curse_master",
+    name: "深淵の契約",
+    type: "passive",
+    stat_pct_bonus: { MATK: 0.1, TEC: 0.1 },
+    tags: [],
+    description: "パッシブ：魔法攻撃力+10%、技巧+10%。"
+  },
+  {
+    id: "passive_pirate_luck",
+    name: "大海賊の豪運",
+    type: "passive",
+    stat_pct_bonus: { SPD: 0.08 },
+    drop_rate_pct: 15,
+    tags: [],
+    description: "パッシブ：行動速度+8%、装備ドロップ率+15%。"
+  },
+  {
+    id: "passive_dragon_soul",
+    name: "竜騎士の魂",
+    type: "passive",
+    stat_pct_bonus: { ATK: 0.12, SPD: 0.1 },
+    tags: [],
+    description: "パッシブ：物理攻撃力+12%、行動速度+10%。"
+  },
+  {
+    id: "passive_sage_wisdom",
+    name: "賢者の真理",
+    type: "passive",
+    stat_pct_bonus: { MATK: 0.12, MDEF: 0.12, MP: 0.12 },
+    tags: [],
+    description: "パッシブ：魔法攻撃力・魔法防御力・最大MPを各12%上昇させる。"
+  },
+  {
+    id: "passive_aegis_core",
+    name: "重装機神コア",
+    type: "passive",
+    stat_pct_bonus: { HP: 0.12, DEF: 0.14, ATK: 0.1 },
+    tags: [],
+    description: "パッシブ：最大HP+12%、物理防御力+14%、物理攻撃力+10%。"
+  },
+
+  // --- クレスト固有スキル ---
+  {
+    id: "skill_thunder_overload",
+    name: "雷帝降臨",
+    type: "active",
+    target: "all",
+    mp_cost: 14,
+    power_rate: 1.55,
+    stat_type: "MATK",
+    element: "thunder",
+    tags: ["element:thunder", "action:magic"],
+    apply_status: { id: "shock", chance: 0.8, duration: 3 },
+    description: "敵全体に雷帝の裁きを下し、高確率で『感電』を付与する。"
+  },
+  {
+    id: "skill_solar_flare",
+    name: "太陽王の業火",
+    type: "active",
+    target: "all",
+    mp_cost: 14,
+    power_rate: 1.6,
+    stat_type: "MATK",
+    element: "fire",
+    tags: ["element:fire", "element:holy", "action:magic"],
+    apply_status: { id: "burn", chance: 0.75, duration: 3 },
+    description: "聖なる太陽の炎で敵全体を焼き払い、『炎上』を付与する。"
+  },
+  {
+    id: "skill_frost_breath",
+    name: "蒼氷竜の息吹",
+    type: "active",
+    target: "all",
+    mp_cost: 14,
+    power_rate: 1.6,
+    stat_type: "MATK",
+    element: "ice",
+    tags: ["element:ice", "action:magic"],
+    apply_status: { id: "freeze", chance: 0.75, duration: 2 },
+    description: "極寒のブレスで敵全体を凍てつかせ、『凍結』を付与する。"
+  },
+  {
+    id: "skill_astral_nova",
+    name: "星環ノヴァ",
+    type: "active",
+    target: "all",
+    mp_cost: 16,
+    power_rate: 1.85,
+    def_ignore_rate: 0.35,
+    stat_type: "MATK",
+    element: "holy",
+    tags: ["element:holy", "element:wind", "action:magic"],
+    apply_status: null,
+    description: "防御35%無視の星辰光で敵全体を貫く最高位の紋章奥義。"
+  },
+
+  // --- 新エリア敵・ボス用スキル ---
+  {
+    id: "skill_enemy_fire_breath",
+    name: "灼熱ブレス",
+    type: "active",
+    mp_cost: 5,
+    power_rate: 1.3,
+    stat_type: "MATK",
+    element: "fire",
+    tags: ["element:fire", "action:magic"],
+    apply_status: { id: "burn", chance: 0.4, duration: 2 },
+    description: "熱い炎を吐きかけ、確率で『炎上』させる。"
+  },
+  {
+    id: "skill_enemy_ice_shard",
+    name: "氷柱連弾",
+    type: "active",
+    mp_cost: 5,
+    power_rate: 1.3,
+    stat_type: "MATK",
+    element: "ice",
+    tags: ["element:ice", "action:magic"],
+    apply_status: { id: "freeze", chance: 0.4, duration: 2 },
+    description: "鋭い氷塊を飛ばし、確率で『凍結』させる。"
+  },
+  {
+    id: "skill_enemy_sand_storm",
+    name: "熱砂嵐",
+    type: "active",
+    target: "all",
+    mp_cost: 6,
+    power_rate: 1.1,
+    stat_type: "MATK",
+    element: "earth",
+    tags: ["element:earth", "action:magic"],
+    apply_status: { id: "slow", chance: 0.35, duration: 2 },
+    description: "パーティ全体に砂嵐を浴びせ、確率で『鈍足』を与える。"
+  },
+  {
+    id: "skill_enemy_dark_bolt",
+    name: "闇の呪弾",
+    type: "active",
+    mp_cost: 5,
+    power_rate: 1.35,
+    stat_type: "MATK",
+    element: "dark",
+    tags: ["element:dark", "action:magic"],
+    apply_status: { id: "poison", chance: 0.4, duration: 2 },
+    description: "闇の魔弾を放ち、確率で『毒』を与える。"
+  },
+  {
+    id: "skill_boss_kraken_maelstrom",
+    name: "深海大渦潮",
+    type: "active",
+    target: "all",
+    mp_cost: 0,
+    power_rate: 2.25,
+    stat_type: "MATK",
+    element: "water",
+    tags: ["element:water", "action:magic"],
+    apply_status: { id: "wet", chance: 0.65, duration: 2 },
+    description: "激しい渦潮でパーティ全体を飲み込む大技。"
+  },
+  {
+    id: "skill_boss_iron_overdrive",
+    name: "蒸気殲滅斉射",
+    type: "active",
+    target: "all",
+    mp_cost: 0,
+    power_rate: 2.35,
+    stat_type: "ATK",
+    element: "fire",
+    tags: ["element:fire", "action:ranged"],
+    apply_status: { id: "burn", chance: 0.5, duration: 2 },
+    description: "超高圧蒸気砲と重火器を一斉掃射する大技。"
+  },
+  {
+    id: "skill_boss_solar_eclipse",
+    name: "日蝕の砂塵衝",
+    type: "active",
+    target: "all",
+    mp_cost: 0,
+    power_rate: 2.45,
+    stat_type: "MATK",
+    element: "fire",
+    tags: ["element:fire", "action:magic"],
+    apply_status: { id: "armor_break", chance: 0.55, duration: 2 },
+    description: "灼熱の太陽光を収束してパーティ全体を焼き払う大技。"
+  },
+  {
+    id: "skill_boss_glacial_cataclysm",
+    name: "絶対零度カタクリズム",
+    type: "active",
+    target: "all",
+    mp_cost: 0,
+    power_rate: 2.55,
+    stat_type: "MATK",
+    element: "ice",
+    tags: ["element:ice", "action:magic"],
+    apply_status: { id: "freeze", chance: 0.6, duration: 2 },
+    description: "すべてを凍りつかせる極寒の竜息大技。"
+  },
+  {
+    id: "skill_boss_eternal_collapse",
+    name: "星環崩壊",
+    type: "active",
+    target: "all",
+    mp_cost: 0,
+    power_rate: 2.75,
+    stat_type: "MATK",
+    element: "holy",
+    tags: ["element:holy", "action:magic"],
+    apply_status: { id: "slow", chance: 0.55, duration: 2 },
+    description: "星々の軌道を歪めて放つ古神の終極奥義。"
   }
 ];
 

@@ -229,8 +229,8 @@ export class DungeonEngine {
       appendBattleLog(this.state, this.lastEventText, "heal");
     } else if (node.type === "gather") {
       const matPool =
-        this.region?.id === "beluga"
-          ? ["mat_beluga_scale", "mat_beluga_pearl"]
+        this.region?.gather_materials && this.region.gather_materials.length > 0
+          ? this.region.gather_materials
           : ["mat_ancient_shard", "mat_wind_feather"];
       const matId = matPool[Math.floor(Math.random() * matPool.length)];
       const qty = Math.random() < 0.35 ? 2 : 1;
@@ -263,6 +263,9 @@ export class DungeonEngine {
       }
 
       if (Math.random() < trapAvoidChance) {
+        for (const char of this.state.party) {
+          processActionTags(this.state, char, ["adventure:lockpick"], 5);
+        }
         this.lastEventText = `宝箱の罠を解除！ ${goldFound} G と${
           dropped ? `『${dropped.name}』` : "お宝"
         }を手に入れた！`;
@@ -338,6 +341,7 @@ export class DungeonEngine {
     this.potions -= 1;
     const healAmt = Math.round(res.maxHp * 0.5);
     res.hp = Math.min(res.maxHp, res.hp + healAmt);
+    processActionTags(this.state, char, ["adventure:potion"], 5);
     this.lastEventText = `ポーション使用：${char.name} のHPが ${healAmt} 回復した（残ポーション:${this.potions}）`;
     appendBattleLog(this.state, this.lastEventText, "heal");
     this._emit();
@@ -476,6 +480,18 @@ export class DungeonEngine {
           this.state.unlockedRegions.push(spot.unlock_region_id);
         }
         const nextRegion = getRegionById(spot.unlock_region_id);
+        if (nextRegion) {
+          if (!Array.isArray(this.state.unlockedSpots)) {
+            this.state.unlockedSpots = [];
+          }
+          for (const nextSpot of nextRegion.spots || []) {
+            if (nextSpot.unlocked_by_default && !this.state.unlockedSpots.includes(nextSpot.id)) {
+              this.state.unlockedSpots.push(nextSpot.id);
+            }
+          }
+          const firstField = nextRegion.spots?.find((s) => s.type === "field") || nextRegion.spots?.[0];
+          this.runSummary.unlockedRegionFirstSpotId = firstField ? firstField.id : null;
+        }
         this.runSummary.unlockedRegionId = spot.unlock_region_id;
         this.runSummary.unlockedRegionName = nextRegion ? nextRegion.name : spot.unlock_region_id;
       }

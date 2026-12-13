@@ -3,7 +3,7 @@
  * セーブデータの読み込み、下部5タブ切替、設定・デバッグモーダル、バトル＆ダンジョンエンジンの連携を担当
  */
 
-import { getRegionById } from "../data/regions.js";
+import { REGIONS, getRegionById } from "../data/regions.js";
 import { getJobById } from "../data/jobs.js";
 import { CRESTS, RARITY_META } from "../data/items.js";
 import { getMasteryById } from "../data/masteries.js";
@@ -265,7 +265,8 @@ const settingsHandlers = {
     return `討伐数を +${amount} 加算しました（現在 ${state.totalKills}体）。`;
   },
   onDebugDropEquip: () => {
-    const item = rollEquipmentDrop(state.currentRegionId || "arcadia", 5, {
+    const heroLv = state.party[0]?.level || 5;
+    const item = rollEquipmentDrop(state.currentRegionId || "arcadia", heroLv, {
       rarityBonusPct: 150,
       guaranteeMinRarity: "rare"
     });
@@ -320,6 +321,23 @@ const settingsHandlers = {
     return unlocked
       ? "『忘れられた地下礼拝堂』を発見しました！マップから突入できます。"
       : "『忘れられた地下礼拝堂』はすでに発見済みです。";
+  },
+  onDebugUnlockAllRegions: () => {
+    const regionSet = new Set(state.unlockedRegions || []);
+    const spotSet = new Set(state.unlockedSpots || []);
+    for (const region of REGIONS) {
+      regionSet.add(region.id);
+      for (const spot of region.spots || []) {
+        spotSet.add(spot.id);
+      }
+    }
+    state.unlockedRegions = Array.from(regionSet);
+    state.unlockedSpots = Array.from(spotSet);
+    appendBattleLog(state, "[DEBUG] 全エリア・全ダンジョンを解放した！", "system");
+    saveState(state);
+    renderCurrentTab(battleEngine.getSnapshot());
+    refreshSettingsModal();
+    return `全${REGIONS.length}エリア（隠しダンジョン含む）を解放しました！マップから移動できます。`;
   }
 };
 

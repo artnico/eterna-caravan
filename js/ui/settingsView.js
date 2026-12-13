@@ -91,6 +91,7 @@ export function renderSettingsModal(container, state, snapshot, handlers) {
             <button type="button" class="btn btn-small" id="dbg-drop-crest">クレスト生成</button>
             <button type="button" class="btn btn-small" id="dbg-mastery-exp">熟練度 +50 EXP</button>
             <button type="button" class="btn btn-small" id="dbg-discover-dungeon">隠しダンジョン発見</button>
+            <button type="button" class="btn btn-small" id="dbg-unlock-all-regions">全エリア解放</button>
           </div>
         `
             : ""
@@ -163,6 +164,9 @@ export function renderSettingsModal(container, state, snapshot, handlers) {
     });
     container.querySelector("#dbg-discover-dungeon").addEventListener("click", () => {
       lastSettingsFeedback = handlers.onDebugDiscoverDungeon();
+    });
+    container.querySelector("#dbg-unlock-all-regions").addEventListener("click", () => {
+      lastSettingsFeedback = handlers.onDebugUnlockAllRegions();
     });
   }
 }

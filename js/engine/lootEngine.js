@@ -216,11 +216,16 @@ export function rollEquipmentDrop(regionId, enemyLevel, options = 0) {
     return createEquipmentInstance(pickedCrest.id, { rarity: pickedCrest.rarity });
   }
 
-  // 敵レベルに応じて高ティア装備も混ざるようにベース品を抽選
-  const pool =
-    enemyLevel >= 3
-      ? BASE_ITEMS
-      : BASE_ITEMS.filter((item) => (item.base_price || 20) <= 40);
+  // 敵レベル帯（min_level）に応じた装備プールを抽出してドロップ抽選
+  const maxEquipLv = enemyLevel + 3;
+  const minEquipLv = Math.max(1, enemyLevel - 20);
+  let pool = BASE_ITEMS.filter((item) => {
+    const lv = item.min_level || 1;
+    return lv <= maxEquipLv && lv >= minEquipLv;
+  });
+  if (pool.length === 0) {
+    pool = BASE_ITEMS.filter((item) => (item.min_level || 1) <= maxEquipLv);
+  }
   const basePool = pool.length > 0 ? pool : BASE_ITEMS;
   const pickedBase = basePool[Math.floor(Math.random() * basePool.length)];
 
@@ -509,7 +514,11 @@ export function sellEquipment(state, itemUid) {
 
   if ((RARITY_META[item.rarity]?.order || 0) >= RARITY_META.magic.order) {
     for (const char of state.party) {
-      processActionTags(state, char, ["adventure:appraise"], 2);
+      processActionTags(state, char, ["adventure:appraise", "adventure:trade"], 2);
+    }
+  } else {
+    for (const char of state.party) {
+      processActionTags(state, char, ["adventure:trade"], 1);
     }
   }
   saveState(state);

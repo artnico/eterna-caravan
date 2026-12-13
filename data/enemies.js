@@ -1,8 +1,9 @@
 /**
- * モンスター・ボスのマスターデータ
+ * モンスター・ボスのマスターデータ（全31体：アルカディア〜空中浮遊遺跡エテルナ）
  */
 
 export const ENEMIES = [
+  // === アルカディア王国（Lv.1〜8） ===
   {
     id: "green_slime",
     name: "グリーンスライム",
@@ -11,22 +12,11 @@ export const ENEMIES = [
     weaknesses: ["wind", "fire"],
     resistances: [],
     description: "緑風街道に数多く生息する柔らかな魔物。初心者冒険者の良い練習相手。",
-    stats: {
-      HP: 58,
-      MP: 10,
-      ATK: 15,
-      DEF: 9,
-      MATK: 6,
-      MDEF: 6,
-      SPD: 10,
-      TEC: 7
-    },
+    stats: { HP: 58, MP: 10, ATK: 15, DEF: 9, MATK: 6, MDEF: 6, SPD: 10, TEC: 7 },
     exp: 14,
     gold: 8,
     equip_drop_rate: 0.16,
-    material_drops: [
-      { material_id: "mat_slime_gel", chance: 0.35 }
-    ],
+    material_drops: [{ material_id: "mat_slime_gel", chance: 0.35 }],
     skills: ["skill_enemy_tackle"]
   },
   {
@@ -37,16 +27,7 @@ export const ENEMIES = [
     weaknesses: ["fire"],
     resistances: ["wind"],
     description: "風の精霊力を帯びたスライム。素早い動きから風の刃を放つ。",
-    stats: {
-      HP: 82,
-      MP: 14,
-      ATK: 19,
-      DEF: 12,
-      MATK: 13,
-      MDEF: 11,
-      SPD: 14,
-      TEC: 9
-    },
+    stats: { HP: 82, MP: 14, ATK: 19, DEF: 12, MATK: 13, MDEF: 11, SPD: 14, TEC: 9 },
     exp: 22,
     gold: 13,
     equip_drop_rate: 0.22,
@@ -64,22 +45,11 @@ export const ENEMIES = [
     weaknesses: ["fire", "thunder"],
     resistances: [],
     description: "街道を荒らす小鬼。粗末な武器や装飾品を隠し持っている。",
-    stats: {
-      HP: 118,
-      MP: 12,
-      ATK: 24,
-      DEF: 16,
-      MATK: 8,
-      MDEF: 10,
-      SPD: 15,
-      TEC: 11
-    },
+    stats: { HP: 118, MP: 12, ATK: 24, DEF: 16, MATK: 8, MDEF: 10, SPD: 15, TEC: 11 },
     exp: 32,
     gold: 20,
     equip_drop_rate: 0.28,
-    material_drops: [
-      { material_id: "mat_ancient_shard", chance: 0.22 }
-    ],
+    material_drops: [{ material_id: "mat_ancient_shard", chance: 0.22 }],
     skills: ["skill_enemy_tackle"]
   },
   {
@@ -90,22 +60,11 @@ export const ENEMIES = [
     weaknesses: ["fire"],
     resistances: ["wind"],
     description: "古代遺跡の周囲を縄張りとする俊敏な狼。素早い連撃と風の刃を繰り出す。",
-    stats: {
-      HP: 195,
-      MP: 16,
-      ATK: 31,
-      DEF: 22,
-      MATK: 16,
-      MDEF: 16,
-      SPD: 19,
-      TEC: 14
-    },
+    stats: { HP: 195, MP: 16, ATK: 31, DEF: 22, MATK: 16, MDEF: 16, SPD: 19, TEC: 14 },
     exp: 46,
     gold: 30,
     equip_drop_rate: 0.26,
-    material_drops: [
-      { material_id: "mat_wind_feather", chance: 0.35 }
-    ],
+    material_drops: [{ material_id: "mat_wind_feather", chance: 0.35 }],
     skills: ["skill_enemy_tackle", "skill_enemy_wind_cutter"]
   },
   {
@@ -116,22 +75,11 @@ export const ENEMIES = [
     weaknesses: ["thunder", "water"],
     resistances: ["wind"],
     description: "高い物理防御を誇る古代の守護像。感電＋重撃の『超電導ブレイク』で装甲を貫きやすい。",
-    stats: {
-      HP: 290,
-      MP: 14,
-      ATK: 34,
-      DEF: 52,
-      MATK: 12,
-      MDEF: 24,
-      SPD: 11,
-      TEC: 11
-    },
+    stats: { HP: 290, MP: 14, ATK: 34, DEF: 52, MATK: 12, MDEF: 24, SPD: 11, TEC: 11 },
     exp: 64,
     gold: 42,
     equip_drop_rate: 0.32,
-    material_drops: [
-      { material_id: "mat_ancient_shard", chance: 0.38 }
-    ],
+    material_drops: [{ material_id: "mat_ancient_shard", chance: 0.38 }],
     skills: ["skill_enemy_tackle"]
   },
   {
@@ -139,25 +87,14 @@ export const ENEMIES = [
     name: "礼拝堂の骸骨剣士",
     level: 6,
     element: "none",
-    weaknesses: ["fire", "thunder"],
+    weaknesses: ["fire", "thunder", "holy"],
     resistances: [],
     description: "忘れられた礼拝堂を彷徨う古の剣士。鋭い斬撃で侵入者を迎え撃つ。",
-    stats: {
-      HP: 230,
-      MP: 16,
-      ATK: 34,
-      DEF: 24,
-      MATK: 10,
-      MDEF: 18,
-      SPD: 15,
-      TEC: 13
-    },
+    stats: { HP: 230, MP: 16, ATK: 34, DEF: 24, MATK: 10, MDEF: 18, SPD: 15, TEC: 13 },
     exp: 72,
     gold: 48,
     equip_drop_rate: 0.34,
-    material_drops: [
-      { material_id: "mat_ancient_shard", chance: 0.42 }
-    ],
+    material_drops: [{ material_id: "mat_ancient_shard", chance: 0.42 }],
     skills: ["skill_enemy_tackle"]
   },
   {
@@ -166,28 +103,17 @@ export const ENEMIES = [
     level: 7,
     is_boss: true,
     element: "none",
-    weaknesses: ["thunder", "fire"],
+    weaknesses: ["thunder", "fire", "holy"],
     resistances: [],
-    description: "地下礼拝堂の最奥を守る古の騎士霊。大技の予兆が見えたら超電導ブレイクで阻止しよう！",
-    stats: {
-      HP: 520,
-      MP: 40,
-      ATK: 38,
-      DEF: 36,
-      MATK: 20,
-      MDEF: 26,
-      SPD: 14,
-      TEC: 14
-    },
+    description: "地下礼拝堂の最奥を守る古の騎士霊。大技の予兆が見えたらブレイクで阻止しよう！",
+    stats: { HP: 520, MP: 40, ATK: 38, DEF: 36, MATK: 20, MDEF: 26, SPD: 14, TEC: 14 },
     charge_interval: 3,
     charge_skill_id: "skill_boss_holy_cleave",
     charge_warning: "守護騎士が聖剣を掲げ、大技『裁きの大剣撃』を溜めている…！",
     exp: 160,
     gold: 150,
     equip_drop_rate: 1.0,
-    material_drops: [
-      { material_id: "mat_ancient_shard", chance: 1.0 }
-    ],
+    material_drops: [{ material_id: "mat_ancient_shard", chance: 1.0 }],
     skills: ["skill_enemy_tackle"]
   },
   {
@@ -199,27 +125,18 @@ export const ENEMIES = [
     weaknesses: ["thunder", "water"],
     resistances: [],
     description: "潮風の国境関所を預かる重装甲の隊長。主砲チャージの予兆中にブレイクを狙え！",
-    stats: {
-      HP: 640,
-      MP: 50,
-      ATK: 42,
-      DEF: 44,
-      MATK: 26,
-      MDEF: 28,
-      SPD: 15,
-      TEC: 15
-    },
+    stats: { HP: 640, MP: 50, ATK: 42, DEF: 44, MATK: 26, MDEF: 28, SPD: 15, TEC: 15 },
     charge_interval: 3,
     charge_skill_id: "skill_boss_tempest_cannon",
     charge_warning: "機甲隊長バルドが主砲を展開し、大技『機甲轟雷砲』をチャージしている…！",
     exp: 220,
     gold: 220,
     equip_drop_rate: 1.0,
-    material_drops: [
-      { material_id: "mat_ancient_shard", chance: 1.0 }
-    ],
+    material_drops: [{ material_id: "mat_ancient_shard", chance: 1.0 }],
     skills: ["skill_enemy_tackle", "skill_enemy_shock_sting"]
   },
+
+  // === 群島連合ベルーガ（Lv.9〜17） ===
   {
     id: "beluga_crab",
     name: "珊瑚甲羅の巨蟹",
@@ -228,22 +145,11 @@ export const ENEMIES = [
     weaknesses: ["thunder"],
     resistances: ["water"],
     description: "運河や浅瀬に棲む巨大な蟹。頑丈な甲羅と高圧の水流攻撃を持つ。",
-    stats: {
-      HP: 340,
-      MP: 20,
-      ATK: 42,
-      DEF: 45,
-      MATK: 16,
-      MDEF: 24,
-      SPD: 13,
-      TEC: 12
-    },
+    stats: { HP: 340, MP: 20, ATK: 42, DEF: 45, MATK: 16, MDEF: 24, SPD: 13, TEC: 12 },
     exp: 88,
     gold: 60,
     equip_drop_rate: 0.30,
-    material_drops: [
-      { material_id: "mat_beluga_scale", chance: 0.40 }
-    ],
+    material_drops: [{ material_id: "mat_beluga_scale", chance: 0.40 }],
     skills: ["skill_enemy_tackle", "skill_enemy_water_jet"]
   },
   {
@@ -254,22 +160,11 @@ export const ENEMIES = [
     weaknesses: ["earth", "fire"],
     resistances: ["thunder"],
     description: "雷気を帯びて漂う海洋魔物。素早い行動と痺れ触手に注意。",
-    stats: {
-      HP: 310,
-      MP: 28,
-      ATK: 32,
-      DEF: 26,
-      MATK: 44,
-      MDEF: 34,
-      SPD: 19,
-      TEC: 15
-    },
+    stats: { HP: 310, MP: 28, ATK: 32, DEF: 26, MATK: 44, MDEF: 34, SPD: 19, TEC: 15 },
     exp: 102,
     gold: 72,
     equip_drop_rate: 0.32,
-    material_drops: [
-      { material_id: "mat_beluga_pearl", chance: 0.30 }
-    ],
+    material_drops: [{ material_id: "mat_beluga_pearl", chance: 0.30 }],
     skills: ["skill_enemy_shock_sting"]
   },
   {
@@ -280,16 +175,7 @@ export const ENEMIES = [
     weaknesses: ["thunder"],
     resistances: ["water"],
     description: "雷鳴の珊瑚礁を守る精鋭の海魔。高い攻撃力と機動力で襲いかかる。",
-    stats: {
-      HP: 430,
-      MP: 26,
-      ATK: 52,
-      DEF: 38,
-      MATK: 24,
-      MDEF: 30,
-      SPD: 21,
-      TEC: 16
-    },
+    stats: { HP: 430, MP: 26, ATK: 52, DEF: 38, MATK: 24, MDEF: 30, SPD: 21, TEC: 16 },
     exp: 135,
     gold: 95,
     equip_drop_rate: 0.35,
@@ -298,6 +184,365 @@ export const ENEMIES = [
       { material_id: "mat_beluga_pearl", chance: 0.28 }
     ],
     skills: ["skill_enemy_tackle", "skill_enemy_water_jet"]
+  },
+  {
+    id: "boss_sunken_kraken",
+    name: "深海王クラーケン",
+    level: 15,
+    is_boss: true,
+    element: "water",
+    weaknesses: ["thunder", "fire"],
+    resistances: ["water"],
+    description: "沈没船の宝物庫に棲み着いた巨大な海魔。大渦潮の予兆をブレイクで食い止めよう。",
+    stats: { HP: 1180, MP: 60, ATK: 58, DEF: 48, MATK: 56, MDEF: 46, SPD: 18, TEC: 18 },
+    charge_interval: 3,
+    charge_skill_id: "skill_boss_kraken_maelstrom",
+    charge_warning: "深海王クラーケンが巨大な触手を持ち上げ、大技『深海大渦潮』を溜めている…！",
+    exp: 360,
+    gold: 350,
+    equip_drop_rate: 1.0,
+    material_drops: [
+      { material_id: "mat_beluga_pearl", chance: 1.0 },
+      { material_id: "mat_beluga_scale", chance: 1.0 }
+    ],
+    skills: ["skill_enemy_water_jet", "skill_enemy_shock_sting"]
+  },
+  {
+    id: "boss_steam_admiral",
+    name: "海門提督ヴァルガス",
+    level: 17,
+    is_boss: true,
+    element: "fire",
+    weaknesses: ["water", "thunder"],
+    resistances: ["fire"],
+    description: "ギアヘイム航路の海門関所を統べる蒸気装甲の提督。蒸気殲滅斉射に警戒せよ！",
+    stats: { HP: 1450, MP: 70, ATK: 68, DEF: 62, MATK: 52, MDEF: 44, SPD: 19, TEC: 19 },
+    charge_interval: 3,
+    charge_skill_id: "skill_boss_iron_overdrive",
+    charge_warning: "海門提督ヴァルガスが全艦砲を開放し、『蒸気殲滅斉射』の照準を合わせた…！",
+    exp: 460,
+    gold: 440,
+    equip_drop_rate: 1.0,
+    material_drops: [{ material_id: "mat_precision_gear", chance: 1.0 }],
+    skills: ["skill_enemy_tackle", "skill_enemy_fire_breath"]
+  },
+
+  // === 機工都市ギアヘイム（Lv.19〜28） ===
+  {
+    id: "clockwork_hound",
+    name: "歯車猟犬",
+    level: 19,
+    element: "none",
+    weaknesses: ["thunder", "water"],
+    resistances: [],
+    description: "高速で駆ける真鍮製の警備オートマトン。素早い動きで先手を取ってくる。",
+    stats: { HP: 580, MP: 20, ATK: 72, DEF: 48, MATK: 20, MDEF: 34, SPD: 26, TEC: 20 },
+    exp: 210,
+    gold: 140,
+    equip_drop_rate: 0.30,
+    material_drops: [{ material_id: "mat_precision_gear", chance: 0.42 }],
+    skills: ["skill_enemy_tackle"]
+  },
+  {
+    id: "steam_golem",
+    name: "蒸気機甲兵",
+    level: 22,
+    element: "fire",
+    weaknesses: ["water", "thunder"],
+    resistances: ["fire"],
+    description: "厚い鋼鉄装甲と高圧ボイラーを備えた重機兵。防御無視やリアクションが有効。",
+    stats: { HP: 820, MP: 30, ATK: 84, DEF: 88, MATK: 48, MDEF: 42, SPD: 15, TEC: 16 },
+    exp: 275,
+    gold: 180,
+    equip_drop_rate: 0.34,
+    material_drops: [
+      { material_id: "mat_precision_gear", chance: 0.35 },
+      { material_id: "mat_steam_core", chance: 0.32 }
+    ],
+    skills: ["skill_enemy_tackle", "skill_enemy_fire_breath"]
+  },
+  {
+    id: "arc_drone",
+    name: "高圧放電ドローン",
+    level: 24,
+    element: "thunder",
+    weaknesses: ["earth"],
+    resistances: ["thunder", "wind"],
+    description: "魔導発電炉の周囲を巡回する浮遊機。強烈な放電で感電を狙う。",
+    stats: { HP: 740, MP: 42, ATK: 52, DEF: 52, MATK: 88, MDEF: 66, SPD: 27, TEC: 22 },
+    exp: 310,
+    gold: 210,
+    equip_drop_rate: 0.34,
+    material_drops: [{ material_id: "mat_steam_core", chance: 0.44 }],
+    skills: ["skill_enemy_shock_sting", "skill_enemy_wind_cutter"]
+  },
+  {
+    id: "boss_automaton_queen",
+    name: "自動人形女王オルゴール",
+    level: 26,
+    is_boss: true,
+    element: "thunder",
+    weaknesses: ["water", "earth"],
+    resistances: ["thunder"],
+    description: "廃棄工場跡の最深部に鎮座する精巧な機工女王。高圧斉射の予兆を見逃すな。",
+    stats: { HP: 2150, MP: 90, ATK: 94, DEF: 84, MATK: 96, MDEF: 78, SPD: 24, TEC: 24 },
+    charge_interval: 3,
+    charge_skill_id: "skill_boss_tempest_cannon",
+    charge_warning: "自動人形女王オルゴールが電磁翼を展開し、『機甲轟雷砲』を収束している…！",
+    exp: 720,
+    gold: 680,
+    equip_drop_rate: 1.0,
+    material_drops: [{ material_id: "mat_steam_core", chance: 1.0 }],
+    skills: ["skill_enemy_shock_sting", "skill_enemy_fire_breath"]
+  },
+  {
+    id: "boss_rail_colossus",
+    name: "鉄路巨兵マグナ",
+    level: 28,
+    is_boss: true,
+    element: "fire",
+    weaknesses: ["water", "thunder"],
+    resistances: ["fire", "earth"],
+    description: "砂漠へ向かう大陸横断鉄道を守る超重量級の蒸気巨兵。",
+    stats: { HP: 2550, MP: 80, ATK: 112, DEF: 105, MATK: 76, MDEF: 62, SPD: 18, TEC: 22 },
+    charge_interval: 3,
+    charge_skill_id: "skill_boss_iron_overdrive",
+    charge_warning: "鉄路巨兵マグナの炉心が赤熱し、『蒸気殲滅斉射』の発射態勢に入った…！",
+    exp: 880,
+    gold: 820,
+    equip_drop_rate: 1.0,
+    material_drops: [{ material_id: "mat_steam_core", chance: 1.0 }],
+    skills: ["skill_enemy_tackle", "skill_enemy_fire_breath"]
+  },
+
+  // === 砂塵の皇国ザハール（Lv.30〜40） ===
+  {
+    id: "sand_scorpion",
+    name: "紅砂の毒蠍",
+    level: 30,
+    element: "earth",
+    weaknesses: ["water", "ice"],
+    resistances: ["fire"],
+    description: "灼熱の砂丘に潜む大蠍。硬い外殻と毒・闇の尾針を持つ。",
+    stats: { HP: 1180, MP: 36, ATK: 118, DEF: 96, MATK: 64, MDEF: 60, SPD: 24, TEC: 26 },
+    exp: 440,
+    gold: 290,
+    equip_drop_rate: 0.32,
+    material_drops: [{ material_id: "mat_desert_spice", chance: 0.36 }],
+    skills: ["skill_enemy_tackle", "skill_enemy_dark_bolt"]
+  },
+  {
+    id: "mirage_djinn",
+    name: "蜃気楼の精霊",
+    level: 33,
+    element: "fire",
+    weaknesses: ["water", "ice"],
+    resistances: ["fire", "wind"],
+    description: "砂嵐と陽炎から生まれた炎砂の精霊。全体砂嵐と火炎ブレスを操る。",
+    stats: { HP: 1320, MP: 65, ATK: 76, DEF: 72, MATK: 128, MDEF: 102, SPD: 30, TEC: 28 },
+    exp: 520,
+    gold: 340,
+    equip_drop_rate: 0.34,
+    material_drops: [
+      { material_id: "mat_sun_amber", chance: 0.38 },
+      { material_id: "mat_desert_spice", chance: 0.25 }
+    ],
+    skills: ["skill_enemy_fire_breath", "skill_enemy_sand_storm"]
+  },
+  {
+    id: "obsidian_jackal",
+    name: "黒曜の砂狼",
+    level: 36,
+    element: "dark",
+    weaknesses: ["holy", "wind"],
+    resistances: ["dark"],
+    description: "古代ピラミッド周辺を守る黒曜石の体毛を持つ魔狼。",
+    stats: { HP: 1580, MP: 50, ATK: 142, DEF: 88, MATK: 96, MDEF: 82, SPD: 34, TEC: 30 },
+    exp: 630,
+    gold: 410,
+    equip_drop_rate: 0.36,
+    material_drops: [{ material_id: "mat_sun_amber", chance: 0.44 }],
+    skills: ["skill_enemy_tackle", "skill_enemy_dark_bolt"]
+  },
+  {
+    id: "boss_solar_pharaoh",
+    name: "太陽王の守護霊",
+    level: 38,
+    is_boss: true,
+    element: "fire",
+    weaknesses: ["water", "dark"],
+    resistances: ["fire", "holy"],
+    description: "太陽王の黄金墓所を守る古の王霊。日蝕の砂塵衝に注意！",
+    stats: { HP: 3900, MP: 120, ATK: 138, DEF: 112, MATK: 156, MDEF: 118, SPD: 29, TEC: 30 },
+    charge_interval: 3,
+    charge_skill_id: "skill_boss_solar_eclipse",
+    charge_warning: "太陽王の守護霊が黄金の太陽輪を掲げ、『日蝕の砂塵衝』を溜めている…！",
+    exp: 1400,
+    gold: 1250,
+    equip_drop_rate: 1.0,
+    material_drops: [{ material_id: "mat_sun_amber", chance: 1.0 }],
+    skills: ["skill_enemy_fire_breath", "skill_enemy_sand_storm"]
+  },
+  {
+    id: "boss_sand_emperor",
+    name: "砂塵将軍カシム",
+    level: 40,
+    is_boss: true,
+    element: "earth",
+    weaknesses: ["water", "ice"],
+    resistances: ["earth", "fire"],
+    description: "北方氷結領への渓谷関所を守護するザハール最強の将軍。",
+    stats: { HP: 4600, MP: 120, ATK: 168, DEF: 132, MATK: 135, MDEF: 105, SPD: 31, TEC: 32 },
+    charge_interval: 3,
+    charge_skill_id: "skill_boss_solar_eclipse",
+    charge_warning: "砂塵将軍カシムが双曲刀を交差させ、『日蝕の砂塵衝』を解き放とうとしている…！",
+    exp: 1750,
+    gold: 1500,
+    equip_drop_rate: 1.0,
+    material_drops: [{ material_id: "mat_sun_amber", chance: 1.0 }],
+    skills: ["skill_enemy_tackle", "skill_enemy_sand_storm"]
+  },
+
+  // === 氷結領ノルンヘイム（Lv.42〜55） ===
+  {
+    id: "frost_wolf",
+    name: "銀狼フェンリル",
+    level: 42,
+    element: "ice",
+    weaknesses: ["fire"],
+    resistances: ["ice", "water"],
+    description: "吹雪の峠を疾走する銀色の巨狼。凍てつく牙と速攻を得意とする。",
+    stats: { HP: 2050, MP: 60, ATK: 176, DEF: 118, MATK: 128, MDEF: 105, SPD: 38, TEC: 34 },
+    exp: 880,
+    gold: 560,
+    equip_drop_rate: 0.34,
+    material_drops: [{ material_id: "mat_eternal_ice", chance: 0.40 }],
+    skills: ["skill_enemy_tackle", "skill_enemy_ice_shard"]
+  },
+  {
+    id: "ice_valkyrie",
+    name: "氷晶の戦乙女",
+    level: 46,
+    element: "ice",
+    weaknesses: ["fire", "thunder"],
+    resistances: ["ice"],
+    description: "万年氷の霊峰を守る気高き精霊騎士。氷魔法と槍撃を使いこなす。",
+    stats: { HP: 2480, MP: 90, ATK: 185, DEF: 142, MATK: 178, MDEF: 148, SPD: 36, TEC: 36 },
+    exp: 1080,
+    gold: 690,
+    equip_drop_rate: 0.36,
+    material_drops: [{ material_id: "mat_eternal_ice", chance: 0.46 }],
+    skills: ["skill_enemy_ice_shard", "skill_enemy_wind_cutter"]
+  },
+  {
+    id: "glacier_wyvern",
+    name: "氷河飛竜",
+    level: 49,
+    element: "ice",
+    weaknesses: ["fire", "thunder"],
+    resistances: ["ice", "wind"],
+    description: "氷河の上空から獲物を狙う蒼き飛竜。氷の鱗と猛攻が脅威。",
+    stats: { HP: 3050, MP: 80, ATK: 215, DEF: 158, MATK: 168, MDEF: 142, SPD: 39, TEC: 35 },
+    exp: 1320,
+    gold: 840,
+    equip_drop_rate: 0.38,
+    material_drops: [
+      { material_id: "mat_dragon_scale", chance: 0.40 },
+      { material_id: "mat_eternal_ice", chance: 0.35 }
+    ],
+    skills: ["skill_enemy_tackle", "skill_enemy_ice_shard"]
+  },
+  {
+    id: "boss_frost_dragon",
+    name: "古蒼氷竜ニヴルヘイム",
+    level: 52,
+    is_boss: true,
+    element: "ice",
+    weaknesses: ["fire"],
+    resistances: ["ice", "water"],
+    description: "氷竜の氷窟に眠る伝説の古竜。絶対零度の予兆を『融解クラッシュ』等で打ち破れ！",
+    stats: { HP: 6800, MP: 160, ATK: 235, DEF: 185, MATK: 230, MDEF: 178, SPD: 35, TEC: 38 },
+    charge_interval: 3,
+    charge_skill_id: "skill_boss_glacial_cataclysm",
+    charge_warning: "古蒼氷竜ニヴルヘイムが極寒の息を吸い込み、『絶対零度カタクリズム』の予兆を放った…！",
+    exp: 2600,
+    gold: 2200,
+    equip_drop_rate: 1.0,
+    material_drops: [{ material_id: "mat_dragon_scale", chance: 1.0 }],
+    skills: ["skill_enemy_ice_shard", "skill_enemy_tackle"]
+  },
+  {
+    id: "boss_sky_gatekeeper",
+    name: "天穹の氷機神",
+    level: 55,
+    is_boss: true,
+    element: "ice",
+    weaknesses: ["fire", "thunder"],
+    resistances: ["ice"],
+    description: "空中浮遊遺跡エテルナへの転移門を守る古の氷機神。",
+    stats: { HP: 7800, MP: 180, ATK: 255, DEF: 205, MATK: 245, MDEF: 195, SPD: 36, TEC: 40 },
+    charge_interval: 3,
+    charge_skill_id: "skill_boss_glacial_cataclysm",
+    charge_warning: "天穹の氷機神が氷晶炉を全開にし、『絶対零度カタクリズム』をチャージしている…！",
+    exp: 3200,
+    gold: 2600,
+    equip_drop_rate: 1.0,
+    material_drops: [
+      { material_id: "mat_dragon_scale", chance: 1.0 },
+      { material_id: "mat_astral_crystal", chance: 0.8 }
+    ],
+    skills: ["skill_enemy_ice_shard", "skill_enemy_shock_sting"]
+  },
+
+  // === 空中浮遊遺跡エテルナ（Lv.58〜70：エンドコンテンツ） ===
+  {
+    id: "starlight_seraph",
+    name: "星屑の熾天使",
+    level: 58,
+    element: "holy",
+    weaknesses: ["dark"],
+    resistances: ["holy", "wind"],
+    description: "浮遊回廊を巡回する神域の守護天使。聖光と疾風を自在に操る。",
+    stats: { HP: 4200, MP: 140, ATK: 230, DEF: 185, MATK: 275, MDEF: 215, SPD: 46, TEC: 44 },
+    exp: 2100,
+    gold: 1350,
+    equip_drop_rate: 0.40,
+    material_drops: [{ material_id: "mat_astral_crystal", chance: 0.42 }],
+    skills: ["skill_enemy_wind_cutter", "skill_enemy_shock_sting"]
+  },
+  {
+    id: "void_construct",
+    name: "虚空の古代兵器",
+    level: 64,
+    element: "dark",
+    weaknesses: ["holy", "thunder"],
+    resistances: ["dark", "earth"],
+    description: "星辰炉の中枢を守る漆黒の古代機兵。桁違いの火力と耐久力を誇る。",
+    stats: { HP: 5600, MP: 140, ATK: 295, DEF: 245, MATK: 265, MDEF: 210, SPD: 42, TEC: 44 },
+    exp: 2800,
+    gold: 1800,
+    equip_drop_rate: 0.42,
+    material_drops: [{ material_id: "mat_astral_crystal", chance: 0.55 }],
+    skills: ["skill_enemy_dark_bolt", "skill_enemy_tackle"]
+  },
+  {
+    id: "boss_eternal_sovereign",
+    name: "星環の古神エテルナ",
+    level: 70,
+    is_boss: true,
+    element: "holy",
+    weaknesses: ["dark", "fire"],
+    resistances: ["holy", "water", "wind"],
+    description: "空中浮遊遺跡の最奥『星環の玉座』に坐す世界の記録者。総力戦で挑め！",
+    stats: { HP: 12500, MP: 300, ATK: 340, DEF: 250, MATK: 350, MDEF: 245, SPD: 46, TEC: 50 },
+    charge_interval: 3,
+    charge_skill_id: "skill_boss_eternal_collapse",
+    charge_warning: "星環の古神エテルナが無限の星輪を広げ、終極奥義『星環崩壊』を紡いでいる…！",
+    exp: 6500,
+    gold: 5000,
+    equip_drop_rate: 1.0,
+    material_drops: [{ material_id: "mat_astral_crystal", chance: 1.0 }],
+    skills: ["skill_enemy_dark_bolt", "skill_enemy_shock_sting", "skill_enemy_sand_storm"]
   }
 ];
 
