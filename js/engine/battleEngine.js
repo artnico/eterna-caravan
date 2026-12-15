@@ -11,15 +11,13 @@ import {
   calculateCharacterStats,
   getEquippedSkillIds,
   getRequiredExp,
+  getUnlockedSpeeds,
   appendBattleLog,
   saveState
 } from "../state.js";
 import { processActionTags, grantJobExp } from "./growthEngine.js";
 import { processBattleLoot } from "./lootEngine.js";
 import { addRegionContrib } from "./questEngine.js";
-
-const BASE_SPEED_MULTIPLIERS = [1, 2, 4];
-const DEBUG_SPEED_MULTIPLIERS = [1, 2, 4, 8];
 
 export class BattleEngine {
   /**
@@ -31,7 +29,12 @@ export class BattleEngine {
     this.onUpdate = onUpdate;
     this.timerId = null;
     this.running = Boolean(state.settings?.autoBattleRunning);
-    this.speed = state.settings?.battleSpeed || 1;
+    const unlocked = getUnlockedSpeeds(state);
+    const savedSpeed = state.settings?.battleSpeed || 1;
+    this.speed = unlocked.includes(savedSpeed) ? savedSpeed : Math.max(...unlocked);
+    if (this.state.settings) {
+      this.state.settings.battleSpeed = this.speed;
+    }
     this.controlMode = state.settings?.controlMode || "auto";
 
     this.phase = "idle"; // idle | fighting | waiting_command | victory_wait | defeat_wait
@@ -43,7 +46,7 @@ export class BattleEngine {
     this.turn = 0;
     this.allies = [];
     this.enemies = [];
-    this.lastTickDelayMs = state.settings?.baseTickMs || 1200;
+    this.lastTickDelayMs = state.settings?.baseTickMs || 2000;
     this.lastSpdFactor = 1.0;
   }
 
@@ -166,14 +169,28 @@ export class BattleEngine {
   }
 
   /**
-   * 戦闘速度を変更する（通常 1 / 2 / 4、デバッグ時 8 も可）
+   * 戦闘速度を変更する（未解放の倍速はヒントをログ出力）
    * @param {number} speed
    */
   setSpeed(speed) {
-    const allowed = this.state.settings?.debugMode
-      ? DEBUG_SPEED_MULTIPLIERS
-      : BASE_SPEED_MULTIPLIERS;
-    if (!allowed.includes(speed)) return;
+    const allowed = getUnlockedSpeeds(this.state);
+    if (!allowed.includes(speed)) {
+      if (speed === 2) {
+        appendBattleLog(
+          this.state,
+          "🔒 2倍速は未解放です（『疾風の時空歯車』を入手すると解放：地下礼拝堂・潮風の国境関所の踏破）",
+          "system"
+        );
+      } else if (speed === 4) {
+        appendBattleLog(
+          this.state,
+          "🔒 4倍速は未解放です（『星辰の時空儀』を入手すると解放：自動人形工場・白銀渓谷関所の踏破、または隠しダンジョンでのレア発掘）",
+          "system"
+        );
+      }
+      this._emit();
+      return;
+    }
     this.speed = speed;
     this.state.settings.battleSpeed = speed;
     this._computeNextDelayMs(false);
@@ -188,9 +205,10 @@ export class BattleEngine {
    * 設定画面での変更（基準間隔・SPD可変・デバッグモード）を反映する
    */
   applySettings() {
-    if (!this.state.settings?.debugMode && this.speed > 4) {
-      this.speed = 4;
-      this.state.settings.battleSpeed = 4;
+    const allowed = getUnlockedSpeeds(this.state);
+    if (!allowed.includes(this.speed)) {
+      this.speed = Math.max(...allowed);
+      this.state.settings.battleSpeed = this.speed;
     }
     this._computeNextDelayMs(false);
     saveState(this.state);
@@ -413,7 +431,12 @@ export class BattleEngine {
     this.dungeonContext = null;
     this.lastDiscovery = null;
     this.running = Boolean(newState.settings?.autoBattleRunning);
-    this.speed = newState.settings?.battleSpeed || 1;
+    const unlocked = getUnlockedSpeeds(newState);
+    const savedSpeed = newState.settings?.battleSpeed || 1;
+    this.speed = unlocked.includes(savedSpeed) ? savedSpeed : Math.max(...unlocked);
+    if (this.state.settings) {
+      this.state.settings.battleSpeed = this.speed;
+    }
     this.controlMode = newState.settings?.controlMode || "auto";
     this.phase = "idle";
     this.pendingActorId = null;
@@ -1461,7 +1484,7 @@ export class BattleEngine {
       const maxRank = bonusMasteryId
         ? Math.max(0, ...this.state.party.map((c) => c.masteries?.[bonusMasteryId]?.rank || 0))
         : 0;
-      const chance = Math.min(0.4, (drop.base_chance || 0.03) + maxRank * 0.005);
+      const chance = Math.min(0.15, (drop.base_chance || 0.015) + maxRank * 0.002);
       if (Math.random() < chance) {
         this.unlockHiddenSpot(drop.target_spot_id, drop.message);
         break;
@@ -1575,7 +1598,7 @@ export class BattleEngine {
    * @returns {number}
    */
   _computeNextDelayMs(isTransition = false) {
-    const baseMs = this.state.settings?.baseTickMs || 1200;
+    const baseMs = this.state.settings?.baseTickMs || 2000;
     const spdDynamic = this.state.settings?.spdDynamicInterval !== false;
 
     const activeAllies = this.allies.filter((a) => a.hp > 0);
@@ -1617,6 +1640,7 @@ export class BattleEngine {
       phase: this.phase,
       running: this.running,
       speed: this.speed,
+      unlockedSpeeds: getUnlockedSpeeds(this.state),
       controlMode: this.controlMode,
       pendingActorId: this.pendingActorId,
       selectedTargetId: this.selectedTargetId,

@@ -595,11 +595,16 @@ export function createExploreView(container, handlers) {
     modeBtnEl.textContent = isManual ? "操作:手動" : "操作:オート";
     modeBtnEl.classList.toggle("active", isManual);
 
+    const unlockedSpeeds = snapshot.unlockedSpeeds || [1];
     for (const btn of speedBtns) {
+      const spd = Number(btn.dataset.speed);
       if (btn.classList.contains("btn-debug-speed")) {
         btn.hidden = !snapshot.debugMode;
       }
-      btn.classList.toggle("active", Number(btn.dataset.speed) === snapshot.speed);
+      const isLocked = !unlockedSpeeds.includes(spd);
+      btn.classList.toggle("btn-speed-locked", isLocked);
+      btn.textContent = isLocked ? `🔒${spd}x` : `${spd}x`;
+      btn.classList.toggle("active", spd === snapshot.speed);
     }
 
     // 敵構成が変化した場合のみDOM再構築（1体の時は全幅、複数時は2列グリッド）

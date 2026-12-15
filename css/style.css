@@ -297,6 +297,11 @@ body {
   font-size: 12px;
 }
 
+.btn-speed.btn-speed-locked {
+  opacity: 0.55;
+  color: var(--text-muted);
+}
+
 .btn-speed.active {
   background-color: var(--accent-gold);
   border-color: var(--accent-gold);
@@ -1457,6 +1462,45 @@ body {
 
 .map-current {
   border-color: var(--accent-gold);
+}
+
+.map-tree[hidden] {
+  display: none;
+}
+
+.map-region-toggle {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  width: 100%;
+  padding: 0;
+  background: transparent;
+  border: none;
+  color: var(--text-main);
+  cursor: pointer;
+  text-align: left;
+}
+
+.map-region-title-wrap {
+  min-width: 0;
+}
+
+.map-region-title-wrap h2 {
+  margin: 0;
+  font-size: 15px;
+}
+
+.map-region-meta {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  flex-shrink: 0;
+}
+
+.map-caret {
+  font-size: 12px;
+  color: var(--text-muted);
 }
 
 .map-locked {

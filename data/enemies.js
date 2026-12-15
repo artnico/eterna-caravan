@@ -1,5 +1,5 @@
 /**
- * モンスター・ボスのマスターデータ（全31体：アルカディア〜空中浮遊遺跡エテルナ）
+ * モンスター・ボスのマスターデータ（全37体：アルカディア〜空中浮遊遺跡エテルナ）
  */
 
 export const ENEMIES = [
@@ -106,7 +106,7 @@ export const ENEMIES = [
     weaknesses: ["thunder", "fire", "holy"],
     resistances: [],
     description: "地下礼拝堂の最奥を守る古の騎士霊。大技の予兆が見えたらブレイクで阻止しよう！",
-    stats: { HP: 676, MP: 40, ATK: 50, DEF: 41, MATK: 26, MDEF: 30, SPD: 14, TEC: 14 },
+    stats: { HP: 480, MP: 40, ATK: 40, DEF: 34, MATK: 24, MDEF: 26, SPD: 14, TEC: 14 },
     charge_interval: 3,
     charge_skill_id: "skill_boss_holy_cleave",
     charge_warning: "守護騎士が聖剣を掲げ、大技『裁きの大剣撃』を溜めている…！",
@@ -125,7 +125,7 @@ export const ENEMIES = [
     weaknesses: ["thunder", "water"],
     resistances: [],
     description: "潮風の国境関所を預かる重装甲の隊長。主砲チャージの予兆中にブレイクを狙え！",
-    stats: { HP: 832, MP: 50, ATK: 55, DEF: 51, MATK: 34, MDEF: 32, SPD: 15, TEC: 15 },
+    stats: { HP: 580, MP: 50, ATK: 44, DEF: 40, MATK: 28, MDEF: 28, SPD: 15, TEC: 15 },
     charge_interval: 3,
     charge_skill_id: "skill_boss_tempest_cannon",
     charge_warning: "機甲隊長バルドが主砲を展開し、大技『機甲轟雷砲』をチャージしている…！",
@@ -543,6 +543,134 @@ export const ENEMIES = [
     equip_drop_rate: 1.0,
     material_drops: [{ material_id: "mat_astral_crystal", chance: 1.0 }],
     skills: ["skill_enemy_dark_bolt", "skill_enemy_shock_sting", "skill_enemy_sand_storm"]
+  },
+
+  // === 増設隠しダンジョン専用ボス（6体） ===
+  {
+    id: "boss_sea_dragon",
+    name: "蒼海竜リヴァイアサン幼体",
+    level: 16,
+    is_boss: true,
+    element: "water",
+    weaknesses: ["thunder"],
+    resistances: ["water", "ice"],
+    description: "蒼海淵の海竜洞に棲む誇り高き海竜の幼体。激しい水圧と大渦潮に備えよ！",
+    stats: { HP: 1680, MP: 80, ATK: 76, DEF: 62, MATK: 78, MDEF: 58, SPD: 22, TEC: 20 },
+    charge_interval: 3,
+    charge_skill_id: "skill_boss_kraken_maelstrom",
+    charge_warning: "蒼海竜が蒼い魔力を巻き上げ、『深海大渦潮』の体勢に入った…！",
+    exp: 420,
+    gold: 420,
+    equip_drop_rate: 1.0,
+    material_drops: [
+      { material_id: "mat_beluga_scale", chance: 1.0 },
+      { material_id: "mat_beluga_pearl", chance: 1.0 }
+    ],
+    skills: ["skill_enemy_water_jet", "skill_enemy_tackle"]
+  },
+  {
+    id: "boss_clockwork_chronos",
+    name: "時の歯車番人クロノス",
+    level: 27,
+    is_boss: true,
+    element: "thunder",
+    weaknesses: ["water", "earth"],
+    resistances: ["thunder"],
+    description: "暴走時計塔の最上層を守る時空機構の番人。感電と重撃のブレイク戦術が有効。",
+    stats: { HP: 3050, MP: 100, ATK: 128, DEF: 108, MATK: 122, MDEF: 94, SPD: 27, TEC: 26 },
+    charge_interval: 3,
+    charge_skill_id: "skill_boss_tempest_cannon",
+    charge_warning: "時の歯車番人クロノスの時計針が重なり、『機甲轟雷砲』が臨界に達した…！",
+    exp: 760,
+    gold: 780,
+    equip_drop_rate: 1.0,
+    material_drops: [
+      { material_id: "mat_precision_gear", chance: 1.0 },
+      { material_id: "mat_steam_core", chance: 1.0 }
+    ],
+    skills: ["skill_enemy_shock_sting", "skill_enemy_tackle"]
+  },
+  {
+    id: "boss_mirage_ifrit",
+    name: "幻砂の魔神イフリート",
+    level: 36,
+    is_boss: true,
+    element: "fire",
+    weaknesses: ["water", "ice"],
+    resistances: ["fire", "wind"],
+    description: "蜃気楼の幻宮殿を統べる炎砂の大魔神。水・氷属性や蒸発・融解連携で迎え撃て！",
+    stats: { HP: 4450, MP: 130, ATK: 162, DEF: 124, MATK: 185, MDEF: 132, SPD: 32, TEC: 30 },
+    charge_interval: 3,
+    charge_skill_id: "skill_boss_solar_eclipse",
+    charge_warning: "幻砂の魔神イフリートが紅蓮の炎を纏い、『日蝕の砂塵衝』を解き放とうとしている…！",
+    exp: 1180,
+    gold: 1150,
+    equip_drop_rate: 1.0,
+    material_drops: [
+      { material_id: "mat_desert_spice", chance: 1.0 },
+      { material_id: "mat_sun_amber", chance: 1.0 }
+    ],
+    skills: ["skill_enemy_fire_breath", "skill_enemy_sand_storm"]
+  },
+  {
+    id: "boss_cursed_anubis",
+    name: "深淵の呪王アヌビス",
+    level: 39,
+    is_boss: true,
+    element: "dark",
+    weaknesses: ["holy", "fire"],
+    resistances: ["dark"],
+    description: "黒曜石の呪宝庫に眠る闇の審判者。毒・鈍足・全体砂嵐の猛攻に注意。",
+    stats: { HP: 5250, MP: 150, ATK: 186, DEF: 142, MATK: 198, MDEF: 148, SPD: 34, TEC: 35 },
+    charge_interval: 3,
+    charge_skill_id: "skill_boss_solar_eclipse",
+    charge_warning: "深淵の呪王アヌビスが審判の杖を振り上げ、『日蝕の砂塵衝』の呪文を唱え始めた…！",
+    exp: 1480,
+    gold: 1450,
+    equip_drop_rate: 1.0,
+    material_drops: [{ material_id: "mat_sun_amber", chance: 1.0 }],
+    skills: ["skill_enemy_dark_bolt", "skill_enemy_sand_storm"]
+  },
+  {
+    id: "boss_ice_brunhilde",
+    name: "氷刃の戦乙女長ブリュンヒルデ",
+    level: 50,
+    is_boss: true,
+    element: "ice",
+    weaknesses: ["fire", "thunder"],
+    resistances: ["ice", "wind"],
+    description: "凍土の英霊殿を守る気高き氷の戦乙女長。素早い氷槍と絶対零度大技を操る。",
+    stats: { HP: 7600, MP: 170, ATK: 282, DEF: 196, MATK: 268, MDEF: 188, SPD: 40, TEC: 40 },
+    charge_interval: 3,
+    charge_skill_id: "skill_boss_glacial_cataclysm",
+    charge_warning: "氷刃の戦乙女長ブリュンヒルデが聖槍を構え、『絶対零度カタクリズム』の氷陣を展開した…！",
+    exp: 2250,
+    gold: 2100,
+    equip_drop_rate: 1.0,
+    material_drops: [
+      { material_id: "mat_eternal_ice", chance: 1.0 },
+      { material_id: "mat_dragon_scale", chance: 1.0 }
+    ],
+    skills: ["skill_enemy_ice_shard", "skill_enemy_wind_cutter"]
+  },
+  {
+    id: "boss_void_dragon",
+    name: "星喰らいの虚空竜",
+    level: 66,
+    is_boss: true,
+    element: "dark",
+    weaknesses: ["holy"],
+    resistances: ["dark", "water", "earth"],
+    description: "虚空の星見台を周回する漆黒の星竜。絶大な破壊力と闇呪弾に耐え抜け！",
+    stats: { HP: 13800, MP: 240, ATK: 410, DEF: 268, MATK: 420, MDEF: 245, SPD: 45, TEC: 48 },
+    charge_interval: 3,
+    charge_skill_id: "skill_boss_eternal_collapse",
+    charge_warning: "星喰らいの虚空竜が暗黒の星環を開放し、『星環崩壊』を放とうとしている…！",
+    exp: 4600,
+    gold: 4200,
+    equip_drop_rate: 1.0,
+    material_drops: [{ material_id: "mat_astral_crystal", chance: 1.0 }],
+    skills: ["skill_enemy_dark_bolt", "skill_enemy_shock_sting"]
   }
 ];
 

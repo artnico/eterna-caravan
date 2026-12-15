@@ -13,7 +13,7 @@ let lastSettingsFeedback = "";
  */
 export function renderSettingsModal(container, state, snapshot, handlers) {
   const settings = state.settings || {};
-  const baseTickMs = settings.baseTickMs || 1200;
+  const baseTickMs = settings.baseTickMs || 2000;
   const spdDynamic = settings.spdDynamicInterval !== false;
   const debugMode = Boolean(settings.debugMode);
   const autoSell = settings.autoSellMaxRarity || "none";
@@ -37,9 +37,10 @@ export function renderSettingsModal(container, state, snapshot, handlers) {
             <div class="hint-text">1行動あたりのベース待ち時間（1x時）</div>
           </div>
           <select id="setting-base-tick" class="strategy-select">
-            <option value="1500" ${baseTickMs === 1500 ? "selected" : ""}>ゆったり (1.5秒)</option>
-            <option value="1200" ${baseTickMs === 1200 ? "selected" : ""}>標準 (1.2秒)</option>
-            <option value="900" ${baseTickMs === 900 ? "selected" : ""}>やや速め (0.9秒)</option>
+            <option value="2500" ${baseTickMs === 2500 ? "selected" : ""}>のんびり (2.5秒)</option>
+            <option value="2000" ${baseTickMs === 2000 ? "selected" : ""}>標準 (2.0秒)</option>
+            <option value="1500" ${baseTickMs === 1500 ? "selected" : ""}>やや速め (1.5秒)</option>
+            <option value="1200" ${baseTickMs === 1200 ? "selected" : ""}>速め (1.2秒)</option>
           </select>
         </div>
 

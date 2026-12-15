@@ -466,6 +466,13 @@ export class DungeonEngine {
           this.state.inventory.keyItems.push(reward.keyItem);
         }
       }
+      if (Array.isArray(reward.keyItems)) {
+        for (const kItem of reward.keyItems) {
+          if (kItem && !this.state.inventory.keyItems.some((k) => k.id === kItem.id)) {
+            this.state.inventory.keyItems.push(kItem);
+          }
+        }
+      }
       if (reward.message) {
         this.runSummary.firstClearMessages.push(reward.message);
         appendBattleLog(this.state, `★ ${reward.message}`, "levelup");
@@ -494,6 +501,21 @@ export class DungeonEngine {
         }
         this.runSummary.unlockedRegionId = spot.unlock_region_id;
         this.runSummary.unlockedRegionName = nextRegion ? nextRegion.name : spot.unlock_region_id;
+      }
+    }
+
+    // 希少貴重品（例：4倍速解放『星辰の時空儀』など）のレアドロップ抽選（初踏破・再挑戦いずれも対象）
+    if (spot.bonus_key_drop) {
+      const bKey = spot.bonus_key_drop;
+      const alreadyOwned = (this.state.inventory?.keyItems || []).some((k) => k.id === bKey.id);
+      if (!alreadyOwned && Math.random() < (bKey.chance || 0.1)) {
+        if (!this.state.inventory) {
+          this.state.inventory = { equipment: [], materials: {}, keyItems: [] };
+        }
+        this.state.inventory.keyItems.push({ id: bKey.id, name: bKey.name });
+        const rareMsg = `希少秘宝『${bKey.name}』を発掘した！`;
+        this.runSummary.firstClearMessages.push(rareMsg);
+        appendBattleLog(this.state, `✦ ${rareMsg}`, "levelup");
       }
     }
 

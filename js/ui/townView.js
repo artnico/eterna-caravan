@@ -13,6 +13,7 @@ import { getRequiredContribExp, getQuestProgress } from "../engine/questEngine.j
 
 let rumorOffset = 0;
 let lastTownFeedback = "";
+const mapExpandedState = new Map();
 
 /**
  * 街・ギルド画面を描画する
@@ -237,13 +238,36 @@ export function renderWorldMapView(container, state, handlers = {}) {
       .join("");
 
     const isStayingRegion = state.currentRegionId === region.id;
+    const isExpanded = mapExpandedState.has(region.id)
+      ? mapExpandedState.get(region.id)
+      : isStayingRegion;
+
+    const totalSpots = (region.spots || []).length;
+    const unlockedCount = (region.spots || []).filter(
+      (s) => s.unlocked_by_default || (state.unlockedSpots || []).includes(s.id)
+    ).length;
+    const hasNewInRegion = (region.spots || []).some((s) => newSpots.includes(s.id));
+
     return `
       <section class="card">
-        <div class="section-header-row">
-          <h2>${region.name}</h2>
-          <span class="badge ${isStayingRegion ? "" : "badge-subtle"}">拠点：${region.town_name}</span>
-        </div>
-        <div class="map-tree">
+        <button
+          type="button"
+          class="map-region-toggle"
+          data-region-toggle="${region.id}"
+          aria-expanded="${isExpanded}"
+        >
+          <div class="map-region-title-wrap">
+            <h2>${region.name}</h2>
+            <span class="hint-text">拠点：${region.town_name}</span>
+          </div>
+          <div class="map-region-meta">
+            ${isStayingRegion ? `<span class="badge">滞在中</span>` : ""}
+            ${hasNewInRegion ? `<span class="badge badge-new">NEW!</span>` : ""}
+            <span class="badge badge-subtle">発見 ${unlockedCount}/${totalSpots}</span>
+            <span class="map-caret">${isExpanded ? "▴" : "▾"}</span>
+          </div>
+        </button>
+        <div class="map-tree" ${isExpanded ? "" : "hidden"}>
           <div class="map-spot">
             <div>
               <strong>${region.town_name}</strong>
@@ -261,11 +285,22 @@ export function renderWorldMapView(container, state, handlers = {}) {
     <div class="stack-layout">
       <section class="card info-strip">
         <div>現在の階層構造：<strong>世界 ＞ リージョン ＞ スポット</strong></div>
-        <div class="hint-text">周回で隠しダンジョンを発見したり、各地の関所ボスを倒して新たな国を解放しよう！</div>
+        <div class="hint-text">国名をタップして開閉できます。隠しダンジョンを発見し、関所ボスを倒して新たな国を解放しよう！</div>
       </section>
       ${regionBlocks}
     </div>
   `;
+
+  for (const toggleBtn of container.querySelectorAll(".map-region-toggle")) {
+    toggleBtn.addEventListener("click", () => {
+      const rId = toggleBtn.dataset.regionToggle;
+      const cur = mapExpandedState.has(rId)
+        ? mapExpandedState.get(rId)
+        : state.currentRegionId === rId;
+      mapExpandedState.set(rId, !cur);
+      renderWorldMapView(container, state, handlers);
+    });
+  }
 
   for (const btn of container.querySelectorAll(".btn-move-spot")) {
     btn.addEventListener("click", () => {

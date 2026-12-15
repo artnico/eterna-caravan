@@ -49,7 +49,7 @@ export function buildStarterEquipInstance(baseId) {
  */
 export function createInitialState() {
   return {
-    version: 5,
+    version: 6,
     currentRegionId: "arcadia",
     currentSpotId: "arcadia_highway_1",
     gold: 0,
@@ -68,7 +68,7 @@ export function createInitialState() {
     settings: {
       autoBattleRunning: true,
       battleSpeed: 1,
-      baseTickMs: 1200,
+      baseTickMs: 2000,
       spdDynamicInterval: true,
       debugMode: false,
       autoSellMaxRarity: "none",
@@ -159,10 +159,18 @@ function migrateState(state) {
     }
   }
 
+  const mergedSettings = {
+    ...base.settings,
+    ...(state.settings || {})
+  };
+  if ((state.version || 1) < 6 && mergedSettings.baseTickMs === 1200) {
+    mergedSettings.baseTickMs = 2000;
+  }
+
   const merged = {
     ...base,
     ...state,
-    version: 5,
+    version: 6,
     unreadLootCount: state.unreadLootCount || 0,
     unlockedRegions: Array.from(unlockedRegionSet),
     unlockedSpots: Array.from(unlockedSet),
@@ -173,10 +181,7 @@ function migrateState(state) {
       ...base.regionContrib,
       ...(state.regionContrib || {})
     },
-    settings: {
-      ...base.settings,
-      ...(state.settings || {})
-    },
+    settings: mergedSettings,
     inventory: {
       equipment: Array.isArray(state.inventory?.equipment)
         ? state.inventory.equipment.map((item) => ({
@@ -280,6 +285,26 @@ export function resetState() {
  */
 export function getRequiredExp(level) {
   return Math.floor(140 * Math.pow(level, 1.85));
+}
+
+/**
+ * 解放済みの戦闘倍速リストを返す（1x常時、2x/4xは時空アイテム所持またはデバッグ時、8xはデバッグ時）
+ * @param {object} state
+ * @returns {Array<number>}
+ */
+export function getUnlockedSpeeds(state) {
+  if (state?.settings?.debugMode) {
+    return [1, 2, 4, 8];
+  }
+  const speeds = [1];
+  const keyItems = state?.inventory?.keyItems || [];
+  if (keyItems.some((k) => k.id === "key_chrono_gear")) {
+    speeds.push(2);
+  }
+  if (keyItems.some((k) => k.id === "key_astral_chrono")) {
+    speeds.push(4);
+  }
+  return speeds;
 }
 
 /**

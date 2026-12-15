@@ -188,7 +188,8 @@ export const JOBS = [
     role: "前衛鉄壁タンク・全体治癒",
     description: "強固な守りと全体回復・重撃盾技を兼ね備えた騎士の上位職。",
     unlock_conditions: {
-      jobs: { warrior: 8, cleric: 4 }
+      jobs: { warrior: 15, cleric: 8 },
+      masteries: { swordsmanship: 6, shield_arts: 5 }
     },
     stat_multipliers: {
       HP: 1.25,
@@ -225,7 +226,8 @@ export const JOBS = [
     role: "前衛・破砕特化アタッカー",
     description: "圧倒的な物理火力と大斧・大剣の一撃で敵を粉砕する物理特化職。",
     unlock_conditions: {
-      jobs: { warrior: 8 }
+      jobs: { warrior: 15 },
+      masteries: { swordsmanship: 8 }
     },
     stat_multipliers: {
       HP: 1.25,
@@ -262,7 +264,8 @@ export const JOBS = [
     role: "前衛・状態異常連撃特化",
     description: "毒と闇の短剣技を駆使し、状態異常の敵へ多段追撃を叩き込む。",
     unlock_conditions: {
-      jobs: { thief: 8 }
+      jobs: { thief: 15 },
+      masteries: { dagger_arts: 8 }
     },
     stat_multipliers: {
       HP: 0.95,
@@ -299,7 +302,8 @@ export const JOBS = [
     role: "後衛・高会心スナイパー",
     description: "風と氷の矢で遠くから的確に弱点と状態異常を射抜く弓の上位職。",
     unlock_conditions: {
-      jobs: { thief: 8 }
+      jobs: { thief: 15 },
+      masteries: { ranged_gun_arts: 6, wind_magic: 5 }
     },
     stat_multipliers: {
       HP: 1.00,
@@ -336,7 +340,8 @@ export const JOBS = [
     role: "後衛・全体殲滅魔導",
     description: "隕石・雷・重力の広範囲魔導を自在に操る魔術師の上位職。",
     unlock_conditions: {
-      jobs: { mage: 8 }
+      jobs: { mage: 15 },
+      masteries: { fire_magic: 6, thunder_magic: 6 }
     },
     stat_multipliers: {
       HP: 0.90,
@@ -373,7 +378,8 @@ export const JOBS = [
     role: "後衛・状態異常デバッファー",
     description: "毒・防御低下・凍結など多様な弱体を敵に刻み込む闇魔導の専門家。",
     unlock_conditions: {
-      jobs: { mage: 8 }
+      jobs: { mage: 15 },
+      masteries: { water_ice_magic: 7, appraisal_treasure: 5 }
     },
     stat_multipliers: {
       HP: 0.95,
@@ -410,7 +416,8 @@ export const JOBS = [
     role: "後衛・全体回復＆聖光殲滅",
     description: "パーティ全体回復と強力な聖属性全体魔法で旅団を支える高位聖職者。",
     unlock_conditions: {
-      jobs: { cleric: 8 }
+      jobs: { cleric: 15 },
+      masteries: { holy_healing: 8 }
     },
     stat_multipliers: {
       HP: 1.05,
@@ -447,7 +454,8 @@ export const JOBS = [
     role: "前衛・聖槍アタッカー＆支援",
     description: "槍を振るって前線で戦いながら治癒もこなす万能の守護巫女。",
     unlock_conditions: {
-      jobs: { cleric: 6, warrior: 4 }
+      jobs: { cleric: 12, warrior: 10 },
+      masteries: { holy_healing: 6, swordsmanship: 5 }
     },
     stat_multipliers: {
       HP: 1.15,
@@ -484,7 +492,8 @@ export const JOBS = [
     role: "後衛・全体電磁砲＆重火器",
     description: "魔導レールガンと徹甲弾で敵陣を吹き飛ばす重火力ガンナー。",
     unlock_conditions: {
-      jobs: { engineer: 8 }
+      jobs: { engineer: 15 },
+      masteries: { ranged_gun_arts: 7, thunder_magic: 5 }
     },
     stat_multipliers: {
       HP: 1.00,
@@ -521,7 +530,8 @@ export const JOBS = [
     role: "後衛・状態異常爆薬＆エリクサー",
     description: "毒炎フラスコで状態異常を撒きつつエリクサーで味方全体を支える技師。",
     unlock_conditions: {
-      jobs: { engineer: 6, mage: 4 }
+      jobs: { engineer: 12, mage: 10 },
+      masteries: { fire_magic: 6, gathering_excavation: 5 }
     },
     stat_multipliers: {
       HP: 1.00,
@@ -560,8 +570,8 @@ export const JOBS = [
     role: "前衛・物理×魔法複合アタッカー",
     description: "剣に属性を宿し、物理と魔法の複合倍率で斬り裂く上位複合職。",
     unlock_conditions: {
-      jobs: { warrior: 5, mage: 5 },
-      masteries: { magic_swordsmanship: 3 }
+      jobs: { warrior: 15, mage: 15 },
+      masteries: { magic_swordsmanship: 5 }
     },
     stat_multipliers: {
       HP: 1.15,
@@ -598,7 +608,8 @@ export const JOBS = [
     role: "前衛/後衛・水銃連携＆高トレハン",
     description: "群島連合ベルーガ仕込みの水圧乱射と豪運で財宝を奪い取る自由の複合職。",
     unlock_conditions: {
-      jobs: { thief: 10, engineer: 8 }
+      jobs: { thief: 18, engineer: 15 },
+      masteries: { dagger_arts: 7, ranged_gun_arts: 7 }
     },
     stat_multipliers: {
       HP: 1.10,
@@ -635,7 +646,8 @@ export const JOBS = [
     role: "前衛・風槍の超重撃アタッカー",
     description: "機工技術と槍術を融合し、空中からの竜槍一閃で敵を穿つ複合職。",
     unlock_conditions: {
-      jobs: { warrior: 10, engineer: 8 }
+      jobs: { warrior: 18, battle_maiden: 12 },
+      masteries: { spear_arts: 7, wind_magic: 5 }
     },
     stat_multipliers: {
       HP: 1.25,
@@ -672,7 +684,8 @@ export const JOBS = [
     role: "後衛・全能大魔法＆全体治癒",
     description: "究明された黒と白の魔導を同時に操り、攻撃も回復も最高峰でこなす複合職。",
     unlock_conditions: {
-      jobs: { mage: 10, cleric: 10 }
+      jobs: { archmage: 15, priest: 15 },
+      masteries: { fire_magic: 8, holy_healing: 8 }
     },
     stat_multipliers: {
       HP: 1.00,
@@ -709,7 +722,8 @@ export const JOBS = [
     role: "前衛/後衛・呪詛起点＆暗殺連撃",
     description: "自ら毒と防御低下の呪詛を刻み、そのまま急所連撃を叩き込む自己完結の複合職。",
     unlock_conditions: {
-      jobs: { thief: 10, warlock: 6 }
+      jobs: { assassin: 15, warlock: 15 },
+      masteries: { dagger_arts: 8, dark_curse: 7 }
     },
     stat_multipliers: {
       HP: 1.05,
@@ -746,7 +760,8 @@ export const JOBS = [
     role: "前衛・最硬装甲＆全体重撃砲",
     description: "鉄壁の重装甲と全体貫通電磁砲・全体治癒を併せ持つ最強クラスの複合職。",
     unlock_conditions: {
-      jobs: { paladin: 8, magi_gunner: 8 }
+      jobs: { paladin: 15, magi_gunner: 15 },
+      masteries: { heavy_artillery_arts: 5 }
     },
     stat_multipliers: {
       HP: 1.35,

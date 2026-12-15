@@ -988,6 +988,86 @@ export const CRESTS = [
       id: "astral_ring_blessing",
       description: "全能力大幅強化・レア度UP+25%・貫通全体奥義『星環ノヴァ』付与"
     }
+  },
+  {
+    id: "crest_sea_dragon",
+    name: "蒼海竜の紋章",
+    slot: "crest",
+    sub_category: "紋章",
+    rarity: "legendary",
+    region_origin: "beluga",
+    base_price: 270,
+    base_stats: { HP: 55, ATK: 18, MATK: 18, SPD: 10 },
+    modifiers: { water_dmg_pct: 22, hp_pct: 8 },
+    grant_skill_id: "skill_tidal_surge",
+    unique_effect: {
+      id: "sea_dragon_blessing",
+      description: "水属性与ダメ+22%・最大HP+8%、水技『タイダルサージ』付与"
+    }
+  },
+  {
+    id: "crest_mirage_flame",
+    name: "陽炎の紋章",
+    slot: "crest",
+    sub_category: "紋章",
+    rarity: "epic",
+    region_origin: "zahar",
+    base_price: 360,
+    base_stats: { MATK: 26, SPD: 18, TEC: 16 },
+    modifiers: { fire_dmg_pct: 20, crit_rate_pct: 8 },
+    grant_skill_id: "skill_meteor_flare",
+    unique_effect: {
+      id: "mirage_flame_blessing",
+      description: "火属性与ダメ+20%・会心率+8%、全体隕石『メテオフレア』付与"
+    }
+  },
+  {
+    id: "crest_cursed_king",
+    name: "呪王の紋章",
+    slot: "crest",
+    sub_category: "紋章",
+    rarity: "legendary",
+    region_origin: "zahar",
+    base_price: 440,
+    base_stats: { ATK: 24, MATK: 32, TEC: 20 },
+    modifiers: { dark_dmg_pct: 25, crit_rate_pct: 10 },
+    grant_skill_id: "skill_abyss_bind",
+    unique_effect: {
+      id: "cursed_king_blessing",
+      description: "闇属性与ダメ+25%・会心率+10%、防御低下呪術『影縫い縛り』付与"
+    }
+  },
+  {
+    id: "crest_ice_valkyrie",
+    name: "氷戦乙女の紋章",
+    slot: "crest",
+    sub_category: "紋章",
+    rarity: "epic",
+    region_origin: "nornheim",
+    base_price: 470,
+    base_stats: { ATK: 30, DEF: 24, SPD: 18 },
+    modifiers: { ice_dmg_pct: 22, follow_up_pct: 10 },
+    grant_skill_id: "skill_sacred_lance",
+    unique_effect: {
+      id: "ice_valkyrie_blessing",
+      description: "氷属性与ダメ+22%・追撃+10%、複合槍技『聖槍閃』付与"
+    }
+  },
+  {
+    id: "crest_void_star",
+    name: "虚空星の紋章",
+    slot: "crest",
+    sub_category: "紋章",
+    rarity: "legendary",
+    region_origin: "aeterna",
+    base_price: 700,
+    base_stats: { HP: 110, ATK: 38, MATK: 42, TEC: 24 },
+    modifiers: { dark_dmg_pct: 28, follow_up_pct: 15, rarity_up_pct: 20 },
+    grant_skill_id: "skill_dark_curse",
+    unique_effect: {
+      id: "void_star_blessing",
+      description: "闇+28%・追撃+15%・レア度UP+20%、闇毒呪詛『深淵の呪詛』付与"
+    }
   }
 ];
 

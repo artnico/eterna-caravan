@@ -134,9 +134,9 @@ export const MASTERIES = [
       masteries: { swordsmanship: 5, fire_magic: 5 }
     },
     trigger_tags_all: [],
-    trigger_tags_any: ["action:spellblade"],
+    trigger_tags_any: ["action:spellblade", "weapon:sword", "element:fire", "element:thunder"],
     stat_per_rank: { ATK: 1, MATK: 1, MP: 2 },
-    description: "剣・斧術と火炎魔法がRank5で自動解放。属性剣技でATK・MATK・MPを同時強化する。"
+    description: "剣・斧術と火炎魔法がRank5で自動解放。剣技や火・雷属性、属性剣技でさらに成長する。"
   },
   {
     id: "magma_burst_arts",
