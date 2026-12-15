@@ -324,6 +324,76 @@ function renderForgeSubTab(state, region) {
       `;
     }
 
+    const hasPendingForThis =
+      pendingReforge && pendingReforge.preview?.uid === item.uid;
+
+    let reforgeSectionHtml = "";
+    if (hasPendingForThis) {
+      const before = pendingReforge.before;
+      const after = pendingReforge.preview;
+      const beforeMeta = RARITY_META[before.rarity] || RARITY_META.common;
+      const afterMeta = RARITY_META[after.rarity] || RARITY_META.common;
+      reforgeSectionHtml = `
+        <div class="reforge-compare">
+          <div class="breakdown-subhead">リフォージ結果の確認（採用すると上書きされます）</div>
+          <div class="compare-box">
+            <div class="compare-label">変更前（現在）</div>
+            <div class="equip-item-name rarity-${before.rarity}">[${beforeMeta.label}] ${formatEquipmentName(before)}</div>
+            <div class="equip-item-stats">${formatStatsLine(before.stats)}</div>
+            ${formatModsLine(before.modifiers) ? `<div class="equip-item-stats">${formatModsLine(before.modifiers)}</div>` : ""}
+          </div>
+          <div class="compare-box compare-after">
+            <div class="compare-label">変更後（候補）</div>
+            <div class="equip-item-name rarity-${after.rarity}">[${afterMeta.label}] ${formatEquipmentName(after)}</div>
+            <div class="equip-item-stats">${formatStatsLine(after.stats)}</div>
+            ${formatModsLine(after.modifiers) ? `<div class="equip-item-stats">${formatModsLine(after.modifiers)}</div>` : ""}
+          </div>
+          <div class="btn-group" style="margin-top:8px;">
+            <button type="button" class="btn btn-small btn-primary" id="btn-apply-reforge">✅ この結果を採用</button>
+            <button type="button" class="btn btn-small" id="btn-discard-reforge">↩ 元のまま残す</button>
+          </div>
+        </div>
+      `;
+    } else {
+      const fullCost = getReforgeCost(item, "full", region.id);
+      const polishCost = getReforgeCost(item, "polish", region.id);
+      const primaryMat = getMaterialById(polishCost.materialId);
+      const matName = primaryMat ? primaryMat.name : polishCost.materialId;
+      const ownedMat = state.inventory?.materials?.[polishCost.materialId] || 0;
+      const canFull =
+        fullCost.allowed && (state.gold || 0) >= fullCost.gold && ownedMat >= fullCost.materialCount;
+      const canPolish =
+        polishCost.allowed &&
+        (state.gold || 0) >= polishCost.gold &&
+        ownedMat >= polishCost.materialCount;
+
+      reforgeSectionHtml = `
+        <div class="forge-subblock">
+          <div class="section-header-row">
+            <strong>リフォージ（強化値+${curLv}は100%維持）</strong>
+            <span class="hint-text">${matName} 所持:${ownedMat}</span>
+          </div>
+          <p class="hint-text" style="margin:3px 0 6px;">装備破壊・失敗ペナルティなし。結果を見て「採用／破棄」を選べます。</p>
+          <div class="reforge-btn-grid">
+            ${
+              fullCost.allowed
+                ? `
+              <button type="button" class="btn btn-small btn-reforge" data-reforge-mode="full" ${canFull ? "" : "disabled"}>
+                <div><strong>🎲 全OP再抽選</strong></div>
+                <div class="hint-text" style="margin:0;">${fullCost.gold} G + ${matName}×${fullCost.materialCount}${item.rarity === "common" ? "（マジック昇格）" : ""}</div>
+              </button>
+            `
+                : `<div class="hint-text" style="margin:0;">※ クレストは銘がないため数値再研磨のみ対応</div>`
+            }
+            <button type="button" class="btn btn-small btn-reforge" data-reforge-mode="polish" ${canPolish ? "" : "disabled"}>
+              <div><strong>💎 数値再研磨</strong></div>
+              <div class="hint-text" style="margin:0;">${polishCost.gold} G + ${matName}×${polishCost.materialCount}（銘・OP維持）</div>
+            </button>
+          </div>
+        </div>
+      `;
+    }
+
     let shardImprintSectionHtml = "";
     if (!hasPendingForThis && item.slot !== "crest") {
       const shardEntries = Object.entries(state.inventory?.affixShards || {}).filter(
@@ -674,6 +744,7 @@ export function renderTownView(container, state, handlers = {}) {
       if (handlers.onClaimQuest) {
         const res = handlers.onClaimQuest(btn.dataset.questId);
         lastTownFeedback = res?.message || "";
+        renderTownView(container, state, handlers);
       }
     });
   }
@@ -705,6 +776,7 @@ export function renderTownView(container, state, handlers = {}) {
       if (handlers.onEnhance && selectedForgeUid) {
         const res = handlers.onEnhance(selectedForgeUid, Number(btn.dataset.steps), {});
         lastTownFeedback = res?.message || "";
+        renderTownView(container, state, handlers);
       }
     });
   }
@@ -712,6 +784,7 @@ export function renderTownView(container, state, handlers = {}) {
   if (protectChk) {
     protectChk.addEventListener("change", (e) => {
       useProtectStoneState = e.target.checked;
+      renderTownView(container, state, handlers);
     });
   }
   for (const btn of container.querySelectorAll(".btn-overtune")) {
@@ -734,6 +807,7 @@ export function renderTownView(container, state, handlers = {}) {
         pendingReforge = null;
       }
       lastTownFeedback = res?.message || "";
+      renderTownView(container, state, handlers);
     });
   }
   for (const btn of container.querySelectorAll(".btn-imprint-shard")) {
@@ -741,6 +815,7 @@ export function renderTownView(container, state, handlers = {}) {
       if (handlers.onImprintShard && selectedForgeUid) {
         const res = handlers.onImprintShard(selectedForgeUid, btn.dataset.affixId);
         lastTownFeedback = res?.message || "";
+        renderTownView(container, state, handlers);
       }
     });
   }
@@ -765,6 +840,7 @@ export function renderTownView(container, state, handlers = {}) {
         const res = handlers.onReforgeApply(pendingReforge.preview);
         pendingReforge = null;
         lastTownFeedback = res?.message || "";
+        renderTownView(container, state, handlers);
       }
     });
   }
@@ -783,6 +859,7 @@ export function renderTownView(container, state, handlers = {}) {
       if (handlers.onCraft) {
         const res = handlers.onCraft(btn.dataset.recipeId);
         lastTownFeedback = res?.message || "";
+        renderTownView(container, state, handlers);
       }
     });
   }
@@ -793,6 +870,7 @@ export function renderTownView(container, state, handlers = {}) {
       if (handlers.onSellMaterial) {
         const res = handlers.onSellMaterial(btn.dataset.matId, Number(btn.dataset.qty));
         lastTownFeedback = res?.message || "";
+        renderTownView(container, state, handlers);
       }
     });
   }
@@ -801,6 +879,7 @@ export function renderTownView(container, state, handlers = {}) {
       if (handlers.onBuyShopItem) {
         const res = handlers.onBuyShopItem(btn.dataset.shopId);
         lastTownFeedback = res?.message || "";
+        renderTownView(container, state, handlers);
       }
     });
   }
