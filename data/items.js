@@ -40,8 +40,10 @@ export const MODIFIER_LABELS = {
   def_pct: "物理防御",
   matk_pct: "魔法攻撃",
   spd_pct: "行動速度",
+  luk_pct: "運",
   crit_rate_pct: "会心率",
   crit_dmg_pct: "会心ダメージ",
+  status_chance_pct: "異常付与率",
   drop_rate_pct: "ドロップ率",
   rarity_up_pct: "レア度UP",
   follow_up_pct: "追撃発生率",
@@ -539,7 +541,7 @@ export const BASE_ITEMS = [
     sub_category: "兜",
     min_level: 52,
     base_price: 450,
-    base_stats: { DEF: 32, MDEF: 32, MATK: 22, MP: 35 },
+    base_stats: { DEF: 32, MDEF: 32, MATK: 22, MP: 35, LUK: 18 },
     modifiers: { rarity_up_pct: 10 },
     tags: [],
     description: "星辰の輝きを宿し、あらゆる魔導と幸運を引き寄せる宝冠。"
@@ -763,7 +765,7 @@ export const BASE_ITEMS = [
     sub_category: "指輪",
     min_level: 1,
     base_price: 25,
-    base_stats: { ATK: 3, MATK: 3, TEC: 2 },
+    base_stats: { ATK: 3, MATK: 3, TEC: 2, LUK: 2 },
     tags: [],
     description: "魔導の刻印が淡く施された汎用アクセサリー。"
   },
@@ -786,7 +788,7 @@ export const BASE_ITEMS = [
     sub_category: "指輪",
     min_level: 45,
     base_price: 340,
-    base_stats: { ATK: 24, MATK: 24, SPD: 14, TEC: 14 },
+    base_stats: { ATK: 24, MATK: 24, SPD: 14, TEC: 14, LUK: 16 },
     modifiers: { crit_rate_pct: 8, follow_up_pct: 10 },
     tags: [],
     description: "天空遺跡の星石を嵌め込んだ万能の秘宝指輪。"
@@ -798,7 +800,7 @@ export const BASE_ITEMS = [
     sub_category: "護符",
     min_level: 1,
     base_price: 36,
-    base_stats: { SPD: 4, HP: 12, MDEF: 3 },
+    base_stats: { SPD: 4, HP: 12, MDEF: 3, LUK: 4 },
     tags: [],
     description: "街道のそよ風を封じたお守り。"
   },
@@ -809,7 +811,7 @@ export const BASE_ITEMS = [
     sub_category: "護符",
     min_level: 28,
     base_price: 180,
-    base_stats: { HP: 50, MP: 22, MDEF: 14 },
+    base_stats: { HP: 50, MP: 22, MDEF: 14, LUK: 12 },
     modifiers: { drop_rate_pct: 10 },
     tags: [],
     description: "熱砂の中で輝く太陽琥珀を彫り込んだ守護と幸運の護符。"
@@ -821,7 +823,7 @@ export const BASE_ITEMS = [
     sub_category: "護符",
     min_level: 42,
     base_price: 320,
-    base_stats: { HP: 75, MP: 30, DEF: 18, MDEF: 22 },
+    base_stats: { HP: 75, MP: 30, DEF: 18, MDEF: 22, LUK: 16 },
     modifiers: { ice_dmg_pct: 15, rarity_up_pct: 12 },
     tags: [],
     description: "決して溶けない万年氷を封じ込めた気高い護符。"
@@ -869,7 +871,7 @@ export const CRESTS = [
     rarity: "legendary",
     region_origin: "arcadia",
     base_price: 180,
-    base_stats: { HP: 35, ATK: 10, DEF: 8 },
+    base_stats: { HP: 35, ATK: 10, DEF: 8, LUK: 12 },
     modifiers: { crit_rate_pct: 8, follow_up_pct: 10, rarity_up_pct: 15 },
     grant_skill_id: null,
     unique_effect: {
@@ -901,7 +903,7 @@ export const CRESTS = [
     rarity: "legendary",
     region_origin: "beluga",
     base_price: 240,
-    base_stats: { HP: 45, ATK: 16, MATK: 16, SPD: 12 },
+    base_stats: { HP: 45, ATK: 16, MATK: 16, SPD: 12, LUK: 16 },
     modifiers: { water_dmg_pct: 18, thunder_dmg_pct: 18, drop_rate_pct: 12 },
     grant_skill_id: "skill_pirate_barrage",
     unique_effect: {
@@ -981,7 +983,7 @@ export const CRESTS = [
     rarity: "legendary",
     region_origin: "aeterna",
     base_price: 750,
-    base_stats: { HP: 140, MP: 60, ATK: 44, MATK: 44, SPD: 24, TEC: 24 },
+    base_stats: { HP: 140, MP: 60, ATK: 44, MATK: 44, SPD: 24, TEC: 24, LUK: 30 },
     modifiers: { holy_dmg_pct: 30, rarity_up_pct: 25, drop_rate_pct: 15, follow_up_pct: 15 },
     grant_skill_id: "skill_astral_nova",
     unique_effect: {
@@ -1061,7 +1063,7 @@ export const CRESTS = [
     rarity: "legendary",
     region_origin: "aeterna",
     base_price: 700,
-    base_stats: { HP: 110, ATK: 38, MATK: 42, TEC: 24 },
+    base_stats: { HP: 110, ATK: 38, MATK: 42, TEC: 24, LUK: 22 },
     modifiers: { dark_dmg_pct: 28, follow_up_pct: 15, rarity_up_pct: 20 },
     grant_skill_id: "skill_dark_curse",
     unique_effect: {
@@ -1165,7 +1167,7 @@ export const AFFIXES = [
     type: "suffix",
     name: "の略奪者",
     weight_by_region: { beluga: 2.0, default: 1.0 },
-    flat_stats: {},
+    flat_stats: { LUK: [3, 8] },
     modifiers: { drop_rate_pct: [6, 14], on_kill_heal_pct: [3, 6] }
   },
   {
@@ -1205,7 +1207,7 @@ export const AFFIXES = [
     type: "suffix",
     name: "の探求者",
     weight_by_region: { arcadia: 1.5, aeterna: 1.8, default: 1.0 },
-    flat_stats: { HP: [10, 20] },
+    flat_stats: { HP: [10, 20], LUK: [3, 7] },
     modifiers: { drop_rate_pct: [4, 10], rarity_up_pct: [5, 12], crit_rate_pct: [2, 5] }
   },
   {
@@ -1229,7 +1231,7 @@ export const AFFIXES = [
     type: "suffix",
     name: "の星詠み",
     weight_by_region: { aeterna: 2.4, zahar: 1.5, default: 1.0 },
-    flat_stats: { MATK: [5, 10], SPD: [3, 7] },
+    flat_stats: { MATK: [5, 10], SPD: [3, 7], LUK: [4, 9] },
     modifiers: { rarity_up_pct: [8, 15], spd_pct: [5, 10] }
   }
 ];

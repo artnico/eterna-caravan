@@ -246,7 +246,11 @@ export class DungeonEngine {
         1,
         ...this.state.party.map((c) => c.masteries?.gathering_excavation?.rank || 1)
       );
-      const trapAvoidChance = Math.min(0.92, 0.55 + maxGatherRank * 0.05);
+      const maxLuk = Math.max(
+        10,
+        ...this.state.party.map((c) => calculateCharacterStats(c).LUK || 10)
+      );
+      const trapAvoidChance = Math.min(0.95, 0.55 + maxGatherRank * 0.04 + maxLuk * 0.002);
       const goldFound = 35 + Math.floor(Math.random() * 35);
       this.state.gold += goldFound;
       this.runSummary.gainedGold += goldFound;

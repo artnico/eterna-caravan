@@ -366,7 +366,8 @@ export function scoreEquipmentForCharacter(character, item) {
     MATK: 2.2,
     MDEF: 1.3,
     SPD: 1.8,
-    TEC: 1.6
+    TEC: 1.6,
+    LUK: 1.4
   };
 
   let score = 0;
@@ -382,6 +383,8 @@ export function scoreEquipmentForCharacter(character, item) {
     else if (modKey === "crit_rate_pct") score += val * 1.6;
     else if (modKey === "crit_dmg_pct") score += val * 0.8;
     else if (modKey === "follow_up_pct") score += val * 1.4;
+    else if (modKey === "luk_pct") score += val * 0.9 * (mults.LUK || 1);
+    else if (modKey === "status_chance_pct") score += val * 1.1;
     else if (modKey === "drop_rate_pct" || modKey === "rarity_up_pct") score += val * 0.7;
     else score += val * 0.5;
   }

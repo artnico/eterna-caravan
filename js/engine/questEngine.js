@@ -88,7 +88,8 @@ function createCompanionMember(compDef, targetLevel) {
     MATK: 0,
     MDEF: 0,
     SPD: 0,
-    TEC: 0
+    TEC: 0,
+    LUK: 0
   };
 
   // 主人公のレベルに合わせてジョブの成長傾向を反映

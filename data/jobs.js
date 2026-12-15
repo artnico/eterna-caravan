@@ -19,7 +19,8 @@ export const JOBS = [
       MATK: 0.80,
       MDEF: 0.90,
       SPD: 1.00,
-      TEC: 1.00
+      TEC: 1.00,
+      LUK: 1.00
     },
     level_up_growth: {
       HP: 12,
@@ -29,7 +30,8 @@ export const JOBS = [
       MATK: 1,
       MDEF: 1,
       SPD: 1,
-      TEC: 1
+      TEC: 1,
+      LUK: 1
     },
     equip_weapons: ["sword", "axe"],
     fixed_skills: [
@@ -54,7 +56,8 @@ export const JOBS = [
       MATK: 1.30,
       MDEF: 1.20,
       SPD: 1.00,
-      TEC: 1.05
+      TEC: 1.05,
+      LUK: 1.00
     },
     level_up_growth: {
       HP: 7,
@@ -64,7 +67,8 @@ export const JOBS = [
       MATK: 4,
       MDEF: 2,
       SPD: 1,
-      TEC: 2
+      TEC: 2,
+      LUK: 1
     },
     equip_weapons: ["staff", "wand"],
     fixed_skills: [
@@ -89,7 +93,8 @@ export const JOBS = [
       MATK: 0.90,
       MDEF: 0.95,
       SPD: 1.25,
-      TEC: 1.25
+      TEC: 1.25,
+      LUK: 1.25
     },
     level_up_growth: {
       HP: 8,
@@ -99,7 +104,8 @@ export const JOBS = [
       MATK: 1,
       MDEF: 1,
       SPD: 3,
-      TEC: 3
+      TEC: 3,
+      LUK: 3
     },
     equip_weapons: ["dagger", "bow"],
     fixed_skills: [
@@ -124,7 +130,8 @@ export const JOBS = [
       MATK: 1.20,
       MDEF: 1.25,
       SPD: 1.00,
-      TEC: 1.00
+      TEC: 1.00,
+      LUK: 1.05
     },
     level_up_growth: {
       HP: 9,
@@ -134,7 +141,8 @@ export const JOBS = [
       MATK: 3,
       MDEF: 3,
       SPD: 1,
-      TEC: 1
+      TEC: 1,
+      LUK: 1
     },
     equip_weapons: ["staff", "mace"],
     fixed_skills: [
@@ -159,7 +167,8 @@ export const JOBS = [
       MATK: 1.00,
       MDEF: 0.95,
       SPD: 1.10,
-      TEC: 1.20
+      TEC: 1.20,
+      LUK: 1.05
     },
     level_up_growth: {
       HP: 8,
@@ -169,7 +178,8 @@ export const JOBS = [
       MATK: 2,
       MDEF: 1,
       SPD: 2,
-      TEC: 3
+      TEC: 3,
+      LUK: 1
     },
     equip_weapons: ["gun", "bow"],
     fixed_skills: [
@@ -199,7 +209,8 @@ export const JOBS = [
       MATK: 0.95,
       MDEF: 1.15,
       SPD: 0.95,
-      TEC: 1.00
+      TEC: 1.00,
+      LUK: 1.05
     },
     level_up_growth: {
       HP: 15,
@@ -209,7 +220,8 @@ export const JOBS = [
       MATK: 2,
       MDEF: 2,
       SPD: 1,
-      TEC: 1
+      TEC: 1,
+      LUK: 1
     },
     equip_weapons: ["sword", "mace"],
     fixed_skills: [
@@ -237,7 +249,8 @@ export const JOBS = [
       MATK: 0.75,
       MDEF: 0.85,
       SPD: 1.05,
-      TEC: 1.05
+      TEC: 1.05,
+      LUK: 0.95
     },
     level_up_growth: {
       HP: 14,
@@ -247,7 +260,8 @@ export const JOBS = [
       MATK: 1,
       MDEF: 1,
       SPD: 2,
-      TEC: 1
+      TEC: 1,
+      LUK: 1
     },
     equip_weapons: ["axe", "greatsword"],
     fixed_skills: [
@@ -275,7 +289,8 @@ export const JOBS = [
       MATK: 0.95,
       MDEF: 0.95,
       SPD: 1.35,
-      TEC: 1.35
+      TEC: 1.35,
+      LUK: 1.15
     },
     level_up_growth: {
       HP: 9,
@@ -285,7 +300,8 @@ export const JOBS = [
       MATK: 1,
       MDEF: 1,
       SPD: 4,
-      TEC: 4
+      TEC: 4,
+      LUK: 2
     },
     equip_weapons: ["dagger", "sword"],
     fixed_skills: [
@@ -313,7 +329,8 @@ export const JOBS = [
       MATK: 0.95,
       MDEF: 0.95,
       SPD: 1.25,
-      TEC: 1.30
+      TEC: 1.30,
+      LUK: 1.20
     },
     level_up_growth: {
       HP: 10,
@@ -323,7 +340,8 @@ export const JOBS = [
       MATK: 1,
       MDEF: 1,
       SPD: 3,
-      TEC: 3
+      TEC: 3,
+      LUK: 2
     },
     equip_weapons: ["bow", "gun"],
     fixed_skills: [
@@ -351,7 +369,8 @@ export const JOBS = [
       MATK: 1.45,
       MDEF: 1.30,
       SPD: 1.05,
-      TEC: 1.15
+      TEC: 1.15,
+      LUK: 1.00
     },
     level_up_growth: {
       HP: 8,
@@ -361,7 +380,8 @@ export const JOBS = [
       MATK: 5,
       MDEF: 3,
       SPD: 1,
-      TEC: 2
+      TEC: 2,
+      LUK: 1
     },
     equip_weapons: ["staff", "wand"],
     fixed_skills: [
@@ -389,7 +409,8 @@ export const JOBS = [
       MATK: 1.35,
       MDEF: 1.25,
       SPD: 1.10,
-      TEC: 1.25
+      TEC: 1.25,
+      LUK: 1.05
     },
     level_up_growth: {
       HP: 9,
@@ -399,7 +420,8 @@ export const JOBS = [
       MATK: 4,
       MDEF: 3,
       SPD: 2,
-      TEC: 3
+      TEC: 3,
+      LUK: 2
     },
     equip_weapons: ["wand", "staff"],
     fixed_skills: [
@@ -427,7 +449,8 @@ export const JOBS = [
       MATK: 1.30,
       MDEF: 1.35,
       SPD: 1.05,
-      TEC: 1.05
+      TEC: 1.05,
+      LUK: 1.10
     },
     level_up_growth: {
       HP: 10,
@@ -437,7 +460,8 @@ export const JOBS = [
       MATK: 4,
       MDEF: 4,
       SPD: 1,
-      TEC: 1
+      TEC: 1,
+      LUK: 2
     },
     equip_weapons: ["staff", "mace"],
     fixed_skills: [
@@ -465,7 +489,8 @@ export const JOBS = [
       MATK: 1.15,
       MDEF: 1.15,
       SPD: 1.15,
-      TEC: 1.10
+      TEC: 1.10,
+      LUK: 1.05
     },
     level_up_growth: {
       HP: 12,
@@ -475,7 +500,8 @@ export const JOBS = [
       MATK: 3,
       MDEF: 2,
       SPD: 2,
-      TEC: 2
+      TEC: 2,
+      LUK: 2
     },
     equip_weapons: ["spear", "mace"],
     fixed_skills: [
@@ -503,7 +529,8 @@ export const JOBS = [
       MATK: 1.15,
       MDEF: 1.00,
       SPD: 1.15,
-      TEC: 1.25
+      TEC: 1.25,
+      LUK: 1.05
     },
     level_up_growth: {
       HP: 10,
@@ -513,7 +540,8 @@ export const JOBS = [
       MATK: 2,
       MDEF: 2,
       SPD: 2,
-      TEC: 3
+      TEC: 3,
+      LUK: 1
     },
     equip_weapons: ["gun", "bow"],
     fixed_skills: [
@@ -541,7 +569,8 @@ export const JOBS = [
       MATK: 1.25,
       MDEF: 1.15,
       SPD: 1.10,
-      TEC: 1.25
+      TEC: 1.25,
+      LUK: 1.20
     },
     level_up_growth: {
       HP: 10,
@@ -551,7 +580,8 @@ export const JOBS = [
       MATK: 4,
       MDEF: 2,
       SPD: 2,
-      TEC: 3
+      TEC: 3,
+      LUK: 3
     },
     equip_weapons: ["gun", "wand"],
     fixed_skills: [
@@ -581,7 +611,8 @@ export const JOBS = [
       MATK: 1.25,
       MDEF: 1.05,
       SPD: 1.10,
-      TEC: 1.10
+      TEC: 1.10,
+      LUK: 1.05
     },
     level_up_growth: {
       HP: 13,
@@ -591,7 +622,8 @@ export const JOBS = [
       MATK: 4,
       MDEF: 2,
       SPD: 2,
-      TEC: 2
+      TEC: 2,
+      LUK: 2
     },
     equip_weapons: ["sword", "greatsword"],
     fixed_skills: [
@@ -619,7 +651,8 @@ export const JOBS = [
       MATK: 1.00,
       MDEF: 1.00,
       SPD: 1.35,
-      TEC: 1.30
+      TEC: 1.30,
+      LUK: 1.40
     },
     level_up_growth: {
       HP: 11,
@@ -629,7 +662,8 @@ export const JOBS = [
       MATK: 2,
       MDEF: 1,
       SPD: 4,
-      TEC: 3
+      TEC: 3,
+      LUK: 4
     },
     equip_weapons: ["sword", "gun"],
     fixed_skills: [
@@ -657,7 +691,8 @@ export const JOBS = [
       MATK: 0.95,
       MDEF: 1.00,
       SPD: 1.25,
-      TEC: 1.15
+      TEC: 1.15,
+      LUK: 1.05
     },
     level_up_growth: {
       HP: 14,
@@ -667,7 +702,8 @@ export const JOBS = [
       MATK: 1,
       MDEF: 2,
       SPD: 3,
-      TEC: 2
+      TEC: 2,
+      LUK: 2
     },
     equip_weapons: ["spear", "greatsword"],
     fixed_skills: [
@@ -695,7 +731,8 @@ export const JOBS = [
       MATK: 1.45,
       MDEF: 1.40,
       SPD: 1.10,
-      TEC: 1.20
+      TEC: 1.20,
+      LUK: 1.10
     },
     level_up_growth: {
       HP: 10,
@@ -705,7 +742,8 @@ export const JOBS = [
       MATK: 5,
       MDEF: 4,
       SPD: 2,
-      TEC: 2
+      TEC: 2,
+      LUK: 2
     },
     equip_weapons: ["staff", "wand"],
     fixed_skills: [
@@ -733,7 +771,8 @@ export const JOBS = [
       MATK: 1.25,
       MDEF: 1.15,
       SPD: 1.35,
-      TEC: 1.35
+      TEC: 1.35,
+      LUK: 1.15
     },
     level_up_growth: {
       HP: 10,
@@ -743,7 +782,8 @@ export const JOBS = [
       MATK: 3,
       MDEF: 2,
       SPD: 4,
-      TEC: 4
+      TEC: 4,
+      LUK: 2
     },
     equip_weapons: ["dagger", "wand"],
     fixed_skills: [
@@ -771,7 +811,8 @@ export const JOBS = [
       MATK: 1.05,
       MDEF: 1.20,
       SPD: 1.00,
-      TEC: 1.20
+      TEC: 1.20,
+      LUK: 1.00
     },
     level_up_growth: {
       HP: 16,
@@ -781,7 +822,8 @@ export const JOBS = [
       MATK: 2,
       MDEF: 3,
       SPD: 2,
-      TEC: 2
+      TEC: 2,
+      LUK: 1
     },
     equip_weapons: ["gun", "sword"],
     fixed_skills: [

@@ -285,10 +285,10 @@ export const SKILLS = [
     id: "passive_treasure_hunter",
     name: "トレジャーハント",
     type: "passive",
-    stat_pct_bonus: { SPD: 0.06, TEC: 0.06 },
+    stat_pct_bonus: { SPD: 0.06, TEC: 0.06, LUK: 0.1 },
     drop_rate_pct: 10,
     tags: [],
-    description: "パッシブ：速度・技巧+6%、装備ドロップ率+10%。"
+    description: "パッシブ：速度・器用+6%、運+10%、装備ドロップ率+10%。"
   },
   {
     id: "skill_flame_slash",
@@ -650,7 +650,7 @@ export const SKILLS = [
     type: "passive",
     stat_pct_bonus: { TEC: 0.1, ATK: 0.06 },
     tags: [],
-    description: "パッシブ：技巧を10%、物理攻撃力を6%上昇させる。"
+    description: "パッシブ：器用を10%、物理攻撃力を6%上昇させる。"
   },
 
   // --- 聖騎士・狂戦士・暗殺者・狩人・大魔導士・呪術師・影縫い系 ---
@@ -827,7 +827,7 @@ export const SKILLS = [
     type: "passive",
     stat_pct_bonus: { SPD: 0.1, TEC: 0.12 },
     tags: [],
-    description: "パッシブ：行動速度+10%、技巧+12%。"
+    description: "パッシブ：行動速度+10%、器用+12%。"
   },
   {
     id: "passive_hawk_eye",
@@ -835,7 +835,7 @@ export const SKILLS = [
     type: "passive",
     stat_pct_bonus: { TEC: 0.12, ATK: 0.08 },
     tags: [],
-    description: "パッシブ：技巧+12%、物理攻撃力+8%。"
+    description: "パッシブ：器用+12%、物理攻撃力+8%。"
   },
   {
     id: "passive_grand_arcana",
@@ -851,16 +851,16 @@ export const SKILLS = [
     type: "passive",
     stat_pct_bonus: { MATK: 0.1, TEC: 0.1 },
     tags: [],
-    description: "パッシブ：魔法攻撃力+10%、技巧+10%。"
+    description: "パッシブ：魔法攻撃力+10%、器用+10%。"
   },
   {
     id: "passive_pirate_luck",
     name: "大海賊の豪運",
     type: "passive",
-    stat_pct_bonus: { SPD: 0.08 },
+    stat_pct_bonus: { SPD: 0.08, LUK: 0.15 },
     drop_rate_pct: 15,
     tags: [],
-    description: "パッシブ：行動速度+8%、装備ドロップ率+15%。"
+    description: "パッシブ：行動速度+8%、運+15%、装備ドロップ率+15%。"
   },
   {
     id: "passive_dragon_soul",

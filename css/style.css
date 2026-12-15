@@ -794,6 +794,46 @@ body {
   color: #e9d9a7;
 }
 
+.derived-strip-btn {
+  margin-top: 6px;
+  width: 100%;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 9px;
+  background-color: var(--bg-card-sub);
+  border: 1px solid var(--border-color);
+  border-radius: 6px;
+  color: var(--text-main);
+  font-size: 11px;
+  cursor: pointer;
+}
+
+.derived-strip-btn:hover {
+  border-color: rgba(228, 184, 87, 0.6);
+}
+
+.derived-strip-btn.active {
+  border-color: var(--accent-gold);
+  background-color: rgba(228, 184, 87, 0.12);
+}
+
+.breakdown-subblock {
+  margin-top: 6px;
+  padding-top: 5px;
+  border-top: 1px solid var(--border-color);
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.breakdown-subhead {
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--accent-gold);
+}
+
 .equip-list {
   display: flex;
   flex-direction: column;

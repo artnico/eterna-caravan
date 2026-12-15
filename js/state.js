@@ -10,7 +10,7 @@ import { REGIONS } from "../data/regions.js";
 
 export const SAVE_KEY = "eterna_caravan_save_v1";
 export const MAX_BATTLE_LOGS = 30;
-export const STAT_KEYS = ["HP", "MP", "ATK", "DEF", "MATK", "MDEF", "SPD", "TEC"];
+export const STAT_KEYS = ["HP", "MP", "ATK", "DEF", "MATK", "MDEF", "SPD", "TEC", "LUK"];
 
 let logSerial = 1;
 
@@ -49,7 +49,7 @@ export function buildStarterEquipInstance(baseId) {
  */
 export function createInitialState() {
   return {
-    version: 7,
+    version: 8,
     currentRegionId: "arcadia",
     currentSpotId: "arcadia_highway_1",
     gold: 0,
@@ -102,7 +102,8 @@ export function createInitialState() {
           MATK: 6,
           MDEF: 6,
           SPD: 12,
-          TEC: 10
+          TEC: 10,
+          LUK: 10
         },
         levelGrowth: {
           HP: 0,
@@ -112,7 +113,8 @@ export function createInitialState() {
           MATK: 0,
           MDEF: 0,
           SPD: 0,
-          TEC: 0
+          TEC: 0,
+          LUK: 0
         },
         masteries: {
           swordsmanship: { rank: 1, exp: 0 },
@@ -170,7 +172,7 @@ function migrateState(state) {
   const merged = {
     ...base,
     ...state,
-    version: 7,
+    version: 8,
     unreadLootCount: state.unreadLootCount || 0,
     unlockedRegions: Array.from(unlockedRegionSet),
     unlockedSpots: Array.from(unlockedSet),
@@ -218,10 +220,24 @@ function migrateState(state) {
       }
     }
 
+    const baseStats = {
+      ...(char.baseStats || {}),
+      LUK: char.baseStats?.LUK !== undefined ? char.baseStats.LUK : 10
+    };
+    const levelGrowth = {
+      ...(char.levelGrowth || {}),
+      LUK:
+        char.levelGrowth?.LUK !== undefined
+          ? char.levelGrowth.LUK
+          : Math.max(0, (char.level || 1) - 1)
+    };
+
     return {
       ...char,
       jobId,
       jobLevels,
+      baseStats,
+      levelGrowth,
       masteries: { ...(char.masteries || {}) },
       equipment: equip
     };
@@ -395,8 +411,10 @@ export function calculateCharacterStats(character) {
     def_pct: 0,
     matk_pct: 0,
     spd_pct: 0,
+    luk_pct: 0,
     crit_rate_pct: 0,
     crit_dmg_pct: 0,
+    status_chance_pct: 0,
     drop_rate_pct: masteryDropBonus,
     rarity_up_pct: masteryRarityUpBonus,
     rare_material_rate: masteryRareMatBonus,
@@ -438,6 +456,7 @@ export function calculateCharacterStats(character) {
   equipPctMap.DEF = mods.def_pct;
   equipPctMap.MATK = mods.matk_pct;
   equipPctMap.SPD = mods.spd_pct;
+  equipPctMap.LUK = mods.luk_pct;
 
   const pctBonus = {
     HP: mods.hp_pct / 100,
@@ -447,7 +466,8 @@ export function calculateCharacterStats(character) {
     MATK: mods.matk_pct / 100,
     MDEF: 0,
     SPD: mods.spd_pct / 100,
-    TEC: 0
+    TEC: 0,
+    LUK: mods.luk_pct / 100
   };
 
   if (job && Array.isArray(job.fixed_skills)) {
@@ -494,12 +514,32 @@ export function calculateCharacterStats(character) {
     };
   }
 
-  // 派生ステータス
-  finalStats.critRate = Number((5 + finalStats.TEC * 0.2 + mods.crit_rate_pct).toFixed(1));
+  // 派生ステータス（TEC→異常付与/会心、LUK→トレハン/会心）
+  const tecCrit = Number((finalStats.TEC * 0.15).toFixed(1));
+  const lukCrit = Number((finalStats.LUK * 0.1).toFixed(1));
+  const equipCrit = Number((mods.crit_rate_pct || 0).toFixed(1));
+  finalStats.critRate = Number((5 + tecCrit + lukCrit + equipCrit).toFixed(1));
   finalStats.critMult = Number((1.5 + mods.crit_dmg_pct / 100).toFixed(2));
-  finalStats.dropRatePct = Number(mods.drop_rate_pct.toFixed(1));
-  finalStats.rarityUpPct = Math.round(mods.rarity_up_pct);
-  finalStats.rareMaterialPct = Number(mods.rare_material_rate.toFixed(1));
+
+  const tecStatusBonus = Number(
+    Math.min(20, Math.max(0, (finalStats.TEC - 10) * 0.5)).toFixed(1)
+  );
+  const equipStatusChancePct = Number((mods.status_chance_pct || 0).toFixed(1));
+  finalStats.statusChanceBonusPct = Number(
+    (tecStatusBonus + equipStatusChancePct).toFixed(1)
+  );
+
+  const lukDropPct = Number((finalStats.LUK * 0.2).toFixed(1));
+  const lukRarityUpPct = Math.floor(finalStats.LUK * 0.5);
+  const lukRareMatPct = Number((finalStats.LUK * 0.15).toFixed(1));
+
+  const otherDropPct = Number((mods.drop_rate_pct || 0).toFixed(1));
+  const otherRarityUpPct = Math.round(mods.rarity_up_pct || 0);
+  const otherRareMatPct = Number((mods.rare_material_rate || 0).toFixed(1));
+
+  finalStats.dropRatePct = Number((otherDropPct + lukDropPct).toFixed(1));
+  finalStats.rarityUpPct = otherRarityUpPct + lukRarityUpPct;
+  finalStats.rareMaterialPct = Number((otherRareMatPct + lukRareMatPct).toFixed(1));
   finalStats.followUpPct = Math.round(mods.follow_up_pct);
   finalStats.onKillHealPct = Math.round(mods.on_kill_heal_pct);
   finalStats.elementDmgPct = {
@@ -513,14 +553,35 @@ export function calculateCharacterStats(character) {
     dark: mods.dark_dmg_pct || 0
   };
 
+  if (breakdown.TEC) {
+    breakdown.TEC.tecStatusBonus = tecStatusBonus;
+    breakdown.TEC.equipStatusChancePct = equipStatusChancePct;
+    breakdown.TEC.totalStatusChanceBonusPct = finalStats.statusChanceBonusPct;
+  }
+  if (breakdown.LUK) {
+    breakdown.LUK.lukDropPct = lukDropPct;
+    breakdown.LUK.otherDropPct = otherDropPct;
+    breakdown.LUK.totalDropRatePct = finalStats.dropRatePct;
+    breakdown.LUK.lukRarityUpPct = lukRarityUpPct;
+    breakdown.LUK.otherRarityUpPct = otherRarityUpPct;
+    breakdown.LUK.totalRarityUpPct = finalStats.rarityUpPct;
+    breakdown.LUK.lukRareMatPct = lukRareMatPct;
+    breakdown.LUK.otherRareMatPct = otherRareMatPct;
+    breakdown.LUK.totalRareMaterialPct = finalStats.rareMaterialPct;
+  }
+
   breakdown.derived = {
     baseCrit: 5,
-    tecCrit: Number((finalStats.TEC * 0.2).toFixed(1)),
-    equipCrit: Number((mods.crit_rate_pct || 0).toFixed(1)),
+    tecCrit,
+    lukCrit,
+    equipCrit,
     critRate: finalStats.critRate,
     baseCritMult: 1.5,
     equipCritDmgPct: Math.round(mods.crit_dmg_pct || 0),
     critMult: finalStats.critMult,
+    tecStatusBonus,
+    equipStatusChancePct,
+    statusChanceBonusPct: finalStats.statusChanceBonusPct,
     followUpPct: finalStats.followUpPct,
     onKillHealPct: finalStats.onKillHealPct,
     dropRatePct: finalStats.dropRatePct,

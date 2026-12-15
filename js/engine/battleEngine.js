@@ -816,8 +816,11 @@ export class BattleEngine {
   _tryApplyStatus(actor, target, skill) {
     if (!skill.apply_status || target.hp <= 0) return;
     const { id, chance, duration } = skill.apply_status;
-    const tecBonus = Math.min(0.15, ((actor.stats?.TEC || 10) - 10) * 0.005);
-    const finalChance = Math.min(0.98, chance + Math.max(0, tecBonus));
+    const bonusPct =
+      actor.stats?.statusChanceBonusPct !== undefined
+        ? actor.stats.statusChanceBonusPct
+        : Math.min(20, Math.max(0, ((actor.stats?.TEC || 10) - 10) * 0.5));
+    const finalChance = Math.min(0.98, chance + Math.max(0, bonusPct / 100));
 
     if (Math.random() < finalChance) {
       this._applyStatusToUnit(target, id, duration || 2);

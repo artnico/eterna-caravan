@@ -32,7 +32,7 @@ export const MASTERIES = [
     trigger_tags_all: ["weapon:dagger"],
     trigger_tags_any: [],
     stat_per_rank: { SPD: 1, TEC: 1 },
-    description: "短剣での攻撃で成長。行動速度と技巧を少しずつ永続強化する。"
+    description: "短剣での攻撃で成長。行動速度と器用を少しずつ永続強化する。"
   },
   {
     id: "spear_arts",
@@ -194,9 +194,9 @@ export const MASTERIES = [
     unlock_conditions: null,
     trigger_tags_all: ["adventure:appraise"],
     trigger_tags_any: [],
-    stat_per_rank: { TEC: 1 },
+    stat_per_rank: { TEC: 1, LUK: 1 },
     passive_bonus_per_rank: { drop_rate_pct: 0.5, rarity_up_pct: 2 },
-    description: "マジック以上の装備獲得や売却で成長。ドロップ率とレア装備出現率を底上げする。"
+    description: "マジック以上の装備獲得や売却で成長。器用・運・ドロップ率・レア装備出現率を底上げする。"
   },
   {
     id: "lockpick_trap",
@@ -205,9 +205,9 @@ export const MASTERIES = [
     unlock_conditions: null,
     trigger_tags_all: ["adventure:lockpick"],
     trigger_tags_any: [],
-    stat_per_rank: { SPD: 1, TEC: 1 },
+    stat_per_rank: { SPD: 1, LUK: 1 },
     passive_bonus_per_rank: { drop_rate_pct: 0.5 },
-    description: "ダンジョンの宝箱解除などで成長。ドロップ率と技巧・速度を底上げする。"
+    description: "ダンジョンの宝箱解除などで成長。ドロップ率と運・速度を底上げする。"
   },
   {
     id: "alchemy_potion",
@@ -226,9 +226,9 @@ export const MASTERIES = [
     unlock_conditions: null,
     trigger_tags_all: ["adventure:trade"],
     trigger_tags_any: [],
-    stat_per_rank: { TEC: 1 },
+    stat_per_rank: { TEC: 1, LUK: 1 },
     passive_bonus_per_rank: { rare_material_rate: 0.5 },
-    description: "装備売却やギルド依頼達成で成長。レア素材獲得率と技巧を底上げする。"
+    description: "装備売却やギルド依頼達成で成長。レア素材獲得率と器用・運を底上げする。"
   }
 ];
 

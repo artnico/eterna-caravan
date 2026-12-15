@@ -22,7 +22,8 @@ const STAT_LABELS = {
   MATK: "魔法攻撃",
   MDEF: "魔法防御",
   SPD: "行動速度",
-  TEC: "技巧・器用"
+  TEC: "器用",
+  LUK: "運"
 };
 
 const STAT_DESCRIPTIONS = {
@@ -33,7 +34,8 @@ const STAT_DESCRIPTIONS = {
   MATK: "魔法スキルの威力や回復スキルの回復量、魔剣技の複合火力に影響します。",
   MDEF: "魔法ダメージの軽減率（100 / (100 + 有効MDEF)）に影響します。",
   SPD: "戦闘タイムライン（CT）の溜まりやすさに影響します。高いほど行動回数が増えます。",
-  TEC: "会心率（5% + TEC×0.2%）と状態異常の付与成功率（最大+15%）を高めます。"
+  TEC: "状態異常の付与成功率（最大+20%）と会心率（TEC×0.15%）を高めます。",
+  LUK: "装備ドロップ率・レア度UP・レア素材率・会心率（LUK×0.1%）・宝箱の罠回避を高めます。"
 };
 
 let activeMemberId = null;
@@ -63,26 +65,30 @@ function renderStatBreakdown(statKey, stats) {
     return `
       <div class="stat-breakdown-card">
         <div class="section-header-row">
-          <strong>派生ボーナスの内訳</strong>
+          <strong>戦闘派生ステータスの内訳</strong>
           <button type="button" class="btn btn-mini" id="btn-close-stat-breakdown">閉じる</button>
         </div>
-        <p class="hint-text" style="margin:3px 0 6px;">技巧(TEC)や装備OP・熟練度・パッシブで伸びる特殊補正です。</p>
+        <p class="hint-text" style="margin:3px 0 6px;">器用(TEC)・運(LUK)・装備OP・パッシブで伸びる戦闘系の特殊補正です。</p>
         <div class="breakdown-list">
           <div class="breakdown-row">
             <span>会心率</span>
-            <strong>${d.critRate}% <span class="hint-text">(基礎${d.baseCrit}% + TEC由来${d.tecCrit}% + 装備${d.equipCrit}%)</span></strong>
+            <strong>${d.critRate}% <span class="hint-text">(基礎${d.baseCrit}% + 器用${d.tecCrit}% + 運${d.lukCrit}% + 装備${d.equipCrit}%)</span></strong>
           </div>
           <div class="breakdown-row">
             <span>会心ダメージ倍率</span>
             <strong>×${d.critMult} <span class="hint-text">(基礎×${d.baseCritMult.toFixed(1)} + 装備+${d.equipCritDmgPct}%)</span></strong>
           </div>
           <div class="breakdown-row">
-            <span>追撃発生率 / 討伐時回復</span>
-            <strong>${d.followUpPct}% / +${d.onKillHealPct}%</strong>
+            <span>追撃発生率</span>
+            <strong>${d.followUpPct}%</strong>
           </div>
           <div class="breakdown-row">
-            <span>ドロップ率 / レア度UP / レア素材</span>
-            <strong>+${d.dropRatePct}% / +${d.rarityUpPct}% / +${d.rareMaterialPct}%</strong>
+            <span>状態異常付与ボーナス</span>
+            <strong>+${d.statusChanceBonusPct}% <span class="hint-text">(器用+${d.tecStatusBonus}% + 装備+${d.equipStatusChancePct}%)</span></strong>
+          </div>
+          <div class="breakdown-row">
+            <span>討伐時回復</span>
+            <strong>+${d.onKillHealPct}%</strong>
           </div>
         </div>
         <div class="breakdown-chips" style="margin-top:6px;">
@@ -119,6 +125,36 @@ function renderStatBreakdown(statKey, stats) {
   const pctFactor = (1 + info.totalPct / 100).toFixed(2);
   const rawTotal = info.base + info.levelGrowth;
 
+  const extraEffectHtml =
+    statKey === "LUK"
+      ? `
+      <div class="breakdown-subblock">
+        <div class="breakdown-subhead">運(LUK)によるトレハン補正（合計値）</div>
+        <div class="breakdown-row">
+          <span>装備ドロップ率</span>
+          <strong>+${info.totalDropRatePct}% <span class="hint-text">(運+${info.lukDropPct}% + 装備/熟練+${info.otherDropPct}%)</span></strong>
+        </div>
+        <div class="breakdown-row">
+          <span>レア度UP</span>
+          <strong>+${info.totalRarityUpPct}% <span class="hint-text">(運+${info.lukRarityUpPct}% + 装備/熟練+${info.otherRarityUpPct}%)</span></strong>
+        </div>
+        <div class="breakdown-row">
+          <span>レア素材獲得率</span>
+          <strong>+${info.totalRareMaterialPct}% <span class="hint-text">(運+${info.lukRareMatPct}% + 熟練+${info.otherRareMatPct}%)</span></strong>
+        </div>
+      </div>
+    `
+      : statKey === "TEC"
+      ? `
+      <div class="breakdown-subblock">
+        <div class="breakdown-row">
+          <span>状態異常付与ボーナス</span>
+          <strong>+${info.totalStatusChanceBonusPct}% <span class="hint-text">(器用+${info.tecStatusBonus}% + 装備+${info.equipStatusChancePct}%)</span></strong>
+        </div>
+      </div>
+    `
+      : "";
+
   return `
     <div class="stat-breakdown-card">
       <div class="section-header-row">
@@ -150,6 +186,7 @@ function renderStatBreakdown(statKey, stats) {
           <strong>+${info.totalPct}%${pctDetailStr}</strong>
         </div>
       </div>
+      ${extraEffectHtml}
       <div class="breakdown-formula">
         (${rawTotal} + 熟練${info.masteryTotal} + 装備${info.equipFlat}) × ${info.jobMult.toFixed(2)} × ${pctFactor} ＝ <strong>${info.final}</strong>
       </div>
@@ -293,22 +330,22 @@ export function renderPartyView(container, state, handlers = {}) {
         </div>
 
         <div class="sub-heading-row" style="margin-top:10px;margin-bottom:6px;border-bottom:1px solid var(--border-color);padding-bottom:3px;">
-          <h3 class="sub-heading" style="margin:0;border:none;padding:0;">ステータス（派生含む）</h3>
-          <span class="hint-text" style="margin:0;">タップで内訳表示</span>
+          <h3 class="sub-heading" style="margin:0;border:none;padding:0;">基礎ステータス（タップで内訳）</h3>
+          <span class="hint-text" style="margin:0;">ドロップ・異常付与も確認可</span>
         </div>
         <div class="stats-grid">
           ${statCells}
-          <button
-            type="button"
-            class="stat-box stat-box-btn ${selectedStatKey === "derived" ? "active" : ""}"
-            data-stat-key="derived"
-          >
-            <span class="stat-label">会心 / 追撃</span>
-            <span class="stat-value">${stats.critRate}% / ${stats.followUpPct}%</span>
-          </button>
         </div>
+        <button
+          type="button"
+          class="derived-strip-btn ${selectedStatKey === "derived" ? "active" : ""}"
+          data-stat-key="derived"
+        >
+          <span>会心 <strong>${stats.critRate}%</strong> <span class="hint-text">(×${stats.critMult})</span></span>
+          <span>追撃 <strong>${stats.followUpPct}%</strong></span>
+          <span>異常付与 <strong>+${stats.statusChanceBonusPct}%</strong></span>
+        </button>
         ${renderStatBreakdown(selectedStatKey, stats)}
-        <div class="hint-text">ドロップ率：+${stats.dropRatePct}% / レア度UP：+${stats.rarityUpPct}% / 会心倍率：×${stats.critMult}</div>
 
         <div class="sub-heading-row">
           <h3 class="sub-heading" style="margin:0;border:none;padding:0;">装備スロット（9枠）</h3>
@@ -330,8 +367,8 @@ export function renderPartyView(container, state, handlers = {}) {
     });
   }
 
-  // ステータス内訳トグル
-  for (const btn of container.querySelectorAll(".stat-box-btn")) {
+  // ステータス・戦闘派生バー内訳トグル
+  for (const btn of container.querySelectorAll(".stat-box-btn, .derived-strip-btn")) {
     btn.addEventListener("click", () => {
       const key = btn.dataset.statKey;
       selectedStatKey = selectedStatKey === key ? null : key;

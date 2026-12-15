@@ -893,7 +893,7 @@ export const RECRUITABLE_COMPANIONS = [
     row: "back",
     jobId: "mage",
     aiStrategy: "combo",
-    baseStats: { HP: 66, MP: 34, ATK: 7, DEF: 7, MATK: 15, MDEF: 13, SPD: 15, TEC: 13 },
+    baseStats: { HP: 66, MP: 34, ATK: 7, DEF: 7, MATK: 15, MDEF: 13, SPD: 15, TEC: 13, LUK: 11 },
     masteries: {
       thunder_magic: { rank: 2, exp: 0 },
       fire_magic: { rank: 1, exp: 0 }
@@ -911,7 +911,7 @@ export const RECRUITABLE_COMPANIONS = [
     row: "back",
     jobId: "cleric",
     aiStrategy: "heal_priority",
-    baseStats: { HP: 82, MP: 36, ATK: 9, DEF: 12, MATK: 14, MDEF: 16, SPD: 13, TEC: 11 },
+    baseStats: { HP: 82, MP: 36, ATK: 9, DEF: 12, MATK: 14, MDEF: 16, SPD: 13, TEC: 11, LUK: 12 },
     masteries: {
       holy_healing: { rank: 3, exp: 0 }
     },
@@ -928,7 +928,7 @@ export const RECRUITABLE_COMPANIONS = [
     row: "back",
     jobId: "engineer",
     aiStrategy: "combo",
-    baseStats: { HP: 76, MP: 28, ATK: 15, DEF: 10, MATK: 12, MDEF: 11, SPD: 16, TEC: 17 },
+    baseStats: { HP: 76, MP: 28, ATK: 15, DEF: 10, MATK: 12, MDEF: 11, SPD: 16, TEC: 17, LUK: 13 },
     masteries: {
       ranged_gun_arts: { rank: 4, exp: 0 },
       thunder_magic: { rank: 2, exp: 0 }
