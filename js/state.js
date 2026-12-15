@@ -24,6 +24,10 @@ export function buildStarterEquipInstance(baseId) {
   if (!base) return null;
   const rarity = base.rarity || "common";
   const rMeta = RARITY_META[rarity] || RARITY_META.common;
+  const resolvedModifiers = {};
+  for (const [k, v] of Object.entries(base.modifiers || {})) {
+    resolvedModifiers[k] = Array.isArray(v) ? Math.round((v[0] + v[1]) / 2) : v;
+  }
   return {
     uid: `eq_init_${baseId}_${Math.random().toString(36).slice(2, 6)}`,
     baseId: base.id,
@@ -35,7 +39,7 @@ export function buildStarterEquipInstance(baseId) {
     prefixId: null,
     suffixId: null,
     stats: { ...(base.base_stats || {}) },
-    modifiers: { ...(base.modifiers || {}) },
+    modifiers: resolvedModifiers,
     tags: [...(base.tags || [])],
     grant_skill_id: base.grant_skill_id || null,
     unique_effect: base.unique_effect || null,
@@ -354,6 +358,19 @@ export function getEquippedSkillIds(character) {
 }
 
 /**
+ * MP消費軽減OPを加味した実消費MPを返す（元コスト1以上なら最低1）
+ * @param {object} actor
+ * @param {object} skill
+ * @returns {number}
+ */
+export function getEffectiveMpCost(actor, skill) {
+  const raw = skill?.mp_cost || 0;
+  if (raw <= 0) return 0;
+  const cutPct = Math.min(60, Math.max(0, actor?.stats?.mpCostCutPct || 0));
+  return Math.max(1, Math.round(raw * (1 - cutPct / 100)));
+}
+
+/**
  * SPEC 8-1 の計算式に基づきキャラクターの最終ステータスと派生ボーナスを算出する
  * 最終ステータス = (素のステータス + 装備固定値) × ジョブ補正倍率 × (1 + 装備・バフ％補正)
  * @param {object} character
@@ -420,6 +437,20 @@ export function calculateCharacterStats(character) {
     rare_material_rate: masteryRareMatBonus,
     follow_up_pct: 0,
     on_kill_heal_pct: 0,
+    reaction_dmg_pct: 0,
+    def_pen_pct: 0,
+    lifesteal_pct: 0,
+    dmg_cut_pct: 0,
+    status_resist_pct: 0,
+    mp_cost_cut_pct: 0,
+    init_ct_pct: 0,
+    hp_regen_pct: 0,
+    mp_regen_flat: 0,
+    counter_pct: 0,
+    boss_dmg_pct: 0,
+    heal_power_pct: 0,
+    exp_gain_pct: 0,
+    gold_gain_pct: 0,
     fire_dmg_pct: 0,
     thunder_dmg_pct: 0,
     wind_dmg_pct: 0,
@@ -446,7 +477,8 @@ export function calculateCharacterStats(character) {
     }
 
     for (const [modKey, val] of Object.entries(item.modifiers || {})) {
-      mods[modKey] = (mods[modKey] || 0) + val;
+      const numVal = Array.isArray(val) ? Math.round((val[0] + val[1]) / 2) : Number(val) || 0;
+      mods[modKey] = (mods[modKey] || 0) + numVal;
     }
   }
 
@@ -542,6 +574,20 @@ export function calculateCharacterStats(character) {
   finalStats.rareMaterialPct = Number((otherRareMatPct + lukRareMatPct).toFixed(1));
   finalStats.followUpPct = Math.round(mods.follow_up_pct);
   finalStats.onKillHealPct = Math.round(mods.on_kill_heal_pct);
+  finalStats.reactionDmgPct = Math.round(mods.reaction_dmg_pct || 0);
+  finalStats.defPenPct = Math.min(60, Math.round(mods.def_pen_pct || 0));
+  finalStats.lifestealPct = Math.min(35, Math.round(mods.lifesteal_pct || 0));
+  finalStats.dmgCutPct = Math.min(55, Math.round(mods.dmg_cut_pct || 0));
+  finalStats.statusResistPct = Math.min(85, Math.round(mods.status_resist_pct || 0));
+  finalStats.mpCostCutPct = Math.min(60, Math.round(mods.mp_cost_cut_pct || 0));
+  finalStats.initCtPct = Math.min(80, Math.round(mods.init_ct_pct || 0));
+  finalStats.hpRegenPct = Math.min(25, Math.round(mods.hp_regen_pct || 0));
+  finalStats.mpRegenFlat = Math.round(mods.mp_regen_flat || 0);
+  finalStats.counterPct = Math.min(60, Math.round(mods.counter_pct || 0));
+  finalStats.bossDmgPct = Math.round(mods.boss_dmg_pct || 0);
+  finalStats.healPowerPct = Math.round(mods.heal_power_pct || 0);
+  finalStats.expGainPct = Math.min(100, Math.round(mods.exp_gain_pct || 0));
+  finalStats.goldGainPct = Math.min(100, Math.round(mods.gold_gain_pct || 0));
   finalStats.elementDmgPct = {
     fire: mods.fire_dmg_pct || 0,
     thunder: mods.thunder_dmg_pct || 0,
@@ -584,6 +630,20 @@ export function calculateCharacterStats(character) {
     statusChanceBonusPct: finalStats.statusChanceBonusPct,
     followUpPct: finalStats.followUpPct,
     onKillHealPct: finalStats.onKillHealPct,
+    reactionDmgPct: finalStats.reactionDmgPct,
+    defPenPct: finalStats.defPenPct,
+    lifestealPct: finalStats.lifestealPct,
+    dmgCutPct: finalStats.dmgCutPct,
+    statusResistPct: finalStats.statusResistPct,
+    mpCostCutPct: finalStats.mpCostCutPct,
+    initCtPct: finalStats.initCtPct,
+    hpRegenPct: finalStats.hpRegenPct,
+    mpRegenFlat: finalStats.mpRegenFlat,
+    counterPct: finalStats.counterPct,
+    bossDmgPct: finalStats.bossDmgPct,
+    healPowerPct: finalStats.healPowerPct,
+    expGainPct: finalStats.expGainPct,
+    goldGainPct: finalStats.goldGainPct,
     dropRatePct: finalStats.dropRatePct,
     rarityUpPct: finalStats.rarityUpPct,
     rareMaterialPct: finalStats.rareMaterialPct,

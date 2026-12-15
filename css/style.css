@@ -798,9 +798,10 @@ body {
   margin-top: 6px;
   width: 100%;
   display: flex;
+  flex-wrap: wrap;
   justify-content: space-between;
   align-items: center;
-  gap: 6px;
+  gap: 4px 8px;
   padding: 6px 9px;
   background-color: var(--bg-card-sub);
   border: 1px solid var(--border-color);
@@ -808,6 +809,10 @@ body {
   color: var(--text-main);
   font-size: 11px;
   cursor: pointer;
+}
+
+.derived-special-count {
+  color: var(--accent-gold);
 }
 
 .derived-strip-btn:hover {

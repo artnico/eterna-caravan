@@ -7,6 +7,7 @@ import {
   BASE_ITEMS,
   CRESTS,
   AFFIXES,
+  EXTRA_OP_POOL,
   EQUIP_SLOTS,
   RARITY_META,
   RARITY_BASE_WEIGHTS,
@@ -34,6 +35,38 @@ function generateEquipUid() {
  */
 function randInt(min, max) {
   return Math.floor(min + Math.random() * (max - min + 1));
+}
+
+/**
+ * 数値または [min, max] 範囲からランダム幅の値を抽選する
+ * @param {number|[number, number]} valOrRange
+ * @param {boolean} [noVariance=false]
+ * @returns {number}
+ */
+function rollRangeOrVariance(valOrRange, noVariance = false) {
+  if (Array.isArray(valOrRange)) {
+    const [min, max] = valOrRange;
+    return noVariance ? Math.round((min + max) / 2) : randInt(min, max);
+  }
+  const num = Number(valOrRange) || 0;
+  if (noVariance || num === 0) return num;
+  const factor = 0.85 + Math.random() * 0.3;
+  const rolled = Math.round(num * factor);
+  return num > 0 ? Math.max(1, rolled) : rolled;
+}
+
+/**
+ * EXTRA_OP_POOL から重み付きで1件抽選する
+ * @returns {object}
+ */
+function pickWeightedExtraOp() {
+  const total = EXTRA_OP_POOL.reduce((sum, e) => sum + (e.weight || 1), 0);
+  let roll = Math.random() * total;
+  for (const entry of EXTRA_OP_POOL) {
+    roll -= entry.weight || 1;
+    if (roll <= 0) return entry;
+  }
+  return EXTRA_OP_POOL[0];
 }
 
 /**
@@ -70,13 +103,20 @@ export function createEquipmentInstance(baseId, options = {}) {
   const isCrest = base.slot === "crest";
   const rarity = options.rarity || base.rarity || "common";
   const rarityMeta = RARITY_META[rarity] || RARITY_META.common;
+  const noVariance = Boolean(options.noVariance);
 
   const stats = {};
   for (const [k, v] of Object.entries(base.base_stats || {})) {
-    stats[k] = Math.max(1, Math.round(v * (isCrest ? 1.0 : rarityMeta.statMult)));
+    const scaled = v * (isCrest ? 1.0 : rarityMeta.statMult);
+    const variance = noVariance ? 1.0 : 0.85 + Math.random() * 0.3;
+    stats[k] = Math.max(1, Math.round(scaled * variance));
   }
 
-  const modifiers = { ...(base.modifiers || {}) };
+  const modifiers = {};
+  for (const [k, v] of Object.entries(base.modifiers || {})) {
+    modifiers[k] = rollRangeOrVariance(v, noVariance);
+  }
+
   let prefixId = null;
   let suffixId = null;
   let displayName = base.name;
@@ -86,11 +126,11 @@ export function createEquipmentInstance(baseId, options = {}) {
       prefixId = options.prefix.id;
       displayName = `${options.prefix.name}${displayName}`;
       for (const [k, range] of Object.entries(options.prefix.flat_stats || {})) {
-        const val = Array.isArray(range) ? randInt(range[0], range[1]) : range;
+        const val = rollRangeOrVariance(range, noVariance);
         stats[k] = (stats[k] || 0) + val;
       }
       for (const [k, range] of Object.entries(options.prefix.modifiers || {})) {
-        const val = Array.isArray(range) ? randInt(range[0], range[1]) : range;
+        const val = rollRangeOrVariance(range, noVariance);
         modifiers[k] = (modifiers[k] || 0) + val;
       }
     }
@@ -99,26 +139,23 @@ export function createEquipmentInstance(baseId, options = {}) {
       suffixId = options.suffix.id;
       displayName = `${displayName}${options.suffix.name}`;
       for (const [k, range] of Object.entries(options.suffix.flat_stats || {})) {
-        const val = Array.isArray(range) ? randInt(range[0], range[1]) : range;
+        const val = rollRangeOrVariance(range, noVariance);
         stats[k] = (stats[k] || 0) + val;
       }
       for (const [k, range] of Object.entries(options.suffix.modifiers || {})) {
-        const val = Array.isArray(range) ? randInt(range[0], range[1]) : range;
+        const val = rollRangeOrVariance(range, noVariance);
         modifiers[k] = (modifiers[k] || 0) + val;
       }
     }
 
-    // エピック以上は追加ランダムOPを1〜2枠付与
-    if (options.extraBonus) {
-      const bonusPool = [
-        { type: "stat", key: "HP", range: [10, 22] },
-        { type: "stat", key: "ATK", range: [2, 5] },
-        { type: "stat", key: "MATK", range: [2, 5] },
-        { type: "mod", key: "crit_rate_pct", range: [2, 5] },
-        { type: "mod", key: "drop_rate_pct", range: [3, 7] }
-      ];
-      const pick = bonusPool[Math.floor(Math.random() * bonusPool.length)];
-      const val = randInt(pick.range[0], pick.range[1]);
+    // エピックは1〜2枠、レジェンダリーは2〜3枠の追加ランダムOPを付与
+    const extraOpCount =
+      options.extraOpCount ??
+      (options.extraBonus ? (rarity === "legendary" ? randInt(2, 3) : randInt(1, 2)) : 0);
+    for (let i = 0; i < extraOpCount; i++) {
+      const pick = pickWeightedExtraOp();
+      if (!pick) continue;
+      const val = rollRangeOrVariance(pick.range, noVariance);
       if (pick.type === "stat") {
         stats[pick.key] = (stats[pick.key] || 0) + val;
       } else {
@@ -379,6 +416,8 @@ export function scoreEquipmentForCharacter(character, item) {
   for (const [modKey, val] of Object.entries(item.modifiers || {})) {
     if (modKey === "atk_pct") score += val * 1.4 * (mults.ATK || 1);
     else if (modKey === "matk_pct") score += val * 1.4 * (mults.MATK || 1);
+    else if (modKey === "def_pct") score += val * 1.0 * (mults.DEF || 1);
+    else if (modKey === "spd_pct") score += val * 1.2 * (mults.SPD || 1);
     else if (modKey === "hp_pct") score += val * 0.8 * (mults.HP || 1);
     else if (modKey === "crit_rate_pct") score += val * 1.6;
     else if (modKey === "crit_dmg_pct") score += val * 0.8;
@@ -386,6 +425,21 @@ export function scoreEquipmentForCharacter(character, item) {
     else if (modKey === "luk_pct") score += val * 0.9 * (mults.LUK || 1);
     else if (modKey === "status_chance_pct") score += val * 1.1;
     else if (modKey === "drop_rate_pct" || modKey === "rarity_up_pct") score += val * 0.7;
+    else if (modKey === "on_kill_heal_pct") score += val * 1.0;
+    else if (modKey === "def_pen_pct") score += val * 1.3;
+    else if (modKey === "reaction_dmg_pct") score += val * 1.0;
+    else if (modKey === "lifesteal_pct") score += val * 1.6;
+    else if (modKey === "dmg_cut_pct") score += val * 1.5;
+    else if (modKey === "status_resist_pct") score += val * 0.7;
+    else if (modKey === "mp_cost_cut_pct") score += val * 0.9;
+    else if (modKey === "init_ct_pct") score += val * 0.8;
+    else if (modKey === "hp_regen_pct") score += val * 1.5;
+    else if (modKey === "mp_regen_flat") score += val * 3.5;
+    else if (modKey === "counter_pct") score += val * 1.1;
+    else if (modKey === "boss_dmg_pct") score += val * 0.9;
+    else if (modKey === "heal_power_pct") score += val * 0.9;
+    else if (modKey === "exp_gain_pct") score += val * 0.7;
+    else if (modKey === "gold_gain_pct") score += val * 0.6;
     else score += val * 0.5;
   }
 

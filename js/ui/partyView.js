@@ -7,7 +7,7 @@ import { getJobById } from "../../data/jobs.js";
 import {
   EQUIP_SLOTS,
   RARITY_META,
-  MODIFIER_LABELS,
+  formatModifierLabelValue,
   getMaterialById
 } from "../../data/items.js";
 import { getSkillById, ELEMENT_LABELS } from "../../data/skills.js";
@@ -38,6 +38,23 @@ const STAT_DESCRIPTIONS = {
   LUK: "装備ドロップ率・レア度UP・レア素材率・会心率（LUK×0.1%）・宝箱の罠回避を高めます。"
 };
 
+const SPECIAL_DERIVED_DEFS = [
+  { prop: "reactionDmgPct", modKey: "reaction_dmg_pct" },
+  { prop: "defPenPct", modKey: "def_pen_pct", cap: 60 },
+  { prop: "lifestealPct", modKey: "lifesteal_pct", cap: 35 },
+  { prop: "dmgCutPct", modKey: "dmg_cut_pct", cap: 55 },
+  { prop: "statusResistPct", modKey: "status_resist_pct", cap: 85 },
+  { prop: "mpCostCutPct", modKey: "mp_cost_cut_pct", cap: 60 },
+  { prop: "initCtPct", modKey: "init_ct_pct", cap: 80 },
+  { prop: "hpRegenPct", modKey: "hp_regen_pct", cap: 25 },
+  { prop: "mpRegenFlat", modKey: "mp_regen_flat" },
+  { prop: "counterPct", modKey: "counter_pct", cap: 60 },
+  { prop: "bossDmgPct", modKey: "boss_dmg_pct" },
+  { prop: "healPowerPct", modKey: "heal_power_pct" },
+  { prop: "expGainPct", modKey: "exp_gain_pct", cap: 100 },
+  { prop: "goldGainPct", modKey: "gold_gain_pct", cap: 100 }
+];
+
 let activeMemberId = null;
 let activeInventoryTab = "equipment"; // equipment | materials | keyItems
 let activeEquipSlot = "main_weapon";
@@ -60,6 +77,16 @@ function renderStatBreakdown(statKey, stats) {
     const elemChips = Object.entries(d.elementDmgPct || {})
       .filter(([, val]) => val > 0)
       .map(([el, val]) => `<span class="chip">${ELEMENT_LABELS[el] || el}属性 +${val}%</span>`)
+      .join("");
+
+    const specialChips = SPECIAL_DERIVED_DEFS.filter((def) => (d[def.prop] || 0) > 0)
+      .map((def) => {
+        const val = d[def.prop];
+        const capText = def.cap ? ` / 上限${def.cap}%` : "";
+        return `<span class="chip">${formatModifierLabelValue(def.modKey, val)}${
+          capText ? `<span class="hint-text">(${capText.slice(3)})</span>` : ""
+        }</span>`;
+      })
       .join("");
 
     return `
@@ -89,6 +116,12 @@ function renderStatBreakdown(statKey, stats) {
           <div class="breakdown-row">
             <span>討伐時回復</span>
             <strong>+${d.onKillHealPct}%</strong>
+          </div>
+        </div>
+        <div class="breakdown-subblock">
+          <div class="breakdown-subhead">特殊能力・ビルド補正（装備OP）</div>
+          <div class="breakdown-chips">
+            ${specialChips || `<span class="hint-text" style="margin:0;">特殊OP付き装備を装着するとここに反映されます。</span>`}
           </div>
         </div>
         <div class="breakdown-chips" style="margin-top:6px;">
@@ -206,7 +239,7 @@ function formatEquipDetails(item) {
     if (v) parts.push(`${k}+${v}`);
   }
   for (const [k, v] of Object.entries(item.modifiers || {})) {
-    if (v) parts.push(`${MODIFIER_LABELS[k] || k}+${v}%`);
+    if (v) parts.push(formatModifierLabelValue(k, v));
   }
   if (item.grant_skill_id) {
     const sk = getSkillById(item.grant_skill_id);
@@ -248,6 +281,9 @@ export function renderPartyView(container, state, handlers = {}) {
 
   const job = getJobById(selectedChar.jobId);
   const stats = calculateCharacterStats(selectedChar);
+  const activeSpecialCount = SPECIAL_DERIVED_DEFS.filter(
+    (def) => (stats.breakdown?.derived?.[def.prop] || 0) > 0
+  ).length;
   const reqExp = getRequiredExp(selectedChar.level);
   const expPct = Math.min(100, Math.floor((selectedChar.exp / reqExp) * 100));
 
@@ -343,7 +379,8 @@ export function renderPartyView(container, state, handlers = {}) {
         >
           <span>会心 <strong>${stats.critRate}%</strong> <span class="hint-text">(×${stats.critMult})</span></span>
           <span>追撃 <strong>${stats.followUpPct}%</strong></span>
-          <span>異常付与 <strong>+${stats.statusChanceBonusPct}%</strong></span>
+          <span>異常 <strong>+${stats.statusChanceBonusPct}%</strong></span>
+          <span class="derived-special-count">特殊OP <strong>${activeSpecialCount}種</strong></span>
         </button>
         ${renderStatBreakdown(selectedStatKey, stats)}
 

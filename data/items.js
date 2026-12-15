@@ -48,6 +48,20 @@ export const MODIFIER_LABELS = {
   rarity_up_pct: "レア度UP",
   follow_up_pct: "追撃発生率",
   on_kill_heal_pct: "討伐時回復",
+  reaction_dmg_pct: "連携ダメ強化",
+  def_pen_pct: "防御貫通",
+  lifesteal_pct: "吸血",
+  dmg_cut_pct: "被ダメ軽減",
+  status_resist_pct: "状態異常耐性",
+  mp_cost_cut_pct: "MP消費軽減",
+  init_ct_pct: "開幕CT加速",
+  hp_regen_pct: "行動時HP再生",
+  mp_regen_flat: "行動時MP再生",
+  counter_pct: "反撃率",
+  boss_dmg_pct: "ボス特効",
+  heal_power_pct: "回復効果UP",
+  exp_gain_pct: "獲得EXP UP",
+  gold_gain_pct: "獲得G UP",
   fire_dmg_pct: "火属性与ダメ",
   thunder_dmg_pct: "雷属性与ダメ",
   wind_dmg_pct: "風属性与ダメ",
@@ -57,6 +71,64 @@ export const MODIFIER_LABELS = {
   holy_dmg_pct: "聖属性与ダメ",
   dark_dmg_pct: "闇属性与ダメ"
 };
+
+/**
+ * ％ではなく固定値として表記するモディファイアキー集合
+ */
+export const FLAT_MODIFIER_KEYS = new Set(["mp_regen_flat"]);
+
+/**
+ * モディファイア数値を単位付き文字列へ整形する
+ * @param {string} modKey
+ * @param {number} value
+ * @returns {string}
+ */
+export function formatModifierValue(modKey, value) {
+  return FLAT_MODIFIER_KEYS.has(modKey) ? `+${value}` : `+${value}%`;
+}
+
+/**
+ * モディファイアの「名称+数値(単位)」文字列を返す
+ * @param {string} modKey
+ * @param {number} value
+ * @returns {string}
+ */
+export function formatModifierLabelValue(modKey, value) {
+  return `${MODIFIER_LABELS[modKey] || modKey}${formatModifierValue(modKey, value)}`;
+}
+
+/**
+ * エピック・レジェンダリー装備向けの追加ランダムOPプール
+ * [min, max] 範囲付きでデータ駆動抽選を行う
+ */
+export const EXTRA_OP_POOL = [
+  { type: "stat", key: "HP", range: [12, 32], weight: 1.1 },
+  { type: "stat", key: "ATK", range: [3, 8], weight: 1.0 },
+  { type: "stat", key: "MATK", range: [3, 8], weight: 1.0 },
+  { type: "stat", key: "SPD", range: [2, 6], weight: 0.9 },
+  { type: "stat", key: "LUK", range: [3, 8], weight: 0.9 },
+  { type: "mod", key: "crit_rate_pct", range: [2, 6], weight: 1.0 },
+  { type: "mod", key: "crit_dmg_pct", range: [6, 16], weight: 1.0 },
+  { type: "mod", key: "follow_up_pct", range: [4, 10], weight: 0.9 },
+  { type: "mod", key: "status_chance_pct", range: [4, 10], weight: 0.9 },
+  { type: "mod", key: "drop_rate_pct", range: [4, 10], weight: 0.9 },
+  { type: "mod", key: "rarity_up_pct", range: [4, 12], weight: 0.8 },
+  { type: "mod", key: "on_kill_heal_pct", range: [3, 7], weight: 0.9 },
+  { type: "mod", key: "reaction_dmg_pct", range: [6, 16], weight: 1.0 },
+  { type: "mod", key: "def_pen_pct", range: [4, 12], weight: 0.9 },
+  { type: "mod", key: "lifesteal_pct", range: [3, 8], weight: 0.8 },
+  { type: "mod", key: "dmg_cut_pct", range: [3, 8], weight: 0.9 },
+  { type: "mod", key: "status_resist_pct", range: [8, 18], weight: 0.9 },
+  { type: "mod", key: "mp_cost_cut_pct", range: [5, 14], weight: 0.9 },
+  { type: "mod", key: "init_ct_pct", range: [10, 25], weight: 0.8 },
+  { type: "mod", key: "hp_regen_pct", range: [2, 5], weight: 0.8 },
+  { type: "mod", key: "mp_regen_flat", range: [1, 3], weight: 0.7 },
+  { type: "mod", key: "counter_pct", range: [6, 15], weight: 0.8 },
+  { type: "mod", key: "boss_dmg_pct", range: [6, 16], weight: 0.9 },
+  { type: "mod", key: "heal_power_pct", range: [6, 16], weight: 0.8 },
+  { type: "mod", key: "exp_gain_pct", range: [6, 15], weight: 0.9 },
+  { type: "mod", key: "gold_gain_pct", range: [6, 15], weight: 0.9 }
+];
 
 export const BASE_ITEMS = [
   // === メイン武器：序盤（アルカディア〜ベルーガ） ===
@@ -294,7 +366,7 @@ export const BASE_ITEMS = [
     min_level: 30,
     base_price: 220,
     base_stats: { ATK: 26, MATK: 34, MDEF: 12 },
-    modifiers: { holy_dmg_pct: 16 },
+    modifiers: { holy_dmg_pct: [14, 20], heal_power_pct: [10, 16] },
     tags: ["weapon:mace"],
     description: "ザハールの黄金宝飾を施した、治癒と聖光を強める聖鎚。"
   },
@@ -387,7 +459,7 @@ export const BASE_ITEMS = [
     min_level: 52,
     base_price: 520,
     base_stats: { ATK: 74, MATK: 42, SPD: 16, TEC: 14 },
-    modifiers: { holy_dmg_pct: 22, crit_rate_pct: 10 },
+    modifiers: { holy_dmg_pct: [18, 26], crit_rate_pct: [8, 12], boss_dmg_pct: [12, 18] },
     tags: ["weapon:sword"],
     description: "空中遺跡エテルナの星晶石から鍛え上げられた伝説の聖剣。"
   },
@@ -413,7 +485,7 @@ export const BASE_ITEMS = [
     min_level: 54,
     base_price: 540,
     base_stats: { ATK: 76, MATK: 44, TEC: 20 },
-    modifiers: { thunder_dmg_pct: 22, holy_dmg_pct: 15 },
+    modifiers: { thunder_dmg_pct: [18, 26], holy_dmg_pct: [12, 18], def_pen_pct: [10, 16] },
     tags: ["weapon:gun"],
     description: "星辰炉の魔力を圧縮して発射する究極の携帯魔導砲。"
   },
@@ -460,7 +532,7 @@ export const BASE_ITEMS = [
     min_level: 40,
     base_price: 280,
     base_stats: { DEF: 34, MDEF: 22, HP: 95 },
-    modifiers: { def_pct: 8 },
+    modifiers: { def_pct: [6, 10], dmg_cut_pct: [5, 9] },
     tags: ["weapon:shield"],
     description: "古竜の鱗で覆われ、物理も魔法も弾き返す大盾。"
   },
@@ -472,7 +544,7 @@ export const BASE_ITEMS = [
     min_level: 28,
     base_price: 195,
     base_stats: { MATK: 22, MP: 24, MDEF: 12 },
-    modifiers: { matk_pct: 8 },
+    modifiers: { matk_pct: [6, 10], mp_cost_cut_pct: [8, 14] },
     tags: [],
     description: "副手に携えることで魔力循環を高める古の魔導書。"
   },
@@ -520,6 +592,7 @@ export const BASE_ITEMS = [
     min_level: 28,
     base_price: 185,
     base_stats: { MDEF: 16, MP: 20, SPD: 10, MATK: 8 },
+    modifiers: { status_resist_pct: [12, 20] },
     tags: [],
     description: "熱砂と呪詛を防ぐ金糸織りの豪奢なターバン。"
   },
@@ -872,11 +945,11 @@ export const CRESTS = [
     region_origin: "arcadia",
     base_price: 180,
     base_stats: { HP: 35, ATK: 10, DEF: 8, LUK: 12 },
-    modifiers: { crit_rate_pct: 8, follow_up_pct: 10, rarity_up_pct: 15 },
+    modifiers: { crit_rate_pct: [6, 10], follow_up_pct: [8, 13], rarity_up_pct: [12, 18], counter_pct: [10, 16] },
     grant_skill_id: null,
     unique_effect: {
       id: "ancient_knight_vow",
-      description: "会心率+8%・追撃発生率+10%・レア度UP+15%を付与する古代騎士の誓印"
+      description: "会心・追撃・反撃とレア度UPを高める古代騎士の誓印"
     }
   },
   {
@@ -920,11 +993,11 @@ export const CRESTS = [
     region_origin: "gearheim",
     base_price: 260,
     base_stats: { ATK: 20, DEF: 14, TEC: 16 },
-    modifiers: { crit_rate_pct: 10, crit_dmg_pct: 20 },
+    modifiers: { crit_rate_pct: [8, 12], crit_dmg_pct: [16, 24], def_pen_pct: [8, 14] },
     grant_skill_id: "skill_armor_piercer",
     unique_effect: {
       id: "gear_core_blessing",
-      description: "会心率+10%・会心ダメ+20%、防御貫通重撃『徹甲弾』付与"
+      description: "会心と防御貫通を高め、貫通重撃『徹甲弾』を付与"
     }
   },
   {
@@ -936,11 +1009,11 @@ export const CRESTS = [
     region_origin: "gearheim",
     base_price: 340,
     base_stats: { ATK: 26, MATK: 26, SPD: 16 },
-    modifiers: { thunder_dmg_pct: 25, follow_up_pct: 12 },
+    modifiers: { thunder_dmg_pct: [20, 28], follow_up_pct: [10, 15], reaction_dmg_pct: [12, 20] },
     grant_skill_id: "skill_thunder_overload",
     unique_effect: {
       id: "thunder_emperor_blessing",
-      description: "雷属性与ダメ+25%・追撃+12%、全体雷魔法『雷帝降臨』付与"
+      description: "雷属性と追撃・連携威力を強化し、全体雷魔法『雷帝降臨』を付与"
     }
   },
   {
@@ -952,11 +1025,11 @@ export const CRESTS = [
     region_origin: "zahar",
     base_price: 420,
     base_stats: { HP: 80, MATK: 34, MDEF: 22 },
-    modifiers: { fire_dmg_pct: 25, holy_dmg_pct: 20, on_kill_heal_pct: 8 },
+    modifiers: { fire_dmg_pct: [20, 28], holy_dmg_pct: [16, 24], on_kill_heal_pct: [6, 10], hp_regen_pct: [3, 6] },
     grant_skill_id: "skill_solar_flare",
     unique_effect: {
       id: "sun_king_blessing",
-      description: "火+25%・聖+20%・討伐時回復+8%、全体炎上奥義『太陽王の業火』付与"
+      description: "火・聖強化とHP再生・討伐時回復を与え、全体奥義『太陽王の業火』を付与"
     }
   },
   {
@@ -984,11 +1057,11 @@ export const CRESTS = [
     region_origin: "aeterna",
     base_price: 750,
     base_stats: { HP: 140, MP: 60, ATK: 44, MATK: 44, SPD: 24, TEC: 24, LUK: 30 },
-    modifiers: { holy_dmg_pct: 30, rarity_up_pct: 25, drop_rate_pct: 15, follow_up_pct: 15 },
+    modifiers: { holy_dmg_pct: [24, 34], rarity_up_pct: [20, 28], drop_rate_pct: [12, 18], follow_up_pct: [12, 18], mp_regen_flat: [2, 4] },
     grant_skill_id: "skill_astral_nova",
     unique_effect: {
       id: "astral_ring_blessing",
-      description: "全能力大幅強化・レア度UP+25%・貫通全体奥義『星環ノヴァ』付与"
+      description: "全能力とMP再生・トレハン性能を大幅に高め、奥義『星環ノヴァ』を付与"
     }
   },
   {
@@ -1064,11 +1137,11 @@ export const CRESTS = [
     region_origin: "aeterna",
     base_price: 700,
     base_stats: { HP: 110, ATK: 38, MATK: 42, TEC: 24, LUK: 22 },
-    modifiers: { dark_dmg_pct: 28, follow_up_pct: 15, rarity_up_pct: 20 },
+    modifiers: { dark_dmg_pct: [22, 32], follow_up_pct: [12, 18], rarity_up_pct: [16, 24], lifesteal_pct: [5, 9] },
     grant_skill_id: "skill_dark_curse",
     unique_effect: {
       id: "void_star_blessing",
-      description: "闇+28%・追撃+15%・レア度UP+20%、闇毒呪詛『深淵の呪詛』付与"
+      description: "闇属性・追撃・吸血・レア度UPを高め、呪詛『深淵の呪詛』を付与"
     }
   }
 ];
@@ -1233,6 +1306,118 @@ export const AFFIXES = [
     weight_by_region: { aeterna: 2.4, zahar: 1.5, default: 1.0 },
     flat_stats: { MATK: [5, 10], SPD: [3, 7], LUK: [4, 9] },
     modifiers: { rarity_up_pct: [8, 15], spd_pct: [5, 10] }
+  },
+  {
+    id: "prefix_vampire",
+    type: "prefix",
+    name: "吸血の",
+    weight_by_region: { zahar: 1.7, beluga: 1.5, default: 1.0 },
+    flat_stats: { ATK: [2, 6] },
+    modifiers: { lifesteal_pct: [4, 9] }
+  },
+  {
+    id: "prefix_ironwall",
+    type: "prefix",
+    name: "鉄壁の",
+    weight_by_region: { arcadia: 1.6, nornheim: 2.0, default: 1.0 },
+    flat_stats: { DEF: [3, 8] },
+    modifiers: { dmg_cut_pct: [4, 9] }
+  },
+  {
+    id: "prefix_vanguard",
+    type: "prefix",
+    name: "先制の",
+    weight_by_region: { arcadia: 1.6, aeterna: 1.8, default: 1.0 },
+    flat_stats: { SPD: [3, 7] },
+    modifiers: { init_ct_pct: [12, 28] }
+  },
+  {
+    id: "prefix_regen",
+    type: "prefix",
+    name: "再生の",
+    weight_by_region: { beluga: 1.6, nornheim: 1.7, default: 1.0 },
+    flat_stats: { HP: [10, 26] },
+    modifiers: { hp_regen_pct: [2, 5] }
+  },
+  {
+    id: "prefix_piercing",
+    type: "prefix",
+    name: "破甲の",
+    weight_by_region: { gearheim: 2.0, nornheim: 1.6, default: 1.0 },
+    flat_stats: { ATK: [3, 7] },
+    modifiers: { def_pen_pct: [6, 14] }
+  },
+  {
+    id: "prefix_resonance",
+    type: "prefix",
+    name: "共鳴の",
+    weight_by_region: { beluga: 1.7, aeterna: 1.8, default: 1.0 },
+    flat_stats: { MATK: [3, 7], TEC: [2, 5] },
+    modifiers: { reaction_dmg_pct: [10, 22] }
+  },
+  {
+    id: "prefix_blessed",
+    type: "prefix",
+    name: "祝福の",
+    weight_by_region: { arcadia: 1.5, aeterna: 1.9, default: 1.0 },
+    flat_stats: { MDEF: [3, 8] },
+    modifiers: { heal_power_pct: [10, 22] }
+  },
+  {
+    id: "prefix_conqueror",
+    type: "prefix",
+    name: "覇王の",
+    weight_by_region: { zahar: 1.8, aeterna: 2.0, default: 1.0 },
+    flat_stats: { ATK: [4, 9], MATK: [4, 9] },
+    modifiers: { boss_dmg_pct: [10, 22] }
+  },
+  {
+    id: "suffix_counter",
+    type: "suffix",
+    name: "の反撃者",
+    weight_by_region: { arcadia: 1.5, nornheim: 1.8, default: 1.0 },
+    flat_stats: { DEF: [2, 6] },
+    modifiers: { counter_pct: [8, 18] }
+  },
+  {
+    id: "suffix_archmage",
+    type: "suffix",
+    name: "の賢者印",
+    weight_by_region: { gearheim: 1.7, aeterna: 2.0, default: 1.0 },
+    flat_stats: { MP: [6, 14] },
+    modifiers: { mp_cost_cut_pct: [8, 18], mp_regen_flat: [1, 3] }
+  },
+  {
+    id: "suffix_golden",
+    type: "suffix",
+    name: "の黄金手",
+    weight_by_region: { beluga: 1.8, zahar: 2.2, default: 1.0 },
+    flat_stats: { LUK: [3, 8] },
+    modifiers: { gold_gain_pct: [10, 22], drop_rate_pct: [4, 9] }
+  },
+  {
+    id: "suffix_scholar",
+    type: "suffix",
+    name: "の学徒",
+    weight_by_region: { arcadia: 1.7, gearheim: 1.5, default: 1.0 },
+    flat_stats: { TEC: [2, 6] },
+    modifiers: { exp_gain_pct: [10, 22] }
+  },
+  {
+    id: "suffix_steadfast",
+    type: "suffix",
+    name: "の不動心",
+    weight_by_region: { zahar: 1.6, nornheim: 1.9, default: 1.0 },
+    flat_stats: { MDEF: [3, 8] },
+    modifiers: { status_resist_pct: [12, 26], dmg_cut_pct: [3, 6] }
+  },
+  {
+    id: "suffix_giant_slayer",
+    type: "suffix",
+    name: "の巨神殺し",
+    weight_by_region: { nornheim: 2.0, aeterna: 1.9, default: 1.0 },
+    flat_stats: { ATK: [3, 8] },
+    modifiers: { boss_dmg_pct: [10, 20], def_pen_pct: [5, 11] }
   }
 ];
 

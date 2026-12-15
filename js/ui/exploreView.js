@@ -9,6 +9,7 @@ import {
   getSkillById,
   getStatusMeta
 } from "../../data/skills.js";
+import { getEffectiveMpCost } from "../state.js";
 
 /**
  * 状態異常配列からバッジHTMLを生成する
@@ -343,7 +344,7 @@ export function createExploreView(container, handlers) {
       snapshot.enemies.find((e) => e.hp > 0);
     const enemyStatuses = (targetEnemy?.statuses || []).map((s) => s.id).join(",");
     const isCharging = Boolean(targetEnemy?.charging);
-    const sig = `${actor.id}:${actor.mp}:${(actor.skills || []).join(",")}:${
+    const sig = `${actor.id}:${actor.mp}:${actor.stats?.mpCostCutPct || 0}:${(actor.skills || []).join(",")}:${
       targetEnemy?.id || ""
     }:${enemyStatuses}:${isCharging}:${snapshot.mode}:${snapshot.potionsRemaining}`;
     manualPanelEl.hidden = false;
@@ -367,8 +368,15 @@ export function createExploreView(container, handlers) {
 
     const buttonsHtml = uniqueSkills
       .map((sk) => {
-        const canAfford = actor.mp >= (sk.mp_cost || 0);
+        const effectiveCost = getEffectiveMpCost(actor, sk);
+        const canAfford = actor.mp >= effectiveCost;
         const matchingReaction = targetEnemy ? matchReaction(targetEnemy, sk) : null;
+        const mpLabel =
+          effectiveCost > 0
+            ? effectiveCost < (sk.mp_cost || 0)
+              ? `MP ${effectiveCost}(軽減)`
+              : `MP ${effectiveCost}`
+            : "MP 0";
 
         const elemLabel =
           sk.element && sk.element !== "none"
@@ -395,7 +403,7 @@ export function createExploreView(container, handlers) {
           >
             <div class="cmd-btn-top">
               <strong>${elemLabel}${sk.name}</strong>
-              <span class="cmd-mp">${sk.mp_cost > 0 ? `MP ${sk.mp_cost}` : "MP 0"}</span>
+              <span class="cmd-mp">${mpLabel}</span>
             </div>
             ${
               comboText

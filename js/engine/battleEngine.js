@@ -10,6 +10,7 @@ import { getSkillById, getStatusMeta, matchReaction, ELEMENT_LABELS } from "../.
 import {
   calculateCharacterStats,
   getEquippedSkillIds,
+  getEffectiveMpCost,
   getRequiredExp,
   getUnlockedSpeeds,
   isSpdDynamicUnlocked,
@@ -405,7 +406,7 @@ export class BattleEngine {
     }
 
     const skill = getSkillById(skillId);
-    if (!skill || actor.mp < (skill.mp_cost || 0)) return;
+    if (!skill || actor.mp < getEffectiveMpCost(actor, skill)) return;
 
     this.pendingActorId = null;
     this.phase = "fighting";
@@ -608,7 +609,7 @@ export class BattleEngine {
       maxHp: stats.HP,
       mp: stats.MP,
       maxMp: stats.MP,
-      ct: 0,
+      ct: Math.min(80, Math.max(0, stats.initCtPct || 0)),
       statuses: [],
       defending: false,
       skills: [...(job ? job.fixed_skills : []), ...getEquippedSkillIds(char)]
@@ -761,6 +762,42 @@ export class BattleEngine {
       }
     }
 
+    // 味方の行動開始時HP・MP再生OP処理
+    if (unit.side === "ally" && unit.hp > 0) {
+      const hpRegenPct = Math.min(25, unit.stats?.hpRegenPct || 0);
+      const mpRegenFlat = unit.stats?.mpRegenFlat || 0;
+      let hpGain = 0;
+      let mpGain = 0;
+      if (hpRegenPct > 0 && unit.hp < unit.maxHp) {
+        const rawHp = Math.max(1, Math.round((unit.maxHp * hpRegenPct) / 100));
+        hpGain = Math.min(unit.maxHp - unit.hp, rawHp);
+        unit.hp += hpGain;
+      }
+      if (mpRegenFlat > 0 && unit.mp < unit.maxMp) {
+        mpGain = Math.min(unit.maxMp - unit.mp, mpRegenFlat);
+        unit.mp += mpGain;
+      }
+      if (hpGain > 0 && mpGain > 0) {
+        appendBattleLog(
+          this.state,
+          `💚 ${unit.name} の再生効果！（HP+${hpGain} / MP+${mpGain}）`,
+          "heal"
+        );
+      } else if (hpGain > 0) {
+        appendBattleLog(
+          this.state,
+          `💚 ${unit.name} の再生効果！ HPが ${hpGain} 回復した（${unit.hp}/${unit.maxHp}）`,
+          "heal"
+        );
+      } else if (mpGain > 0) {
+        appendBattleLog(
+          this.state,
+          `💧 ${unit.name} の魔力再生！ MPが ${mpGain} 回復した（${unit.mp}/${unit.maxMp}）`,
+          "heal"
+        );
+      }
+    }
+
     const stun = (unit.statuses || []).find((s) => s.id === "stun");
     if (stun) {
       appendBattleLog(
@@ -820,7 +857,10 @@ export class BattleEngine {
       actor.stats?.statusChanceBonusPct !== undefined
         ? actor.stats.statusChanceBonusPct
         : Math.min(20, Math.max(0, ((actor.stats?.TEC || 10) - 10) * 0.5));
-    const finalChance = Math.min(0.98, chance + Math.max(0, bonusPct / 100));
+    let finalChance = Math.min(0.98, chance + Math.max(0, bonusPct / 100));
+    if (target.side === "ally" && (target.stats?.statusResistPct || 0) > 0) {
+      finalChance *= 1 - Math.min(85, target.stats.statusResistPct) / 100;
+    }
 
     if (Math.random() < finalChance) {
       this._applyStatusToUnit(target, id, duration || 2);
@@ -861,8 +901,9 @@ export class BattleEngine {
     const skill = forcedSkill || this._chooseAllySkill(actor, aliveEnemies);
     if (!skill) return;
 
-    if (skill.mp_cost > 0) {
-      actor.mp = Math.max(0, actor.mp - skill.mp_cost);
+    const effectiveMpCost = getEffectiveMpCost(actor, skill);
+    if (effectiveMpCost > 0) {
+      actor.mp = Math.max(0, actor.mp - effectiveMpCost);
     }
 
     const charModel = this.state.party.find((c) => c.id === actor.id);
@@ -902,12 +943,14 @@ export class BattleEngine {
       }
 
       let totalActual = 0;
+      const healPowerMult = 1 + (actor.stats?.healPowerPct || 0) / 100;
       for (const hTarget of healTargets) {
         const healAmount = Math.max(
           1,
           Math.round(
-            actor.stats.MATK * (skill.heal_rate || 1.0) +
-              hTarget.maxHp * (skill.hp_pct_heal || 0)
+            (actor.stats.MATK * (skill.heal_rate || 1.0) +
+              hTarget.maxHp * (skill.hp_pct_heal || 0)) *
+              healPowerMult
           )
         );
         const beforeHp = hTarget.hp;
@@ -959,10 +1002,15 @@ export class BattleEngine {
         ? `[${ELEMENT_LABELS[skill.element] || skill.element}]`
         : "";
 
+    let totalDealtDmg = 0;
+    let killedCount = 0;
+
     for (const target of targets) {
       if (target.hp <= 0) continue;
+      const wasAlive = target.hp > 0;
       const reaction = this._findReaction(target, skill);
       const result = this._calculateDamage(actor, target, skill, reaction);
+      totalDealtDmg += Math.min(target.hp, result.damage);
       target.hp = Math.max(0, target.hp - result.damage);
       const critText = result.isCrit ? "【会心!】" : "";
 
@@ -1005,7 +1053,12 @@ export class BattleEngine {
           if (others.length > 0) {
             const splashDmg = Math.max(1, Math.round(result.damage * reaction.splash_ratio));
             for (const other of others) {
+              const otherWasAlive = other.hp > 0;
+              totalDealtDmg += Math.min(other.hp, splashDmg);
               other.hp = Math.max(0, other.hp - splashDmg);
+              if (otherWasAlive && other.hp <= 0) {
+                killedCount += 1;
+              }
               if (other.hp > 0 && reaction.splash_status) {
                 this._applyStatusToUnit(
                   other,
@@ -1039,6 +1092,7 @@ export class BattleEngine {
                 power_rate: (skill.power_rate || 1.0) * (reaction.extra_hit_power_rate || 0.35)
               };
               const hitRes = this._calculateDamage(actor, target, hitSkill, null);
+              totalDealtDmg += Math.min(target.hp, hitRes.damage);
               target.hp = Math.max(0, target.hp - hitRes.damage);
               totalExtraDmg += hitRes.damage;
               actualHits += 1;
@@ -1060,6 +1114,10 @@ export class BattleEngine {
         );
       }
 
+      if (wasAlive && target.hp <= 0) {
+        killedCount += 1;
+      }
+
       // 状態異常付与判定
       this._tryApplyStatus(actor, target, skill);
     }
@@ -1068,13 +1126,48 @@ export class BattleEngine {
     const followTarget = targets.find((t) => t.hp > 0);
     const followUpPct = actor.stats.followUpPct || 0;
     if (followTarget && followUpPct > 0 && Math.random() * 100 < followUpPct) {
+      const followWasAlive = followTarget.hp > 0;
       const followSkill = { ...skill, power_rate: (skill.power_rate || 1.0) * 0.55 };
       const followRes = this._calculateDamage(actor, followTarget, followSkill, null);
+      totalDealtDmg += Math.min(followTarget.hp, followRes.damage);
       followTarget.hp = Math.max(0, followTarget.hp - followRes.damage);
+      if (followWasAlive && followTarget.hp <= 0) {
+        killedCount += 1;
+      }
       appendBattleLog(
         this.state,
         `↳ ${actor.name} の追撃！ ${followTarget.name} に ${followRes.damage} ダメージ！（残HP:${followTarget.hp}）`,
         "player"
+      );
+    }
+
+    // 吸血OP処理
+    const lifestealPct = Math.min(35, actor.stats?.lifestealPct || 0);
+    if (totalDealtDmg > 0 && lifestealPct > 0 && actor.hp > 0 && actor.hp < actor.maxHp) {
+      const drain = Math.min(
+        actor.maxHp - actor.hp,
+        Math.max(1, Math.round((totalDealtDmg * lifestealPct) / 100))
+      );
+      actor.hp += drain;
+      appendBattleLog(
+        this.state,
+        `🩸 ${actor.name} の吸血！ HPを ${drain} 吸収した（${actor.hp}/${actor.maxHp}）`,
+        "heal"
+      );
+    }
+
+    // 討伐時回復OP処理
+    const onKillHealPct = actor.stats?.onKillHealPct || 0;
+    if (killedCount > 0 && onKillHealPct > 0 && actor.hp > 0 && actor.hp < actor.maxHp) {
+      const killHeal = Math.min(
+        actor.maxHp - actor.hp,
+        Math.max(1, Math.round((actor.maxHp * (onKillHealPct * killedCount)) / 100))
+      );
+      actor.hp += killHeal;
+      appendBattleLog(
+        this.state,
+        `✨ ${actor.name} の討伐時回復！ HPが ${killHeal} 回復した（${actor.hp}/${actor.maxHp}）`,
+        "heal"
       );
     }
 
@@ -1177,9 +1270,11 @@ export class BattleEngine {
           ];
 
     for (const target of targets) {
+      if (actor.hp <= 0) break;
       const result = this._calculateDamage(actor, target, skill, null);
       const defendMult = target.defending ? 0.5 : 1.0;
-      const finalDmg = Math.max(1, Math.round(result.damage * defendMult));
+      const dmgCutMult = 1 - Math.min(55, target.stats?.dmgCutPct || 0) / 100;
+      const finalDmg = Math.max(1, Math.round(result.damage * defendMult * dmgCutMult));
       target.hp = Math.max(0, target.hp - finalDmg);
 
       const critText = result.isCrit ? "【痛恨!】" : "";
@@ -1190,6 +1285,52 @@ export class BattleEngine {
         "enemy"
       );
       this._tryApplyStatus(actor, target, skill);
+
+      // 反撃OP判定（味方・敵双方生存かつ非スタン時、1回反撃）
+      const counterRate = Math.min(60, target.stats?.counterPct || 0);
+      if (
+        target.hp > 0 &&
+        actor.hp > 0 &&
+        counterRate > 0 &&
+        !(target.statuses || []).some((s) => s.id === "stun") &&
+        Math.random() * 100 < counterRate
+      ) {
+        const baseAttack = getSkillById("skill_basic_attack") || {
+          id: "skill_basic_attack",
+          name: "通常攻撃",
+          stat_type: "ATK",
+          element: "none"
+        };
+        const counterSkill = { ...baseAttack, power_rate: 0.75 };
+        const counterRes = this._calculateDamage(target, actor, counterSkill, null);
+        const dealtCounter = Math.min(actor.hp, counterRes.damage);
+        actor.hp = Math.max(0, actor.hp - counterRes.damage);
+        appendBattleLog(
+          this.state,
+          `⚔️ ${target.name} の反撃！ ${counterRes.isCrit ? "【会心!】" : ""}${actor.name} に ${counterRes.damage} ダメージ！（残HP:${actor.hp}）`,
+          "player"
+        );
+
+        const lifestealPct = Math.min(35, target.stats?.lifestealPct || 0);
+        if (dealtCounter > 0 && lifestealPct > 0 && target.hp < target.maxHp) {
+          const drain = Math.min(
+            target.maxHp - target.hp,
+            Math.max(1, Math.round((dealtCounter * lifestealPct) / 100))
+          );
+          target.hp += drain;
+        }
+        if (actor.hp <= 0) {
+          const onKillHealPct = target.stats?.onKillHealPct || 0;
+          if (onKillHealPct > 0 && target.hp < target.maxHp) {
+            const killHeal = Math.min(
+              target.maxHp - target.hp,
+              Math.max(1, Math.round((target.maxHp * onKillHealPct) / 100))
+            );
+            target.hp += killHeal;
+          }
+          break;
+        }
+      }
     }
 
     this._tickDownStatuses(actor);
@@ -1205,7 +1346,7 @@ export class BattleEngine {
     const basicAttack = getSkillById("skill_basic_attack");
     const activeSkills = (actor.skills || [])
       .map((id) => getSkillById(id))
-      .filter((s) => s && s.type === "active" && actor.mp >= (s.mp_cost || 0));
+      .filter((s) => s && s.type === "active" && actor.mp >= getEffectiveMpCost(actor, s));
 
     const healSkills = activeSkills.filter((s) => s.is_heal);
     const allyHealSkills = healSkills.filter(
@@ -1324,7 +1465,9 @@ export class BattleEngine {
       : 1.0;
     const defIgnoreRate = Math.min(
       0.9,
-      (skill.def_ignore_rate || 0) + (reaction?.def_ignore_rate || 0)
+      (skill.def_ignore_rate || 0) +
+        (reaction?.def_ignore_rate || 0) +
+        Math.min(60, attacker.stats?.defPenPct || 0) / 100
     );
     const effectiveDef = rawDef * armorBreakMult * (1 - defIgnoreRate);
 
@@ -1344,7 +1487,13 @@ export class BattleEngine {
       elementMult *= 1 + elemBonusPct / 100;
     }
 
-    const reactionMult = reaction?.damage_multiplier || 1.0;
+    const reactionMult = reaction
+      ? (reaction.damage_multiplier || 1.0) * (1 + (attacker.stats?.reactionDmgPct || 0) / 100)
+      : 1.0;
+    const bossMult =
+      defender?.isBoss && (attacker.stats?.bossDmgPct || 0) > 0
+        ? 1 + attacker.stats.bossDmgPct / 100
+        : 1.0;
     const critChance = (attacker.stats.critRate || 5) / 100;
     const isCrit = Boolean(reaction?.guaranteed_crit) || Math.random() < critChance;
     const critMult = isCrit ? attacker.stats.critMult || 1.5 : 1.0;
@@ -1352,7 +1501,7 @@ export class BattleEngine {
 
     const finalDamage = Math.max(
       1,
-      Math.round(baseDamage * elementMult * reactionMult * critMult * rand)
+      Math.round(baseDamage * elementMult * reactionMult * bossMult * critMult * rand)
     );
 
     return { damage: finalDamage, isCrit, elementMult };
@@ -1377,7 +1526,9 @@ export class BattleEngine {
       lvDiffMult = Math.min(1.2, 1.0 + Math.abs(diff + 1) * 0.08);
     }
 
-    const finalExp = Math.max(1, Math.round(rawExp * partyExpMult * lvDiffMult));
+    const charStats = calculateCharacterStats(char);
+    const expGainMult = 1 + Math.min(100, charStats.expGainPct || 0) / 100;
+    const finalExp = Math.max(1, Math.round(rawExp * partyExpMult * lvDiffMult * expGainMult));
     char.exp += finalExp;
 
     const job = getJobById(char.jobId);
@@ -1415,6 +1566,12 @@ export class BattleEngine {
       lvSum += enemy.level || 1;
     }
     const avgEnemyLv = this.enemies.length > 0 ? lvSum / this.enemies.length : 1;
+
+    const partyGoldGainPct = Math.min(
+      100,
+      this.state.party.reduce((sum, c) => sum + (calculateCharacterStats(c).goldGainPct || 0), 0)
+    );
+    gainedGold = Math.round(gainedGold * (1 + partyGoldGainPct / 100));
 
     this.state.totalKills += this.enemies.length;
     this.state.gold += gainedGold;
@@ -1517,7 +1674,13 @@ export class BattleEngine {
         1,
         Math.round(defeated.reduce((s, e) => s + (e.exp || 0), 0) * 0.5)
       );
-      partialGold = Math.round(defeated.reduce((s, e) => s + (e.gold || 0), 0) * 0.5);
+      const partyGoldGainPct = Math.min(
+        100,
+        this.state.party.reduce((sum, c) => sum + (calculateCharacterStats(c).goldGainPct || 0), 0)
+      );
+      partialGold = Math.round(
+        defeated.reduce((s, e) => s + (e.gold || 0), 0) * 0.5 * (1 + partyGoldGainPct / 100)
+      );
       this.state.totalKills += defeated.length;
       this.state.gold += partialGold;
 
