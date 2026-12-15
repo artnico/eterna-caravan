@@ -563,6 +563,6 @@ dungeonEngine = new DungeonEngine(state, battleEngine, () => {
 if (state.settings.autoBattleRunning) {
   battleEngine.start();
 } else {
-  battleEngine.startNewBattle();
+  battleEngine.startExploring();
 }
 renderCurrentTab(battleEngine.getSnapshot());

@@ -219,6 +219,7 @@ export function createExploreView(container, handlers) {
 
   const allyNodeMap = new Map();
   const enemyNodeMap = new Map();
+  let lastStageMode = ""; // "exploring" | "battle"
   let lastLogSignature = "";
   let lastManualSignature = "";
   let lastDungeonPanelSignature = "";
@@ -591,6 +592,10 @@ export function createExploreView(container, handlers) {
       ? "コマンド入力待ち"
       : inDungeonBattle
       ? "ダンジョン戦闘中"
+      : snapshot.exploring
+      ? snapshot.running
+        ? `探索中 (${snapshot.exploreStep}/${snapshot.exploreTotalSteps}歩)`
+        : "一時停止中"
       : snapshot.running
       ? "自動周回中"
       : "一時停止中";
@@ -615,48 +620,91 @@ export function createExploreView(container, handlers) {
       btn.classList.toggle("active", spd === snapshot.speed);
     }
 
-    // 敵構成が変化した場合のみDOM再構築（1体の時は全幅、複数時は2列グリッド）
-    const currentEnemyIds = snapshot.enemies.map((e) => e.id).join(",");
-    const cachedEnemyIds = Array.from(enemyNodeMap.keys()).join(",");
-    if (currentEnemyIds !== cachedEnemyIds) {
-      enemyNodeMap.clear();
-      enemiesListEl.innerHTML = "";
-    }
-    enemiesListEl.classList.toggle("units-single", snapshot.enemies.length <= 1);
-    targetHintEl.hidden = snapshot.enemies.length <= 1;
+    // 道中探索中 vs 戦闘中のステージ表示切替
+    const isExploringStage = Boolean(snapshot.exploring && !inDungeonBattle);
+    if (isExploringStage) {
+      if (lastStageMode !== "exploring") {
+        lastStageMode = "exploring";
+        enemyNodeMap.clear();
+        enemiesListEl.innerHTML = `
+          <div class="explore-stage-card">
+            <div class="explore-stage-head">
+              <strong class="explore-stage-title"></strong>
+              <span class="badge explore-stage-steps"></span>
+            </div>
+            <div class="bar-track bar-track-sm">
+              <div class="bar-fill bar-ct explore-stage-bar"></div>
+            </div>
+            <p class="explore-stage-text"></p>
+          </div>
+        `;
+      }
+      enemiesListEl.classList.add("units-single");
+      targetHintEl.hidden = true;
 
-    for (const enemy of snapshot.enemies) {
-      const row = ensureEnemyRow(enemy);
-      const elemLabel = ELEMENT_LABELS[enemy.element] || "無";
-      const isTargeted =
-        snapshot.enemies.length > 1 &&
-        enemy.hp > 0 &&
-        snapshot.selectedTargetId === enemy.id;
-      row.targetMarkEl.hidden = !isTargeted;
-      row.nameTextEl.textContent = `${enemy.isBoss ? "👑 " : ""}${enemy.name}`;
-      row.subEl.textContent = `Lv.${enemy.level} ${elemLabel}`;
+      const step = snapshot.exploreStep || 1;
+      const total = snapshot.exploreTotalSteps || 3;
+      const pct = Math.max(0, Math.min(100, Math.round((step / total) * 100)));
+      const spotTitle = snapshot.spot ? snapshot.spot.name : "街道";
 
-      if (enemy.charging) {
-        row.chargeAlertEl.hidden = false;
-        row.chargeAlertEl.textContent = `⚠️ 大技予兆チャージ中！`;
-      } else {
-        row.chargeAlertEl.hidden = true;
+      const cardEl = enemiesListEl.querySelector(".explore-stage-card");
+      if (cardEl) {
+        cardEl.querySelector(".explore-stage-title").textContent = `🧭 探索中…（${spotTitle}）`;
+        cardEl.querySelector(".explore-stage-steps").textContent = `${step} / ${total}歩`;
+        cardEl.querySelector(".explore-stage-bar").style.width = `${pct}%`;
+        cardEl.querySelector(".explore-stage-text").textContent =
+          snapshot.lastExploreText || "周囲の様子をうかがいながら進んでいる…";
+      }
+    } else {
+      if (lastStageMode !== "battle") {
+        lastStageMode = "battle";
+        enemyNodeMap.clear();
+        enemiesListEl.innerHTML = "";
       }
 
-      const statusKey = (enemy.statuses || []).map((s) => `${s.id}:${s.duration}`).join(",");
-      if (statusKey !== row.lastStatusKey) {
-        row.lastStatusKey = statusKey;
-        row.statusBarEl.innerHTML = renderStatusBadgesHtml(enemy.statuses);
+      // 敵構成が変化した場合のみDOM再構築（1体の時は全幅、複数時は2列グリッド）
+      const currentEnemyIds = snapshot.enemies.map((e) => e.id).join(",");
+      const cachedEnemyIds = Array.from(enemyNodeMap.keys()).join(",");
+      if (currentEnemyIds !== cachedEnemyIds) {
+        enemyNodeMap.clear();
+        enemiesListEl.innerHTML = "";
       }
+      enemiesListEl.classList.toggle("units-single", snapshot.enemies.length <= 1);
+      targetHintEl.hidden = snapshot.enemies.length <= 1;
 
-      row.hpTextEl.textContent = `${enemy.hp}/${enemy.maxHp}`;
-      const hpPct = Math.max(0, Math.min(100, (enemy.hp / enemy.maxHp) * 100));
-      row.hpBarEl.style.width = `${hpPct}%`;
-      const ctPct = Math.max(0, Math.min(100, enemy.ct));
-      row.ctBarEl.style.width = `${ctPct}%`;
-      row.el.classList.toggle("unit-dead", enemy.hp <= 0);
-      row.el.classList.toggle("unit-charging", Boolean(enemy.charging));
-      row.el.classList.toggle("unit-targeted", isTargeted);
+      for (const enemy of snapshot.enemies) {
+        const row = ensureEnemyRow(enemy);
+        const elemLabel = ELEMENT_LABELS[enemy.element] || "無";
+        const isTargeted =
+          snapshot.enemies.length > 1 &&
+          enemy.hp > 0 &&
+          snapshot.selectedTargetId === enemy.id;
+        row.targetMarkEl.hidden = !isTargeted;
+        row.nameTextEl.textContent = `${enemy.isBoss ? "👑 " : ""}${enemy.name}`;
+        row.subEl.textContent = `Lv.${enemy.level} ${elemLabel}`;
+
+        if (enemy.charging) {
+          row.chargeAlertEl.hidden = false;
+          row.chargeAlertEl.textContent = `⚠️ 大技予兆チャージ中！`;
+        } else {
+          row.chargeAlertEl.hidden = true;
+        }
+
+        const statusKey = (enemy.statuses || []).map((s) => `${s.id}:${s.duration}`).join(",");
+        if (statusKey !== row.lastStatusKey) {
+          row.lastStatusKey = statusKey;
+          row.statusBarEl.innerHTML = renderStatusBadgesHtml(enemy.statuses);
+        }
+
+        row.hpTextEl.textContent = `${enemy.hp}/${enemy.maxHp}`;
+        const hpPct = Math.max(0, Math.min(100, (enemy.hp / enemy.maxHp) * 100));
+        row.hpBarEl.style.width = `${hpPct}%`;
+        const ctPct = Math.max(0, Math.min(100, enemy.ct));
+        row.ctBarEl.style.width = `${ctPct}%`;
+        row.el.classList.toggle("unit-dead", enemy.hp <= 0);
+        row.el.classList.toggle("unit-charging", Boolean(enemy.charging));
+        row.el.classList.toggle("unit-targeted", isTargeted);
+      }
     }
 
     // 味方構成が変化した場合のみDOM再構築

@@ -678,6 +678,34 @@ body {
   border-radius: 4px;
 }
 
+.log-explore {
+  color: #8ce5cf;
+}
+
+.explore-stage-card {
+  padding: 8px 10px;
+  border-radius: 8px;
+  border: 1px dashed rgba(140, 229, 207, 0.45);
+  background-color: rgba(27, 45, 52, 0.45);
+}
+
+.explore-stage-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 5px;
+  font-size: 12px;
+  color: #b7f5e6;
+}
+
+.explore-stage-text {
+  margin: 6px 0 0;
+  font-size: 11px;
+  line-height: 1.4;
+  color: var(--text-main);
+}
+
 /* パーティ・ジョブ・街・マップ画面 */
 .party-char-header {
   display: flex;

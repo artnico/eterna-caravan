@@ -6,7 +6,15 @@
 import { getRegionById, getSpotById } from "../../data/regions.js";
 import { getEnemyById } from "../../data/enemies.js";
 import { getJobById } from "../../data/jobs.js";
+import { getMaterialById } from "../../data/items.js";
 import { getSkillById, getStatusMeta, matchReaction, ELEMENT_LABELS } from "../../data/skills.js";
+import {
+  ADVENTURE_EXPLORE_EVENTS,
+  COMBAT_TRAINING_EVENTS,
+  ENCOUNTER_PRELUDES,
+  getRegionScenery,
+  pickTierForRank
+} from "../../data/exploreEvents.js";
 import {
   calculateCharacterStats,
   getEquippedSkillIds,
@@ -39,13 +47,16 @@ export class BattleEngine {
     }
     this.controlMode = state.settings?.controlMode || "auto";
 
-    this.phase = "idle"; // idle | fighting | waiting_command | victory_wait | defeat_wait
+    this.phase = "idle"; // idle | exploring | fighting | waiting_command | victory_wait | defeat_wait
     this.mode = "field"; // field | dungeon
     this.dungeonContext = null;
     this.lastDiscovery = null;
     this.pendingActorId = null;
     this.selectedTargetId = null;
     this.turn = 0;
+    this.exploreStep = 0;
+    this.exploreTotalSteps = 3;
+    this.lastExploreText = "";
     this.allies = [];
     this.enemies = [];
     this.lastTickDelayMs = state.settings?.baseTickMs || 2000;
@@ -111,8 +122,11 @@ export class BattleEngine {
   start() {
     this.running = true;
     this.state.settings.autoBattleRunning = true;
-    if (this.allies.length === 0 || this.enemies.length === 0) {
-      this.startNewBattle();
+    if (
+      this.phase === "idle" ||
+      (this.phase !== "exploring" && (this.allies.length === 0 || this.enemies.length === 0))
+    ) {
+      this.startExploring();
     }
     this._scheduleNextTick();
     this._emit();
@@ -250,7 +264,7 @@ export class BattleEngine {
     this.pendingActorId = null;
     saveState(this.state);
     appendBattleLog(this.state, `移動：『${spot.name}』へ到着した。`, "system");
-    this.startNewBattle();
+    this.startExploring();
     if (this.running) {
       this._scheduleNextTick();
     }
@@ -442,14 +456,150 @@ export class BattleEngine {
     this.controlMode = newState.settings?.controlMode || "auto";
     this.phase = "idle";
     this.pendingActorId = null;
+    this.exploreStep = 0;
+    this.exploreTotalSteps = 3;
+    this.lastExploreText = "";
     this.allies = [];
     this.enemies = [];
     if (this.running) {
       this.start();
     } else {
-      this.startNewBattle();
+      this.startExploring();
       this._emit();
     }
+  }
+
+  /**
+   * フィールド戦闘間の「道中探索フェーズ（3〜4歩）」を開始する
+   */
+  startExploring() {
+    this.mode = "field";
+    this.phase = "exploring";
+    this.pendingActorId = null;
+    this.selectedTargetId = null;
+    this.exploreStep = 0;
+    this.exploreTotalSteps = Math.random() < 0.5 ? 3 : 4;
+    this.enemies = [];
+    this.allies = this.state.party.map((char) => this._createAllyRuntime(char));
+    this._advanceExploreStep();
+  }
+
+  /**
+   * 道中探索を1歩進め、情景・熟練度連動イベント・隠し発見判定を実行する
+   */
+  _advanceExploreStep() {
+    this.exploreStep += 1;
+    const regionId = this.state.currentRegionId || "arcadia";
+    const region = getRegionById(regionId);
+    const spot = getSpotById(this.state.currentSpotId);
+    const spotName = spot ? spot.name : region?.name || "街道";
+
+    let text = "";
+    if (this.exploreStep === 1) {
+      const scenery = getRegionScenery(regionId);
+      text = `${scenery.icon} ${scenery.text.replace("{spot}", spotName)}`;
+      appendBattleLog(this.state, text, "explore");
+    } else if (this.exploreStep === 2) {
+      text = this._runAdventureExploreEvent(region, spot);
+    } else if (this.exploreStep === 3) {
+      if (this.exploreTotalSteps === 3) {
+        this._checkDiscoveryDrops(spot);
+      }
+      text = this._runCombatTrainingEvent();
+    } else {
+      this._checkDiscoveryDrops(spot);
+      if (Math.random() < 0.5) {
+        text = this._runAdventureExploreEvent(region, spot);
+      } else {
+        text = ENCOUNTER_PRELUDES[Math.floor(Math.random() * ENCOUNTER_PRELUDES.length)];
+        appendBattleLog(this.state, text, "explore");
+      }
+    }
+
+    this.lastExploreText = text;
+    saveState(this.state);
+    this._emit();
+  }
+
+  /**
+   * 冒険・生活熟練度に連動した道中プチイベントを実行する
+   * @param {object|undefined} region
+   * @param {object|undefined} spot
+   * @returns {string}
+   */
+  _runAdventureExploreEvent(region, spot) {
+    const party = this.state.party || [];
+    const char = party[Math.floor(Math.random() * party.length)];
+    if (!char) return "🧭 周囲の様子をうかがいながら進んだ。";
+
+    const totalW = ADVENTURE_EXPLORE_EVENTS.reduce((s, e) => s + (e.weight || 1), 0);
+    let roll = Math.random() * totalW;
+    let ev = ADVENTURE_EXPLORE_EVENTS[0];
+    for (const entry of ADVENTURE_EXPLORE_EVENTS) {
+      roll -= entry.weight || 1;
+      if (roll <= 0) {
+        ev = entry;
+        break;
+      }
+    }
+
+    const rank = char.masteries?.[ev.masteryId]?.rank || 0;
+    const tier = pickTierForRank(ev.tiers, rank);
+    processActionTags(this.state, char, [ev.triggerTag], tier.exp || 2);
+
+    const rewards = [];
+    if (tier.materialChance && Math.random() < tier.materialChance) {
+      const matPool = region?.gather_materials || ["mat_ancient_shard"];
+      const matId = matPool[Math.floor(Math.random() * matPool.length)];
+      const qty = tier.materialQty || 1;
+      if (!this.state.inventory) {
+        this.state.inventory = { equipment: [], materials: {}, affixShards: {}, keyItems: [] };
+      }
+      this.state.inventory.materials[matId] =
+        (this.state.inventory.materials[matId] || 0) + qty;
+      const mat = getMaterialById(matId);
+      rewards.push(`${mat ? mat.name : matId}×${qty}`);
+    }
+    if (tier.goldMult) {
+      const gold = Math.max(
+        4,
+        Math.round((spot?.recommended_lv || 1) * 2.5 * tier.goldMult)
+      );
+      this.state.gold += gold;
+      rewards.push(`+${gold} G`);
+    }
+    if (tier.contribGain && region?.id) {
+      addRegionContrib(this.state, region.id, tier.contribGain);
+      rewards.push(`貢献度+${tier.contribGain}`);
+    }
+
+    const body = tier.text.replace("{name}", char.name);
+    const rewardSuffix = rewards.length > 0 ? `（${rewards.join(" / ")}）` : "";
+    const msg = `${ev.icon} ${body}${rewardSuffix}`;
+    appendBattleLog(this.state, msg, "explore");
+    return msg;
+  }
+
+  /**
+   * 戦闘・魔法・上位複合熟練度に連動した道中の鍛錬フレーバーを実行する
+   * @returns {string}
+   */
+  _runCombatTrainingEvent() {
+    const party = this.state.party || [];
+    const char = party[Math.floor(Math.random() * party.length)];
+    if (!char) return "⚔️ 武器と呼吸を整え、次の遭遇に備えた。";
+
+    const matching = COMBAT_TRAINING_EVENTS.filter(
+      (ev) => (char.masteries?.[ev.masteryId]?.rank || 0) >= 1
+    );
+    const pool = matching.length > 0 ? matching : [COMBAT_TRAINING_EVENTS[0]];
+    const ev = pool[Math.floor(Math.random() * pool.length)];
+    processActionTags(this.state, char, ev.triggerTags, 2);
+
+    const template = ev.texts[Math.floor(Math.random() * ev.texts.length)];
+    const msg = `${ev.icon} ${template.replace("{name}", char.name)}`;
+    appendBattleLog(this.state, msg, "explore");
+    return msg;
   }
 
   /**
@@ -624,13 +774,23 @@ export class BattleEngine {
     if (this.phase === "waiting_command") return;
 
     if (this.phase === "victory_wait" || this.phase === "defeat_wait") {
-      this.startNewBattle();
+      this.startExploring();
+      this._scheduleNextTick();
+      return;
+    }
+
+    if (this.phase === "exploring") {
+      if (this.exploreStep < this.exploreTotalSteps) {
+        this._advanceExploreStep();
+      } else {
+        this.startNewBattle();
+      }
       this._scheduleNextTick();
       return;
     }
 
     if (this.phase !== "fighting") {
-      this.startNewBattle();
+      this.startExploring();
       this._scheduleNextTick();
       return;
     }
@@ -1610,7 +1770,6 @@ export class BattleEngine {
     });
 
     if (this.mode === "field") {
-      this._checkDiscoveryDrops(spot);
       saveState(this.state);
       return;
     }
@@ -1815,6 +1974,10 @@ export class BattleEngine {
       pendingActorId: this.pendingActorId,
       selectedTargetId: this.selectedTargetId,
       waitingCommand: this.phase === "waiting_command",
+      exploring: this.phase === "exploring",
+      exploreStep: this.exploreStep,
+      exploreTotalSteps: this.exploreTotalSteps,
+      lastExploreText: this.lastExploreText,
       potionsRemaining: this.dungeonContext?.potionsRef?.count ?? 0,
       dungeonSpot: this.dungeonContext?.spot || null,
       lastDiscovery: this.lastDiscovery,
