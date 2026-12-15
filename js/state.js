@@ -49,7 +49,7 @@ export function buildStarterEquipInstance(baseId) {
  */
 export function createInitialState() {
   return {
-    version: 6,
+    version: 7,
     currentRegionId: "arcadia",
     currentSpotId: "arcadia_highway_1",
     gold: 0,
@@ -69,7 +69,7 @@ export function createInitialState() {
       autoBattleRunning: true,
       battleSpeed: 1,
       baseTickMs: 2000,
-      spdDynamicInterval: true,
+      spdDynamicInterval: false,
       debugMode: false,
       autoSellMaxRarity: "none",
       controlMode: "auto" // auto | manual
@@ -170,7 +170,7 @@ function migrateState(state) {
   const merged = {
     ...base,
     ...state,
-    version: 6,
+    version: 7,
     unreadLootCount: state.unreadLootCount || 0,
     unlockedRegions: Array.from(unlockedRegionSet),
     unlockedSpots: Array.from(unlockedSet),
@@ -194,6 +194,10 @@ function migrateState(state) {
       keyItems: Array.isArray(state.inventory?.keyItems) ? state.inventory.keyItems : []
     }
   };
+
+  if ((state.version || 1) < 7 && !isSpdDynamicUnlocked(merged)) {
+    merged.settings.spdDynamicInterval = false;
+  }
 
   merged.party = merged.party.map((char) => {
     const jobId = char.jobId || "warrior";
@@ -305,6 +309,17 @@ export function getUnlockedSpeeds(state) {
     speeds.push(4);
   }
   return speeds;
+}
+
+/**
+ * 将来のやりこみ機能「SPD連動の戦闘間隔加速」が利用可能か判定する（デバッグONまたは専用秘宝所持）
+ * @param {object} state
+ * @returns {boolean}
+ */
+export function isSpdDynamicUnlocked(state) {
+  if (state?.settings?.debugMode) return true;
+  const keyItems = state?.inventory?.keyItems || [];
+  return keyItems.some((k) => k.id === "key_spd_accelerator");
 }
 
 /**

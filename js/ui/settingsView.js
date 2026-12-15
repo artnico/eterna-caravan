@@ -2,6 +2,8 @@
  * 設定・デバッグモードのオーバーレイモーダルビュー
  */
 
+import { isSpdDynamicUnlocked } from "../state.js";
+
 let lastSettingsFeedback = "";
 
 /**
@@ -14,7 +16,8 @@ let lastSettingsFeedback = "";
 export function renderSettingsModal(container, state, snapshot, handlers) {
   const settings = state.settings || {};
   const baseTickMs = settings.baseTickMs || 2000;
-  const spdDynamic = settings.spdDynamicInterval !== false;
+  const canUseSpdDynamic = isSpdDynamicUnlocked(state);
+  const spdDynamic = Boolean(settings.spdDynamicInterval);
   const debugMode = Boolean(settings.debugMode);
   const autoSell = settings.autoSellMaxRarity || "none";
   const delaySec = ((snapshot?.currentDelayMs || baseTickMs) / 1000).toFixed(2);
@@ -46,16 +49,6 @@ export function renderSettingsModal(container, state, snapshot, handlers) {
 
         <div class="setting-row">
           <div>
-            <strong>SPD連動の戦闘間隔可変</strong>
-            <div class="hint-text">パーティのSPDが上がるほど周回テンポが速くなります（現在 ${delaySec}秒 / SPD補正 ×${spdFactor.toFixed(2)}）</div>
-          </div>
-          <button type="button" class="btn btn-small toggle-btn ${spdDynamic ? "active" : ""}" id="btn-toggle-spd-dynamic">
-            ${spdDynamic ? "ON" : "OFF"}
-          </button>
-        </div>
-
-        <div class="setting-row">
-          <div>
             <strong>自動売却フィルター</strong>
             <div class="hint-text">指定レアリティ以下のドロップを自動売却</div>
           </div>
@@ -79,6 +72,22 @@ export function renderSettingsModal(container, state, snapshot, handlers) {
             ${debugMode ? "ON" : "OFF"}
           </button>
         </div>
+
+        ${
+          canUseSpdDynamic
+            ? `
+        <div class="setting-row" style="margin-top:8px;">
+          <div>
+            <strong>SPD連動の戦闘間隔加速（やりこみ試験）</strong>
+            <div class="hint-text">高SPD帯（50→100→200…）に応じて行動間隔が対数カーブで短縮（現在 ${delaySec}秒 / 補正 ×${spdFactor.toFixed(2)}）</div>
+          </div>
+          <button type="button" class="btn btn-small toggle-btn ${spdDynamic ? "active" : ""}" id="btn-toggle-spd-dynamic">
+            ${spdDynamic ? "ON" : "OFF"}
+          </button>
+        </div>
+        `
+            : ""
+        }
 
         ${
           debugMode
@@ -122,10 +131,13 @@ export function renderSettingsModal(container, state, snapshot, handlers) {
     handlers.onChangeBaseTickMs(Number(e.target.value));
   });
 
-  container.querySelector("#btn-toggle-spd-dynamic").addEventListener("click", () => {
-    lastSettingsFeedback = `SPD連動テンポを ${!spdDynamic ? "ON" : "OFF"} にしました。`;
-    handlers.onToggleSpdDynamic();
-  });
+  const spdToggleBtn = container.querySelector("#btn-toggle-spd-dynamic");
+  if (spdToggleBtn) {
+    spdToggleBtn.addEventListener("click", () => {
+      lastSettingsFeedback = `SPD連動加速を ${!spdDynamic ? "ON" : "OFF"} にしました。`;
+      handlers.onToggleSpdDynamic();
+    });
+  }
 
   container.querySelector("#setting-autosell").addEventListener("change", (e) => {
     lastSettingsFeedback = "自動売却フィルターを更新しました。";

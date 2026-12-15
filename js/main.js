@@ -204,7 +204,7 @@ const settingsHandlers = {
     refreshSettingsModal();
   },
   onToggleSpdDynamic: () => {
-    state.settings.spdDynamicInterval = state.settings.spdDynamicInterval === false;
+    state.settings.spdDynamicInterval = !state.settings.spdDynamicInterval;
     if (battleEngine) battleEngine.applySettings();
     refreshSettingsModal();
   },

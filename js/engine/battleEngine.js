@@ -12,6 +12,7 @@ import {
   getEquippedSkillIds,
   getRequiredExp,
   getUnlockedSpeeds,
+  isSpdDynamicUnlocked,
   appendBattleLog,
   saveState
 } from "../state.js";
@@ -1599,7 +1600,8 @@ export class BattleEngine {
    */
   _computeNextDelayMs(isTransition = false) {
     const baseMs = this.state.settings?.baseTickMs || 2000;
-    const spdDynamic = this.state.settings?.spdDynamicInterval !== false;
+    const spdDynamic =
+      isSpdDynamicUnlocked(this.state) && Boolean(this.state.settings?.spdDynamicInterval);
 
     const activeAllies = this.allies.filter((a) => a.hp > 0);
     const sampleAllies = activeAllies.length > 0 ? activeAllies : this.allies;
@@ -1614,9 +1616,11 @@ export class BattleEngine {
         this.state.party.length;
     }
 
-    const spdFactor = spdDynamic
-      ? Math.max(0.6, Math.min(1.25, 14 / Math.max(6, avgSpd)))
-      : 1.0;
+    let spdFactor = 1.0;
+    if (spdDynamic) {
+      const speedGain = Math.log10(1 + Math.max(0, avgSpd - 15) / 25) * 0.52;
+      spdFactor = Math.max(0.45, 1 / (1 + speedGain));
+    }
 
     const transitionMult = isTransition ? 1.15 : 1.0;
     const delayMs = Math.max(
