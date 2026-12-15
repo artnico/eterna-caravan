@@ -35,6 +35,7 @@ import {
   enhanceEquipment,
   rollReforgePreview,
   applyReforgePreview,
+  imprintAffixShard,
   craftRecipe,
   sellMaterialAtMarket,
   buyTownShopItem
@@ -183,8 +184,22 @@ const townHandlers = {
     renderCurrentTab(battleEngine.getSnapshot());
     return res;
   },
-  onEnhance: (uid, steps) => {
-    const res = enhanceEquipment(state, uid, steps, state.currentRegionId || "arcadia");
+  onEnhance: (uid, steps, options = {}) => {
+    const res = enhanceEquipment(
+      state,
+      uid,
+      steps,
+      state.currentRegionId || "arcadia",
+      options
+    );
+    if (res.ok && battleEngine) {
+      battleEngine.syncParty();
+    }
+    renderCurrentTab(battleEngine.getSnapshot());
+    return res;
+  },
+  onImprintShard: (uid, affixId) => {
+    const res = imprintAffixShard(state, uid, affixId);
     if (res.ok && battleEngine) {
       battleEngine.syncParty();
     }
@@ -338,16 +353,42 @@ const settingsHandlers = {
   },
   onDebugAddMaterials: () => {
     if (!state.inventory) {
-      state.inventory = { equipment: [], materials: {}, keyItems: [] };
+      state.inventory = { equipment: [], materials: {}, affixShards: {}, keyItems: [] };
     }
     for (const mat of MATERIALS) {
       state.inventory.materials[mat.id] = (state.inventory.materials[mat.id] || 0) + 10;
     }
-    appendBattleLog(state, "[DEBUG] 全12種類の素材を各 +10個 付与した。", "system");
+    appendBattleLog(state, `[DEBUG] 全${MATERIALS.length}種類の素材を各 +10個 付与した。`, "system");
     saveState(state);
     renderCurrentTab(battleEngine.getSnapshot());
     refreshSettingsModal();
-    return `全${MATERIALS.length}種類の素材を各 +10個 付与しました。`;
+    return `全${MATERIALS.length}種類の素材（保護石含む）を各 +10個 付与しました。`;
+  },
+  onDebugAddShards: () => {
+    if (!state.inventory) {
+      state.inventory = { equipment: [], materials: {}, affixShards: {}, keyItems: [] };
+    }
+    if (!state.inventory.affixShards) {
+      state.inventory.affixShards = {};
+    }
+    const sampleAffixes = [
+      "prefix_vampire",
+      "prefix_piercing",
+      "prefix_resonance",
+      "suffix_archmage",
+      "suffix_golden",
+      "suffix_giant_slayer"
+    ];
+    for (const afId of sampleAffixes) {
+      state.inventory.affixShards[afId] = (state.inventory.affixShards[afId] || 0) + 3;
+    }
+    state.inventory.materials.mat_protect_stone =
+      (state.inventory.materials.mat_protect_stone || 0) + 3;
+    appendBattleLog(state, "[DEBUG] アフィックス欠片6種×3＆星護の保護石×3を付与した。", "system");
+    saveState(state);
+    renderCurrentTab(battleEngine.getSnapshot());
+    refreshSettingsModal();
+    return "アフィックス欠片6種（各3個）と星護の保護石×3を付与しました。";
   },
   onDebugAddMasteryExp: (amount) => {
     for (const char of state.party) {

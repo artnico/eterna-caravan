@@ -100,6 +100,7 @@ export function renderSettingsModal(container, state, snapshot, handlers) {
             <button type="button" class="btn btn-small" id="dbg-drop-equip">ランダム装備生成</button>
             <button type="button" class="btn btn-small" id="dbg-drop-crest">クレスト生成</button>
             <button type="button" class="btn btn-small" id="dbg-add-materials">全素材 +10個</button>
+            <button type="button" class="btn btn-small" id="dbg-add-shards">欠片・保護石付与</button>
             <button type="button" class="btn btn-small" id="dbg-mastery-exp">熟練度 +50 EXP</button>
             <button type="button" class="btn btn-small" id="dbg-discover-dungeon">隠しダンジョン発見</button>
             <button type="button" class="btn btn-small" id="dbg-unlock-all-regions">全エリア解放</button>
@@ -175,6 +176,9 @@ export function renderSettingsModal(container, state, snapshot, handlers) {
     });
     container.querySelector("#dbg-add-materials").addEventListener("click", () => {
       lastSettingsFeedback = handlers.onDebugAddMaterials();
+    });
+    container.querySelector("#dbg-add-shards").addEventListener("click", () => {
+      lastSettingsFeedback = handlers.onDebugAddShards();
     });
     container.querySelector("#dbg-mastery-exp").addEventListener("click", () => {
       lastSettingsFeedback = handlers.onDebugAddMasteryExp(50);

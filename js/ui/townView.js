@@ -15,10 +15,12 @@ import {
   formatModifierLabelValue,
   formatEquipmentName,
   getItemById,
-  getMaterialById
+  getMaterialById,
+  getAffixById
 } from "../../data/items.js";
 import {
   ENHANCE_CONFIG,
+  SHARD_IMPRINT_CONFIG,
   getCraftRecipesByRegion,
   getTownShopByRegion
 } from "../../data/town.js";
@@ -27,6 +29,7 @@ import {
   findEquipmentRef,
   getMultiEnhancePlan,
   getReforgeCost,
+  getShardImprintInfo,
   getCraftRecipeStatus,
   getTradeCycle,
   getMaterialMarketInfo,
@@ -39,7 +42,25 @@ let activeTownSubTab = "guild"; // guild | forge | craft | market
 let forgeSourceFilter = "equipped"; // equipped | inventory
 let selectedForgeUid = null;
 let pendingReforge = null; // { before: object, preview: object }
+let useProtectStoneState = false;
 const mapExpandedState = new Map();
+
+/**
+ * アフィックスの効果プレビュー文字列を返す
+ * @param {object|undefined} affix
+ * @returns {string}
+ */
+function formatAffixEffectPreview(affix) {
+  if (!affix) return "";
+  const parts = [];
+  for (const [k, v] of Object.entries(affix.flat_stats || {})) {
+    parts.push(`${k}+${Array.isArray(v) ? `${v[0]}〜${v[1]}` : v}`);
+  }
+  for (const [k, v] of Object.entries(affix.modifiers || {})) {
+    parts.push(formatModifierLabelValue(k, Array.isArray(v) ? `${v[0]}〜${v[1]}` : v));
+  }
+  return parts.join(" / ");
+}
 
 /**
  * 装備の基礎ステータス要約文字列を返す
@@ -239,81 +260,117 @@ function renderForgeSubTab(state, region) {
       return parts.join(" + ");
     };
 
-    const previewDiffHtml = plan1.possible
-      ? Object.entries(plan1.nextStats || {})
-          .map(([k, nextVal]) => {
-            const curVal = item.stats?.[k] || 0;
-            return `<span class="chip">${k}: ${curVal} → <strong>${nextVal}</strong></span>`;
-          })
-          .join("")
-      : `<span class="badge">MAX (+${ENHANCE_CONFIG.maxLevel})</span>`;
+    const curLv = item.enhanceLevel || 0;
+    const isOvertuneStage = curLv >= ENHANCE_CONFIG.safeMaxLevel;
+    const previewDiffHtml = Object.entries(plan1.nextStats || {})
+      .map(([k, nextVal]) => {
+        const curVal = item.stats?.[k] || 0;
+        return `<span class="chip">${k}: ${curVal} → <strong>${nextVal}</strong></span>`;
+      })
+      .join("");
 
-    const hasPendingForThis =
-      pendingReforge && pendingReforge.preview?.uid === item.uid;
-
-    let reforgeSectionHtml = "";
-    if (hasPendingForThis) {
-      const before = pendingReforge.before;
-      const after = pendingReforge.preview;
-      const beforeMeta = RARITY_META[before.rarity] || RARITY_META.common;
-      const afterMeta = RARITY_META[after.rarity] || RARITY_META.common;
-      reforgeSectionHtml = `
-        <div class="reforge-compare">
-          <div class="breakdown-subhead">リフォージ結果の確認（採用すると上書きされます）</div>
-          <div class="compare-box">
-            <div class="compare-label">変更前（現在）</div>
-            <div class="equip-item-name rarity-${before.rarity}">[${beforeMeta.label}] ${formatEquipmentName(before)}</div>
-            <div class="equip-item-stats">${formatStatsLine(before.stats)}</div>
-            ${formatModsLine(before.modifiers) ? `<div class="equip-item-stats">${formatModsLine(before.modifiers)}</div>` : ""}
+    let enhanceSectionHtml = "";
+    if (!isOvertuneStage) {
+      enhanceSectionHtml = `
+        <div class="forge-subblock">
+          <div class="section-header-row">
+            <strong>通常強化（+1〜+10：成功率100%・破損なし）</strong>
+            <span class="hint-text">+5以降素材要</span>
           </div>
-          <div class="compare-box compare-after">
-            <div class="compare-label">変更後（候補）</div>
-            <div class="equip-item-name rarity-${after.rarity}">[${afterMeta.label}] ${formatEquipmentName(after)}</div>
-            <div class="equip-item-stats">${formatStatsLine(after.stats)}</div>
-            ${formatModsLine(after.modifiers) ? `<div class="equip-item-stats">${formatModsLine(after.modifiers)}</div>` : ""}
+          <div class="breakdown-chips" style="margin:5px 0;">${previewDiffHtml}</div>
+          <div class="forge-btn-row">
+            <button type="button" class="btn btn-small btn-primary btn-enhance" data-steps="1" ${plan1.canAfford ? "" : "disabled"}>
+              +1 強化 (${formatPlanCost(plan1)})
+            </button>
+            <button type="button" class="btn btn-small btn-recommend btn-enhance" data-steps="5" ${plan5.canAfford ? "" : "disabled"}>
+              +${plan5.actualSteps} 一括 (${formatPlanCost(plan5)})
+            </button>
           </div>
-          <div class="btn-group" style="margin-top:8px;">
-            <button type="button" class="btn btn-small btn-primary" id="btn-apply-reforge">✅ この結果を採用</button>
-            <button type="button" class="btn btn-small" id="btn-discard-reforge">↩ 元のまま残す</button>
-          </div>
+          ${plan1.possible && !plan1.canAfford ? `<div class="hint-text" style="color:var(--accent-red);margin-top:4px;">${plan1.reason}</div>` : ""}
         </div>
       `;
     } else {
-      const fullCost = getReforgeCost(item, "full", region.id);
-      const polishCost = getReforgeCost(item, "polish", region.id);
-      const primaryMat = getMaterialById(polishCost.materialId);
-      const matName = primaryMat ? primaryMat.name : polishCost.materialId;
-      const ownedMat = state.inventory?.materials?.[polishCost.materialId] || 0;
-      const canFull =
-        fullCost.allowed && (state.gold || 0) >= fullCost.gold && ownedMat >= fullCost.materialCount;
-      const canPolish =
-        polishCost.allowed &&
-        (state.gold || 0) >= polishCost.gold &&
-        ownedMat >= polishCost.materialCount;
+      const hasProtect = (plan1.protectOwned || 0) >= 1;
+      if (!hasProtect) useProtectStoneState = false;
+      const shardReturnCount = plan1.targetLevel >= 15 ? 2 : 1;
+      const affixReturnHint =
+        item.prefixId || item.suffixId
+          ? `破損時は付いていた銘の欠片を各${shardReturnCount}個入手（強化不可のクレスト等は素材還元）`
+          : "破損時は滞在国素材を還元";
 
-      reforgeSectionHtml = `
+      enhanceSectionHtml = `
+        <div class="overtune-box">
+          <div class="section-header-row">
+            <strong>⚡ オーバーチューン（+11以降・上限なし）</strong>
+            <span class="badge badge-danger">破損率 ${plan1.breakRatePct}%</span>
+          </div>
+          <p class="hint-text" style="margin:3px 0 5px;">${affixReturnHint}</p>
+          <div class="breakdown-chips" style="margin:5px 0;">${previewDiffHtml}</div>
+          <label class="protect-toggle ${hasProtect ? "" : "disabled"}">
+            <input type="checkbox" id="chk-protect-stone" ${useProtectStoneState && hasProtect ? "checked" : ""} ${hasProtect ? "" : "disabled"} />
+            <span>🛡 星護の保護石を使用（所持:${plan1.protectOwned || 0}個 / 失敗時のみ1個消費）</span>
+          </label>
+          <button
+            type="button"
+            class="btn btn-small ${useProtectStoneState && hasProtect ? "btn-primary" : "btn-danger"} btn-overtune"
+            style="width:100%;margin-top:6px;"
+            data-break-rate="${plan1.breakRatePct}"
+            ${plan1.canAfford ? "" : "disabled"}
+          >
+            ⚡ +${plan1.targetLevel} へオーバーチューン (${formatPlanCost(plan1)})
+          </button>
+          ${!plan1.canAfford ? `<div class="hint-text" style="color:var(--accent-red);margin-top:4px;">${plan1.reason}</div>` : ""}
+        </div>
+      `;
+    }
+
+    let shardImprintSectionHtml = "";
+    if (!hasPendingForThis && item.slot !== "crest") {
+      const shardEntries = Object.entries(state.inventory?.affixShards || {}).filter(
+        ([, cnt]) => cnt > 0
+      );
+      const shardRowsHtml =
+        shardEntries.length > 0
+          ? shardEntries
+              .map(([afId]) => {
+                const info = getShardImprintInfo(state, item.uid, afId);
+                if (!info.allowed) return "";
+                const typeLabel = info.affix.type === "prefix" ? "接頭" : "接尾";
+                const penaltyText =
+                  info.currentLevel > info.nextLevel
+                    ? `強化+${info.currentLevel}→+${info.nextLevel}`
+                    : "強化+0維持";
+                return `
+                  <div class="shard-row">
+                    <div class="shard-info">
+                      <div>
+                        <strong>💠 ${info.affix.name}の欠片</strong>
+                        <span class="badge badge-subtle">${typeLabel} ${info.ownedShards}/${info.requiredShards}</span>
+                      </div>
+                      <div class="hint-text" style="margin:2px 0 0;">${formatAffixEffectPreview(info.affix)}</div>
+                      <div class="hint-text" style="margin:1px 0 0;">費用:${info.goldCost}G ・ ${penaltyText}</div>
+                    </div>
+                    <button
+                      type="button"
+                      class="btn btn-mini btn-primary btn-imprint-shard"
+                      data-affix-id="${afId}"
+                      ${info.canImprint ? "" : "disabled"}
+                    >
+                      刻印
+                    </button>
+                  </div>
+                `;
+              })
+              .join("")
+          : `<p class="hint-text" style="margin:4px 0 0;">+11以降のオーバーチューンで装備が破損すると、付いていた接頭辞・接尾辞の欠片を入手できます。</p>`;
+
+      shardImprintSectionHtml = `
         <div class="forge-subblock">
           <div class="section-header-row">
-            <strong>リフォージ（強化値+${item.enhanceLevel || 0}は100%維持）</strong>
-            <span class="hint-text">${matName} 所持:${ownedMat}</span>
+            <strong>💠 欠片刻印（同種欠片${SHARD_IMPRINT_CONFIG.requiredShards}個で銘を移植）</strong>
+            <span class="hint-text">強化-${SHARD_IMPRINT_CONFIG.enhanceLevelPenalty}</span>
           </div>
-          <p class="hint-text" style="margin:3px 0 6px;">装備破壊・失敗ペナルティなし。結果を見て「採用／破棄」を選べます。</p>
-          <div class="reforge-btn-grid">
-            ${
-              fullCost.allowed
-                ? `
-              <button type="button" class="btn btn-small btn-reforge" data-reforge-mode="full" ${canFull ? "" : "disabled"}>
-                <div><strong>🎲 全OP再抽選</strong></div>
-                <div class="hint-text" style="margin:0;">${fullCost.gold} G + ${matName}×${fullCost.materialCount}${item.rarity === "common" ? "（マジック昇格）" : ""}</div>
-              </button>
-            `
-                : `<div class="hint-text" style="margin:0;">※ クレストは銘がないため数値再研磨のみ対応</div>`
-            }
-            <button type="button" class="btn btn-small btn-reforge" data-reforge-mode="polish" ${canPolish ? "" : "disabled"}>
-              <div><strong>💎 数値再研磨</strong></div>
-              <div class="hint-text" style="margin:0;">${polishCost.gold} G + ${matName}×${polishCost.materialCount}（銘・OP維持）</div>
-            </button>
-          </div>
+          <div class="shard-list">${shardRowsHtml}</div>
         </div>
       `;
     }
@@ -322,30 +379,15 @@ function renderForgeSubTab(state, region) {
       <section class="card">
         <div class="section-header-row">
           <span class="equip-item-name rarity-${item.rarity}">[${rMeta.label}] ${formatEquipmentName(item)}</span>
-          <span class="badge badge-subtle">Lv.+${item.enhanceLevel || 0} / ${ENHANCE_CONFIG.maxLevel}</span>
+          <span class="badge ${isOvertuneStage ? "badge-boom" : "badge-subtle"}">Lv.+${curLv}</span>
         </div>
         <div class="equip-item-stats" style="margin-top:4px;">基礎：${formatStatsLine(item.stats)}</div>
         ${modsLine ? `<div class="equip-item-stats">OP：${modsLine}</div>` : ""}
         ${item.unique_effect?.description ? `<div class="equip-unique-desc">✦ ${item.unique_effect.description}</div>` : ""}
 
-        <div class="forge-subblock">
-          <div class="section-header-row">
-            <strong>装備強化（+1〜+99・失敗なし）</strong>
-            <span class="hint-text">10以降5の倍数のみ素材要</span>
-          </div>
-          <div class="breakdown-chips" style="margin:5px 0;">${previewDiffHtml}</div>
-          <div class="forge-btn-row">
-            <button type="button" class="btn btn-small btn-primary btn-enhance" data-steps="1" ${plan1.canAfford ? "" : "disabled"}>
-              +1 強化 (${formatPlanCost(plan1)})
-            </button>
-            <button type="button" class="btn btn-small btn-recommend btn-enhance" data-steps="5" ${plan5.canAfford ? "" : "disabled"}>
-              +5 一括 (${formatPlanCost(plan5)})
-            </button>
-          </div>
-          ${plan1.possible && !plan1.canAfford ? `<div class="hint-text" style="color:var(--accent-red);margin-top:4px;">${plan1.reason}</div>` : ""}
-        </div>
-
+        ${enhanceSectionHtml}
         ${reforgeSectionHtml}
+        ${shardImprintSectionHtml}
       </section>
     `;
   }
@@ -414,7 +456,11 @@ function renderCraftSubTab(state, region) {
                 <div class="section-header-row">
                   <div>
                     <strong>${recipe.name}</strong>
-                    ${rMeta ? `<span class="badge badge-subtle rarity-${recipe.rarity}">${rMeta.label}確定</span>` : `<span class="badge">秘宝</span>`}
+                    ${
+                      rMeta
+                        ? `<span class="badge badge-subtle rarity-${recipe.rarity}">${rMeta.label}確定</span>`
+                        : `<span class="badge">${recipe.outputType === "keyItem" ? "秘宝" : "希少品"}</span>`
+                    }
                   </div>
                   ${actionHtml}
                 </div>
@@ -451,7 +497,9 @@ function renderMarketSubTab(state, region) {
   const cycle = getTradeCycle(state);
   const battlesToNext = 10 - ((state.battleCount || 0) % 10);
   const materialsMap = state.inventory?.materials || {};
-  const ownedEntries = Object.entries(materialsMap).filter(([, cnt]) => cnt > 0);
+  const ownedEntries = Object.entries(materialsMap).filter(
+    ([matId, cnt]) => cnt > 0 && !getMaterialById(matId)?.is_protect_item
+  );
 
   const sellRowsHtml =
     ownedEntries.length > 0
@@ -655,7 +703,43 @@ export function renderTownView(container, state, handlers = {}) {
   for (const btn of container.querySelectorAll(".btn-enhance")) {
     btn.addEventListener("click", () => {
       if (handlers.onEnhance && selectedForgeUid) {
-        const res = handlers.onEnhance(selectedForgeUid, Number(btn.dataset.steps));
+        const res = handlers.onEnhance(selectedForgeUid, Number(btn.dataset.steps), {});
+        lastTownFeedback = res?.message || "";
+      }
+    });
+  }
+  const protectChk = container.querySelector("#chk-protect-stone");
+  if (protectChk) {
+    protectChk.addEventListener("change", (e) => {
+      useProtectStoneState = e.target.checked;
+    });
+  }
+  for (const btn of container.querySelectorAll(".btn-overtune")) {
+    btn.addEventListener("click", () => {
+      if (!handlers.onEnhance || !selectedForgeUid) return;
+      const ref = findEquipmentRef(state, selectedForgeUid);
+      const protectOwned =
+        state.inventory?.materials?.[ENHANCE_CONFIG.protectMaterialId] || 0;
+      const useProtect = useProtectStoneState && protectOwned >= 1;
+      if (!useProtect) {
+        const itemName = ref ? formatEquipmentName(ref.item) : "選択中の装備";
+        const ok = window.confirm(
+          `破損率 ${btn.dataset.breakRate}% で『${itemName}』が破損する可能性があります（破損時はアフィックス欠片へ変化）。\n保護石なしでオーバーチューンを実行しますか？`
+        );
+        if (!ok) return;
+      }
+      const res = handlers.onEnhance(selectedForgeUid, 1, { useProtectStone: useProtect });
+      if (res?.broken) {
+        selectedForgeUid = null;
+        pendingReforge = null;
+      }
+      lastTownFeedback = res?.message || "";
+    });
+  }
+  for (const btn of container.querySelectorAll(".btn-imprint-shard")) {
+    btn.addEventListener("click", () => {
+      if (handlers.onImprintShard && selectedForgeUid) {
+        const res = handlers.onImprintShard(selectedForgeUid, btn.dataset.affixId);
         lastTownFeedback = res?.message || "";
       }
     });

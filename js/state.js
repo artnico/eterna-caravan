@@ -87,6 +87,7 @@ export function createInitialState() {
         buildStarterEquipInstance("staff_oak")
       ].filter(Boolean),
       materials: {},
+      affixShards: {},
       keyItems: []
     },
     party: [
@@ -201,6 +202,7 @@ function migrateState(state) {
           }))
         : base.inventory.equipment,
       materials: state.inventory?.materials || {},
+      affixShards: state.inventory?.affixShards ? { ...state.inventory.affixShards } : {},
       keyItems: Array.isArray(state.inventory?.keyItems) ? state.inventory.keyItems : []
     }
   };

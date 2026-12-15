@@ -1691,6 +1691,15 @@ export const MATERIALS = [
     origin_region: "aeterna",
     is_specialty: true,
     description: "空中浮遊遺跡エテルナに漂う、世界の根源魔力を宿した最高位結晶。"
+  },
+  {
+    id: "mat_protect_stone",
+    name: "星護の保護石",
+    base_price: 500,
+    origin_region: "aeterna",
+    is_specialty: false,
+    is_protect_item: true,
+    description: "オーバーチューン（+11以降）失敗時の装備破損を防ぐ希少な星結晶（失敗時のみ1個消費）。"
   }
 ];
 

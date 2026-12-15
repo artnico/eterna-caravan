@@ -1823,3 +1823,58 @@ body {
   color: #ffb382;
   border: 1px solid rgba(255, 130, 67, 0.55);
 }
+
+.badge-danger {
+  background-color: rgba(255, 107, 107, 0.2);
+  color: #ff9c9c;
+  border: 1px solid rgba(255, 107, 107, 0.55);
+}
+
+.overtune-box {
+  margin-top: 10px;
+  padding: 9px;
+  border-radius: 8px;
+  border: 1px solid rgba(255, 107, 107, 0.6);
+  background-color: rgba(255, 107, 107, 0.08);
+}
+
+.protect-toggle {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: 6px;
+  padding: 5px 7px;
+  border-radius: 6px;
+  background-color: rgba(74, 158, 255, 0.1);
+  border: 1px solid rgba(74, 158, 255, 0.35);
+  font-size: 11px;
+  cursor: pointer;
+}
+
+.protect-toggle.disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+.shard-list {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  margin-top: 6px;
+}
+
+.shard-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 6px 8px;
+  border-radius: 7px;
+  border: 1px solid var(--border-color);
+  background-color: var(--bg-card-sub);
+}
+
+.shard-info {
+  min-width: 0;
+  flex: 1;
+}

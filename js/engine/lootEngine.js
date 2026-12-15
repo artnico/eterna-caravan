@@ -334,7 +334,10 @@ export function rollEquipmentDrop(regionId, enemyLevel, options = 0) {
  */
 export function processBattleLoot(state, defeatedEnemies, spot, partyBonus) {
   if (!state.inventory) {
-    state.inventory = { equipment: [], materials: {}, keyItems: [] };
+    state.inventory = { equipment: [], materials: {}, affixShards: {}, keyItems: [] };
+  }
+  if (!state.inventory.affixShards) {
+    state.inventory.affixShards = {};
   }
   const regionId = state.currentRegionId || "arcadia";
   const dropRateMult = 1 + (partyBonus?.dropRatePct || 0) / 100;
@@ -361,6 +364,20 @@ export function processBattleLoot(state, defeatedEnemies, spot, partyBonus) {
           processActionTags(state, char, ["adventure:gather"], 3);
         }
       }
+    }
+
+    // 1.5. 希少アイテム『星護の保護石』ドロップ判定（ボス高確率・通常敵低確率）
+    const protectChance = enemy.isBoss
+      ? Math.min(0.6, 0.25 * dropRateMult + rareMatBonus)
+      : Math.min(0.05, 0.006 * dropRateMult);
+    if (Math.random() < protectChance) {
+      state.inventory.materials.mat_protect_stone =
+        (state.inventory.materials.mat_protect_stone || 0) + 1;
+      appendBattleLog(
+        state,
+        `🛡 希少アイテム【星護の保護石】を手に入れた！`,
+        "loot"
+      );
     }
 
     // 2. 装備ドロップ判定

@@ -1,5 +1,5 @@
 /**
- * 鍛冶・魔導工房（強化＋99・リフォージ）、ご当地クラフト、交易所・ご当地ショップのマスターデータ
+ * 鍛冶・魔導工房（通常強化+1〜+10／オーバーチューン+11〜上限なし／リフォージ／欠片刻印）、ご当地クラフト、交易所・ご当地ショップのマスターデータ
  */
 
 export const REGION_ORDER = [
@@ -12,11 +12,13 @@ export const REGION_ORDER = [
 ];
 
 /**
- * 装備強化（+1 〜 +99）のルール設定
+ * 装備強化（+1〜+10 安全強化 / +11〜 上限なしオーバーチューン）のルール設定
  */
 export const ENHANCE_CONFIG = {
-  maxLevel: 99,
-  statPctPerLevel: 0.06,
+  safeMaxLevel: 10,
+  maxLevel: null, // 上限なし
+  safeStatPctPerLevel: 0.06,
+  overtuneStatPctPerLevel: 0.1,
   flatBonusPerLevel: {
     HP: 2.0,
     MP: 1.0,
@@ -28,15 +30,33 @@ export const ENHANCE_CONFIG = {
     TEC: 0.35,
     LUK: 0.35
   },
+  overtuneFlatMult: 1.6,
   rarityCostMult: {
-    common: 0.8,
+    common: 0.85,
     magic: 1.0,
-    rare: 1.25,
-    epic: 1.6,
-    legendary: 2.0
+    rare: 1.3,
+    epic: 1.7,
+    legendary: 2.2
   },
-  milestoneInterval: 5,
-  milestoneMinLevel: 10
+  overtuneBaseBreakPct: 10,
+  overtuneBreakStepPct: 5,
+  overtuneMaxBreakPct: 90,
+  protectMaterialId: "mat_protect_stone"
+};
+
+/**
+ * アフィックス欠片刻印（付け替え）のコスト設定
+ */
+export const SHARD_IMPRINT_CONFIG = {
+  requiredShards: 3,
+  enhanceLevelPenalty: 3,
+  goldByRarity: {
+    common: 120,
+    magic: 220,
+    rare: 400,
+    epic: 700,
+    legendary: 1200
+  }
 };
 
 /**
@@ -316,6 +336,21 @@ export const CRAFT_RECIPES = [
       { materialId: "mat_steam_core", count: 2 }
     ]
   },
+  {
+    id: "recipe_protect_stone",
+    regionId: "nornheim",
+    name: "星護の保護石（精製）",
+    description: "オーバーチューン失敗時の装備破損を1回防ぐ保護結晶を精製する。",
+    requiredTownRank: 3,
+    outputType: "material",
+    materialId: "mat_protect_stone",
+    quantity: 1,
+    goldCost: 900,
+    materials: [
+      { materialId: "mat_eternal_ice", count: 2 },
+      { materialId: "mat_steam_core", count: 2 }
+    ]
+  },
 
   // === 6. 空中浮遊遺跡エテルナ ===
   {
@@ -553,6 +588,18 @@ export const TOWN_SHOP_STOCK = [
     price: 780,
     requiredTownRank: 3
   },
+  {
+    id: "shop_zahar_protect",
+    regionId: "zahar",
+    name: "星護の保護石（希少入荷）",
+    description: "オーバーチューン（+11以降）失敗時の装備破損を防ぐ希少結晶。",
+    type: "material",
+    materialId: "mat_protect_stone",
+    quantity: 1,
+    price: 1200,
+    requiredTownRank: 4,
+    stockPerCycle: 1
+  },
 
   // === 5. ノルンヘイム ===
   {
@@ -644,6 +691,18 @@ export const TOWN_SHOP_STOCK = [
     baseItemId: "head_astral_circlet",
     price: 1850,
     requiredTownRank: 3
+  },
+  {
+    id: "shop_aeterna_protect",
+    regionId: "aeterna",
+    name: "星護の保護石（星辰精製）",
+    description: "オーバーチューン（+11以降）失敗時の装備破損を防ぐ希少結晶。",
+    type: "material",
+    materialId: "mat_protect_stone",
+    quantity: 1,
+    price: 1100,
+    requiredTownRank: 3,
+    stockPerCycle: 1
   }
 ];
 

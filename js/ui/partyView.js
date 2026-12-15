@@ -9,7 +9,8 @@ import {
   RARITY_META,
   formatModifierLabelValue,
   formatEquipmentName,
-  getMaterialById
+  getMaterialById,
+  getAffixById
 } from "../../data/items.js";
 import { getSkillById, ELEMENT_LABELS } from "../../data/skills.js";
 import { STAT_KEYS, calculateCharacterStats, getRequiredExp } from "../state.js";
@@ -674,7 +675,10 @@ function renderInventorySection(state, selectedChar) {
     `;
   } else if (activeInventoryTab === "materials") {
     const entries = Object.entries(materials).filter(([, count]) => count > 0);
-    bodyHtml =
+    const shardEntries = Object.entries(state.inventory?.affixShards || {}).filter(
+      ([, count]) => count > 0
+    );
+    const matListHtml =
       entries.length > 0
         ? `<div class="inv-list">${entries
             .map(([matId, count]) => {
@@ -691,6 +695,28 @@ function renderInventorySection(state, selectedChar) {
             })
             .join("")}</div>`
         : `<p class="hint-text">まだ素材を持っていません。自動周回で敵を倒すとドロップします。</p>`;
+
+    const shardListHtml =
+      shardEntries.length > 0
+        ? `
+          <h3 class="sub-heading" style="margin-top:12px;">アフィックス欠片（3個で銘の移植可）</h3>
+          <div class="inv-list">${shardEntries
+            .map(([afId, count]) => {
+              const af = getAffixById(afId);
+              const typeLabel = af?.type === "prefix" ? "接頭辞" : "接尾辞";
+              return `
+                <div class="inv-item-card">
+                  <div class="inv-item-top">
+                    <strong>💠 ${af ? af.name : afId}の欠片</strong>
+                    <span class="badge ${count >= 3 ? "" : "badge-subtle"}">${typeLabel} × ${count}</span>
+                  </div>
+                </div>
+              `;
+            })
+            .join("")}</div>`
+        : "";
+
+    bodyHtml = matListHtml + shardListHtml;
   } else {
     bodyHtml =
       keyItems.length > 0

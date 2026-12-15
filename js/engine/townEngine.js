@@ -16,6 +16,7 @@ import {
   REGION_ORDER,
   ENHANCE_CONFIG,
   REFORGE_CONFIG,
+  SHARD_IMPRINT_CONFIG,
   getCraftRecipeById,
   getTownShopItemById
 } from "../../data/town.js";
@@ -83,13 +84,29 @@ export function findEquipmentRef(state, uid) {
 }
 
 /**
- * 未強化の個体値ステータスと強化レベルから強化後ステータスを算出する
+ * オーバーチューン（+11以降）挑戦時の破損確率（%）を返す
+ * @param {number} nextLevel
+ * @returns {number}
+ */
+export function getOvertuneBreakRatePct(nextLevel) {
+  if (nextLevel <= ENHANCE_CONFIG.safeMaxLevel) return 0;
+  return Math.min(
+    ENHANCE_CONFIG.overtuneMaxBreakPct,
+    ENHANCE_CONFIG.overtuneBaseBreakPct +
+      (nextLevel - (ENHANCE_CONFIG.safeMaxLevel + 1)) * ENHANCE_CONFIG.overtuneBreakStepPct
+  );
+}
+
+/**
+ * 未強化の個体値ステータスと強化レベルから強化後ステータスを算出する（+1〜+10安全帯、+11〜オーバーチューン帯・上限なし）
  * @param {Record<string, number>} baseRolledStats
  * @param {number} enhanceLevel
  * @returns {Record<string, number>}
  */
 export function computeStatsForEnhanceLevel(baseRolledStats, enhanceLevel) {
-  const lv = Math.max(0, Math.min(ENHANCE_CONFIG.maxLevel, enhanceLevel || 0));
+  const lv = Math.max(0, enhanceLevel || 0);
+  const safeLv = Math.min(ENHANCE_CONFIG.safeMaxLevel, lv);
+  const otLv = Math.max(0, lv - ENHANCE_CONFIG.safeMaxLevel);
   const out = {};
   for (const [statKey, rawVal] of Object.entries(baseRolledStats || {})) {
     const baseVal = Number(rawVal) || 0;
@@ -97,9 +114,15 @@ export function computeStatsForEnhanceLevel(baseRolledStats, enhanceLevel) {
       out[statKey] = baseVal;
       continue;
     }
-    const pctGain = Math.round(baseVal * lv * ENHANCE_CONFIG.statPctPerLevel);
+    const pctGain = Math.round(
+      baseVal *
+        (safeLv * ENHANCE_CONFIG.safeStatPctPerLevel +
+          otLv * ENHANCE_CONFIG.overtuneStatPctPerLevel)
+    );
     const flatRate = ENHANCE_CONFIG.flatBonusPerLevel[statKey] || 0.35;
-    const flatGain = Math.floor(lv * flatRate);
+    const flatGain = Math.floor(
+      safeLv * flatRate + otLv * flatRate * ENHANCE_CONFIG.overtuneFlatMult
+    );
     out[statKey] = baseVal + Math.max(1, pctGain + flatGain);
   }
   return out;
@@ -129,7 +152,7 @@ function getRegionPrimaryMaterialId(regionId) {
 }
 
 /**
- * 指定レベル（nextLevel）へ1段階強化する際のコストを返す
+ * 指定レベル（nextLevel）へ1段階強化する際のコストを返す（重めコスト設定・+5以降素材要求）
  * @param {object} item
  * @param {number} nextLevel
  * @param {string} regionId
@@ -137,22 +160,30 @@ function getRegionPrimaryMaterialId(regionId) {
  */
 export function getEnhanceStepCost(item, nextLevel, regionId) {
   const rarityMult = ENHANCE_CONFIG.rarityCostMult[item?.rarity] || 1.0;
-  const baseGold = 18 + nextLevel * 12 + Math.floor(Math.pow(nextLevel, 1.35) * 2.5);
-  const gold = Math.max(15, Math.round(baseGold * rarityMult));
+  let gold = 0;
+  let materialCount = 0;
 
-  const isMilestone =
-    nextLevel >= ENHANCE_CONFIG.milestoneMinLevel &&
-    nextLevel % ENHANCE_CONFIG.milestoneInterval === 0;
+  if (nextLevel <= ENHANCE_CONFIG.safeMaxLevel) {
+    const baseGold = 45 + nextLevel * 38 + Math.floor(Math.pow(nextLevel, 1.55) * 8);
+    gold = Math.max(40, Math.round(baseGold * rarityMult));
+    if (nextLevel >= 5) {
+      materialCount = nextLevel >= 8 ? 2 : 1;
+    }
+  } else {
+    const baseGold = 45 + nextLevel * 55 + Math.floor(Math.pow(nextLevel, 1.65) * 12);
+    gold = Math.max(80, Math.round(baseGold * rarityMult));
+    materialCount = 2 + Math.floor((nextLevel - ENHANCE_CONFIG.safeMaxLevel) / 3);
+  }
 
   return {
     gold,
-    materialId: isMilestone ? getRegionPrimaryMaterialId(regionId) : null,
-    materialCount: isMilestone ? 1 + Math.floor(nextLevel / 25) : 0
+    materialId: materialCount > 0 ? getRegionPrimaryMaterialId(regionId) : null,
+    materialCount
   };
 }
 
 /**
- * 指定回数（+1 / +5）の強化プランとプレビュー情報を算出する
+ * 指定回数（通常+1/+5、オーバーチューンは+1のみ）の強化プランとプレビュー情報を算出する
  * @param {object} state
  * @param {string} uid
  * @param {number} steps
@@ -166,14 +197,19 @@ export function getMultiEnhancePlan(state, uid, steps, regionId) {
   }
   const item = ref.item;
   const curLv = item.enhanceLevel || 0;
-  const actualSteps = Math.max(0, Math.min(steps, ENHANCE_CONFIG.maxLevel - curLv));
+  const isOvertune = curLv >= ENHANCE_CONFIG.safeMaxLevel;
+  const actualSteps = isOvertune
+    ? 1
+    : Math.max(0, Math.min(steps, ENHANCE_CONFIG.safeMaxLevel - curLv));
+
   if (actualSteps <= 0) {
     return {
       possible: false,
       canAfford: false,
+      isOvertune,
       currentLevel: curLv,
       targetLevel: curLv,
-      reason: `最大強化値（+${ENHANCE_CONFIG.maxLevel}）に到達しています。`
+      reason: "強化対象レベルに達しています。"
     };
   }
 
@@ -201,10 +237,15 @@ export function getMultiEnhancePlan(state, uid, steps, regionId) {
 
   const targetLevel = curLv + actualSteps;
   const nextStats = computeStatsForEnhanceLevel(item.baseRolledStats, targetLevel);
+  const breakRatePct = isOvertune ? getOvertuneBreakRatePct(targetLevel) : 0;
+  const protectOwned = state.inventory?.materials?.[ENHANCE_CONFIG.protectMaterialId] || 0;
 
   return {
     possible: true,
     canAfford: missing.length === 0,
+    isOvertune,
+    breakRatePct,
+    protectOwned,
     actualSteps,
     currentLevel: curLv,
     targetLevel,
@@ -216,14 +257,15 @@ export function getMultiEnhancePlan(state, uid, steps, regionId) {
 }
 
 /**
- * 装備を強化する（破壊・ロスト・強化値低下なし）
+ * 装備を強化またはオーバーチューンする（+1〜+10は安全、+11以降は破損確率あり・保護石回避可・破損時はアフィックス欠片を還元）
  * @param {object} state
  * @param {string} uid
  * @param {number} steps
  * @param {string} regionId
- * @returns {{ ok: boolean, message: string, item?: object }}
+ * @param {{ useProtectStone?: boolean }} [options]
+ * @returns {{ ok: boolean, broken?: boolean, protected?: boolean, message: string, item?: object, gainedShards?: Array }}
  */
-export function enhanceEquipment(state, uid, steps, regionId) {
+export function enhanceEquipment(state, uid, steps, regionId, options = {}) {
   const ref = findEquipmentRef(state, uid);
   if (!ref) return { ok: false, message: "対象の装備が見つかりません。" };
 
@@ -231,9 +273,19 @@ export function enhanceEquipment(state, uid, steps, regionId) {
   if (!plan.possible) return { ok: false, message: plan.reason };
   if (!plan.canAfford) return { ok: false, message: plan.reason };
 
+  const useProtectStone = Boolean(options?.useProtectStone);
+  const protectMatId = ENHANCE_CONFIG.protectMaterialId;
+  const ownedProtect = state.inventory?.materials?.[protectMatId] || 0;
+  if (plan.isOvertune && useProtectStone && ownedProtect < 1) {
+    return { ok: false, message: "星護の保護石が不足しています。" };
+  }
+
   state.gold -= plan.totalGold;
   if (!state.inventory) {
-    state.inventory = { equipment: [], materials: {}, keyItems: [] };
+    state.inventory = { equipment: [], materials: {}, affixShards: {}, keyItems: [] };
+  }
+  if (!state.inventory.affixShards) {
+    state.inventory.affixShards = {};
   }
   for (const [matId, req] of Object.entries(plan.materialsNeeded)) {
     state.inventory.materials[matId] = Math.max(
@@ -243,6 +295,69 @@ export function enhanceEquipment(state, uid, steps, regionId) {
   }
 
   const item = ref.item;
+
+  // +11以降のオーバーチューン破損判定
+  if (plan.isOvertune && Math.random() * 100 < plan.breakRatePct) {
+    if (useProtectStone && ownedProtect >= 1) {
+      state.inventory.materials[protectMatId] = Math.max(0, ownedProtect - 1);
+      for (const char of state.party || []) {
+        processActionTags(state, char, ["adventure:appraise"], 3);
+      }
+      addRegionContrib(state, regionId, 1);
+      const msg = `🛡 オーバーチューン失敗…しかし【星護の保護石】が砕けて『${formatEquipmentName(item)}』の破損を防いだ！（強化値維持）`;
+      appendBattleLog(state, msg, "system");
+      saveState(state);
+      return { ok: true, broken: false, protected: true, item, message: msg };
+    }
+
+    // 破損：装備を削除し、付いていた接頭辞・接尾辞の両方の欠片を入手（案A）
+    const origName = formatEquipmentName(item);
+    if (ref.location === "equipped") {
+      const owner = (state.party || []).find((c) => c.id === ref.charId);
+      if (owner && owner.equipment) {
+        owner.equipment[ref.slotId] = null;
+      }
+    } else if (ref.location === "inventory") {
+      state.inventory.equipment.splice(ref.index, 1);
+    }
+
+    const shardYield = plan.targetLevel >= 15 ? 2 : 1;
+    const gainedShards = [];
+    if (item.prefixId) {
+      state.inventory.affixShards[item.prefixId] =
+        (state.inventory.affixShards[item.prefixId] || 0) + shardYield;
+      const af = getAffixById(item.prefixId);
+      gainedShards.push(`${af ? af.name : item.prefixId}の欠片×${shardYield}`);
+    }
+    if (item.suffixId) {
+      state.inventory.affixShards[item.suffixId] =
+        (state.inventory.affixShards[item.suffixId] || 0) + shardYield;
+      const af = getAffixById(item.suffixId);
+      gainedShards.push(`${af ? af.name : item.suffixId}の欠片×${shardYield}`);
+    }
+
+    let gainText = gainedShards.join(" / ");
+    if (gainedShards.length === 0) {
+      const fallbackMatId = getRegionPrimaryMaterialId(regionId);
+      const fallbackCount = item.slot === "crest" ? 5 : 3;
+      state.inventory.materials[fallbackMatId] =
+        (state.inventory.materials[fallbackMatId] || 0) + fallbackCount;
+      const matDef = getMaterialById(fallbackMatId);
+      gainText = `${matDef ? matDef.name : fallbackMatId}×${fallbackCount}`;
+    }
+
+    for (const char of state.party || []) {
+      processActionTags(state, char, ["adventure:appraise"], 4);
+    }
+    addRegionContrib(state, regionId, 2);
+
+    const msg = `💥 オーバーチューン失敗！『${origName}』は砕け散り、${gainText} を入手した！`;
+    appendBattleLog(state, msg, "warning");
+    saveState(state);
+    return { ok: true, broken: true, gainedShards, message: msg };
+  }
+
+  // 強化成功
   const baseDef = getItemById(item.baseId);
   item.enhanceLevel = plan.targetLevel;
   item.stats = plan.nextStats;
@@ -253,11 +368,13 @@ export function enhanceEquipment(state, uid, steps, regionId) {
   }
   addRegionContrib(state, regionId, plan.actualSteps);
 
-  const msg = `🔨 『${formatEquipmentName(item)}』へ強化した！（失敗なし）`;
-  appendBattleLog(state, msg, "system");
+  const msg = plan.isOvertune
+    ? `⚡ オーバーチューン成功！『${formatEquipmentName(item)}』へ覚醒した！`
+    : `🔨 『${formatEquipmentName(item)}』へ強化した！`;
+  appendBattleLog(state, msg, plan.isOvertune ? "loot" : "system");
   saveState(state);
 
-  return { ok: true, message: msg, item };
+  return { ok: true, broken: false, message: msg, item };
 }
 
 /**
@@ -459,6 +576,174 @@ export function applyReforgePreview(state, preview) {
 }
 
 /**
+ * アフィックス欠片刻印（付け替え）の条件と結果を事前計算する
+ * @param {object} state
+ * @param {string} uid
+ * @param {string} affixId
+ * @returns {object}
+ */
+export function getShardImprintInfo(state, uid, affixId) {
+  const ref = findEquipmentRef(state, uid);
+  const affix = getAffixById(affixId);
+  if (!ref || !affix) {
+    return { allowed: false, canImprint: false, reason: "装備または欠片が見つかりません。" };
+  }
+  const item = ref.item;
+  if (item.slot === "crest") {
+    return {
+      allowed: false,
+      canImprint: false,
+      reason: "クレストにはアフィックス欠片を刻印できません。"
+    };
+  }
+
+  const requiredShards = SHARD_IMPRINT_CONFIG.requiredShards;
+  const ownedShards = state.inventory?.affixShards?.[affixId] || 0;
+  const goldCost = SHARD_IMPRINT_CONFIG.goldByRarity[item.rarity] || 200;
+  const curLv = item.enhanceLevel || 0;
+  const nextLevel = Math.max(0, curLv - SHARD_IMPRINT_CONFIG.enhanceLevelPenalty);
+
+  const nextPrefixId = affix.type === "prefix" ? affix.id : item.prefixId;
+  const nextSuffixId = affix.type === "suffix" ? affix.id : item.suffixId;
+  let nextRarity = item.rarity;
+  if (nextRarity === "common" && (nextPrefixId || nextSuffixId)) {
+    nextRarity = "magic";
+  }
+  if (nextRarity === "magic" && nextPrefixId && nextSuffixId) {
+    nextRarity = "rare";
+  }
+
+  const missing = [];
+  if (ownedShards < requiredShards) {
+    missing.push(`欠片×${requiredShards - ownedShards}`);
+  }
+  if ((state.gold || 0) < goldCost) {
+    missing.push(`${goldCost.toLocaleString()} G`);
+  }
+
+  return {
+    allowed: true,
+    canImprint: missing.length === 0,
+    affix,
+    requiredShards,
+    ownedShards,
+    goldCost,
+    currentLevel: curLv,
+    nextLevel,
+    nextPrefixId,
+    nextSuffixId,
+    nextRarity,
+    reason: missing.length > 0 ? `不足：${missing.join(" / ")}` : ""
+  };
+}
+
+/**
+ * 同一アフィックス欠片を消費して対象装備の接頭辞または接尾辞を付け替える（強化値は数段階低下）
+ * @param {object} state
+ * @param {string} uid
+ * @param {string} affixId
+ * @returns {{ ok: boolean, message: string, item?: object }}
+ */
+export function imprintAffixShard(state, uid, affixId) {
+  const ref = findEquipmentRef(state, uid);
+  if (!ref) return { ok: false, message: "対象の装備が見つかりません。" };
+  const info = getShardImprintInfo(state, uid, affixId);
+  if (!info.allowed || !info.canImprint) {
+    return { ok: false, message: info.reason || "刻印を実行できません。" };
+  }
+
+  const item = ref.item;
+  const baseDef = getItemById(item.baseId);
+  if (!baseDef) return { ok: false, message: "ベース装備データが見つかりません。" };
+
+  state.gold -= info.goldCost;
+  state.inventory.affixShards[affixId] = Math.max(
+    0,
+    (state.inventory.affixShards[affixId] || 0) - info.requiredShards
+  );
+
+  // 旧ベース・旧アフィックスに含まれない追加ランダムOP（エピック/レジェンダリー枠）を把握して温存する
+  const oldPrefix = item.prefixId ? getAffixById(item.prefixId) : null;
+  const oldSuffix = item.suffixId ? getAffixById(item.suffixId) : null;
+  const knownBaseAndOldAffixStats = new Set([
+    ...Object.keys(baseDef.base_stats || {}),
+    ...Object.keys(oldPrefix?.flat_stats || {}),
+    ...Object.keys(oldSuffix?.flat_stats || {})
+  ]);
+  const knownBaseAndOldAffixMods = new Set([
+    ...Object.keys(baseDef.modifiers || {}),
+    ...Object.keys(oldPrefix?.modifiers || {}),
+    ...Object.keys(oldSuffix?.modifiers || {})
+  ]);
+
+  const preservedExtraStats = {};
+  for (const [k, v] of Object.entries(item.baseRolledStats || {})) {
+    if (!knownBaseAndOldAffixStats.has(k)) {
+      preservedExtraStats[k] = v;
+    }
+  }
+  const preservedExtraMods = {};
+  for (const [k, v] of Object.entries(item.modifiers || {})) {
+    if (!knownBaseAndOldAffixMods.has(k)) {
+      preservedExtraMods[k] = v;
+    }
+  }
+
+  // 新しい基礎＋接頭辞＋接尾辞＋温存OPを再構築
+  const nextRarityMeta = RARITY_META[info.nextRarity] || RARITY_META.common;
+  const newBaseRolledStats = {};
+  for (const [k, v] of Object.entries(baseDef.base_stats || {})) {
+    const scaled = v * nextRarityMeta.statMult;
+    const variance = 0.85 + Math.random() * 0.3;
+    newBaseRolledStats[k] = Math.max(1, Math.round(scaled * variance));
+  }
+  const newModifiers = {};
+  for (const [k, v] of Object.entries(baseDef.modifiers || {})) {
+    newModifiers[k] = rollRangeOrVariance(v, false);
+  }
+
+  const nextPrefix = info.nextPrefixId ? getAffixById(info.nextPrefixId) : null;
+  const nextSuffix = info.nextSuffixId ? getAffixById(info.nextSuffixId) : null;
+  for (const af of [nextPrefix, nextSuffix]) {
+    if (!af) continue;
+    for (const [k, range] of Object.entries(af.flat_stats || {})) {
+      newBaseRolledStats[k] = (newBaseRolledStats[k] || 0) + rollRangeOrVariance(range, false);
+    }
+    for (const [k, range] of Object.entries(af.modifiers || {})) {
+      newModifiers[k] = (newModifiers[k] || 0) + rollRangeOrVariance(range, false);
+    }
+  }
+
+  for (const [k, v] of Object.entries(preservedExtraStats)) {
+    newBaseRolledStats[k] = (newBaseRolledStats[k] || 0) + v;
+  }
+  for (const [k, v] of Object.entries(preservedExtraMods)) {
+    newModifiers[k] = (newModifiers[k] || 0) + v;
+  }
+
+  item.name = `${nextPrefix ? nextPrefix.name : ""}${baseDef.name}${nextSuffix ? nextSuffix.name : ""}`;
+  item.rarity = info.nextRarity;
+  item.prefixId = info.nextPrefixId;
+  item.suffixId = info.nextSuffixId;
+  item.enhanceLevel = info.nextLevel;
+  item.baseRolledStats = newBaseRolledStats;
+  item.stats = computeStatsForEnhanceLevel(newBaseRolledStats, item.enhanceLevel);
+  item.modifiers = newModifiers;
+  item.sellPrice = computeEnhancedSellPrice(baseDef, item.rarity, item.enhanceLevel);
+
+  const regionId = state.currentRegionId || "arcadia";
+  for (const char of state.party || []) {
+    processActionTags(state, char, ["adventure:appraise"], 4);
+  }
+  addRegionContrib(state, regionId, 3);
+
+  const msg = `💠 欠片刻印完了！『${formatEquipmentName(item)}』へ「${info.affix.name}」を継承した！`;
+  appendBattleLog(state, msg, "loot");
+  saveState(state);
+  return { ok: true, message: msg, item };
+}
+
+/**
  * クラフトレシピの実行可否・不足リソースを判定する
  * @param {object} state
  * @param {object} recipe
@@ -535,6 +820,21 @@ export function craftRecipe(state, recipeId) {
     }
     addRegionContrib(state, recipe.regionId, 8);
     const msg = `🗝 秘宝『${recipe.keyItem.name}』をクラフトした！`;
+    appendBattleLog(state, msg, "loot");
+    saveState(state);
+    return { ok: true, message: msg };
+  }
+
+  if (recipe.outputType === "material" && recipe.materialId) {
+    const qty = recipe.quantity || 1;
+    state.inventory.materials[recipe.materialId] =
+      (state.inventory.materials[recipe.materialId] || 0) + qty;
+    const mat = getMaterialById(recipe.materialId);
+    for (const char of state.party || []) {
+      processActionTags(state, char, ["adventure:appraise", "adventure:trade"], 4);
+    }
+    addRegionContrib(state, recipe.regionId, 4);
+    const msg = `🛡 【${mat ? mat.name : recipe.materialId}】×${qty} を精製した！`;
     appendBattleLog(state, msg, "loot");
     saveState(state);
     return { ok: true, message: msg };
