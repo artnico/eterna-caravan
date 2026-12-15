@@ -8,6 +8,7 @@ import {
   EQUIP_SLOTS,
   RARITY_META,
   formatModifierLabelValue,
+  formatEquipmentName,
   getMaterialById
 } from "../../data/items.js";
 import { getSkillById, ELEMENT_LABELS } from "../../data/skills.js";
@@ -311,7 +312,7 @@ export function renderPartyView(container, state, handlers = {}) {
         <div class="equip-item-info">
           <div class="equip-item-head">
             <span class="equip-item-name ${item ? "rarity-" + item.rarity : "empty-slot"}">
-              ${item ? `[${rMeta.label}] ${item.name}` : "未装備"}
+              ${item ? `[${rMeta.label}] ${formatEquipmentName(item)}` : "未装備"}
             </span>
             ${
               item
@@ -630,7 +631,7 @@ function renderInventorySection(state, selectedChar) {
               return `
                 <div class="inv-item-card">
                   <div class="inv-item-top">
-                    <span class="equip-item-name rarity-${item.rarity}">[${rMeta.label}] ${item.name}</span>
+                    <span class="equip-item-name rarity-${item.rarity}">[${rMeta.label}] ${formatEquipmentName(item)}</span>
                     <span class="badge badge-subtle">${item.sub_category || "その他"}</span>
                   </div>
                   ${detailText ? `<div class="equip-item-stats">${detailText}</div>` : ""}

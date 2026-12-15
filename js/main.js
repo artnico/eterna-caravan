@@ -5,7 +5,7 @@
 
 import { REGIONS, getRegionById } from "../data/regions.js";
 import { getJobById } from "../data/jobs.js";
-import { CRESTS, RARITY_META } from "../data/items.js";
+import { CRESTS, MATERIALS, RARITY_META } from "../data/items.js";
 import { getMasteryById } from "../data/masteries.js";
 import {
   loadState,
@@ -31,6 +31,14 @@ import {
   createEquipmentInstance
 } from "./engine/lootEngine.js";
 import { claimQuestReward } from "./engine/questEngine.js";
+import {
+  enhanceEquipment,
+  rollReforgePreview,
+  applyReforgePreview,
+  craftRecipe,
+  sellMaterialAtMarket,
+  buyTownShopItem
+} from "./engine/townEngine.js";
 import { createExploreView } from "./ui/exploreView.js";
 import { renderPartyView } from "./ui/partyView.js";
 import { renderJobView } from "./ui/jobView.js";
@@ -174,6 +182,42 @@ const townHandlers = {
     }
     renderCurrentTab(battleEngine.getSnapshot());
     return res;
+  },
+  onEnhance: (uid, steps) => {
+    const res = enhanceEquipment(state, uid, steps, state.currentRegionId || "arcadia");
+    if (res.ok && battleEngine) {
+      battleEngine.syncParty();
+    }
+    renderCurrentTab(battleEngine.getSnapshot());
+    return res;
+  },
+  onReforgeRoll: (uid, mode) => {
+    const res = rollReforgePreview(state, uid, mode, state.currentRegionId || "arcadia");
+    renderCurrentTab(battleEngine.getSnapshot());
+    return res;
+  },
+  onReforgeApply: (preview) => {
+    const res = applyReforgePreview(state, preview);
+    if (res.ok && battleEngine) {
+      battleEngine.syncParty();
+    }
+    renderCurrentTab(battleEngine.getSnapshot());
+    return res;
+  },
+  onCraft: (recipeId) => {
+    const res = craftRecipe(state, recipeId);
+    renderCurrentTab(battleEngine.getSnapshot());
+    return res;
+  },
+  onSellMaterial: (materialId, quantity) => {
+    const res = sellMaterialAtMarket(state, materialId, quantity, state.currentRegionId || "arcadia");
+    renderCurrentTab(battleEngine.getSnapshot());
+    return res;
+  },
+  onBuyShopItem: (shopItemId) => {
+    const res = buyTownShopItem(state, shopItemId, state.currentRegionId || "arcadia");
+    renderCurrentTab(battleEngine.getSnapshot());
+    return res;
   }
 };
 
@@ -291,6 +335,19 @@ const settingsHandlers = {
     renderCurrentTab(battleEngine.getSnapshot());
     refreshSettingsModal();
     return `クレスト『${crest.name}』を生成しました。`;
+  },
+  onDebugAddMaterials: () => {
+    if (!state.inventory) {
+      state.inventory = { equipment: [], materials: {}, keyItems: [] };
+    }
+    for (const mat of MATERIALS) {
+      state.inventory.materials[mat.id] = (state.inventory.materials[mat.id] || 0) + 10;
+    }
+    appendBattleLog(state, "[DEBUG] 全12種類の素材を各 +10個 付与した。", "system");
+    saveState(state);
+    renderCurrentTab(battleEngine.getSnapshot());
+    refreshSettingsModal();
+    return `全${MATERIALS.length}種類の素材を各 +10個 付与しました。`;
   },
   onDebugAddMasteryExp: (amount) => {
     for (const char of state.party) {

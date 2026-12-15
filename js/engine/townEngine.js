@@ -1,0 +1,825 @@
+/**
+ * 街機能エンジン
+ * 鍛冶・魔導工房（装備強化＋99＆2種リフォージ）、ご当地クラフト、交易所・ご当地ショップを担当
+ */
+
+import { REGIONS, getRegionById } from "../../data/regions.js";
+import {
+  EXTRA_OP_POOL,
+  RARITY_META,
+  getItemById,
+  getMaterialById,
+  getAffixById,
+  formatEquipmentName
+} from "../../data/items.js";
+import {
+  REGION_ORDER,
+  ENHANCE_CONFIG,
+  REFORGE_CONFIG,
+  getCraftRecipeById,
+  getTownShopItemById
+} from "../../data/town.js";
+import { appendBattleLog, saveState } from "../state.js";
+import { processActionTags } from "./growthEngine.js";
+import { addRegionContrib } from "./questEngine.js";
+import {
+  createEquipmentInstance,
+  rollAffixesForRegion,
+  rollEquipmentDrop,
+  rollRangeOrVariance,
+  rollExtraOpValue
+} from "./lootEngine.js";
+
+/**
+ * 装備インスタンスの強化用フィールド（enhanceLevel, baseRolledStats）を補完する
+ * @param {object} item
+ * @returns {object}
+ */
+export function ensureEnhanceFields(item) {
+  if (!item) return item;
+  if (typeof item.enhanceLevel !== "number") {
+    item.enhanceLevel = 0;
+  }
+  if (!item.baseRolledStats) {
+    item.baseRolledStats = { ...(item.stats || {}) };
+  }
+  return item;
+}
+
+/**
+ * パーティ装備中・インベントリ内から uid で装備を検索し参照情報を返す
+ * @param {object} state
+ * @param {string} uid
+ * @returns {{ item: object, location: "equipped"|"inventory", charId?: string, charName?: string, slotId?: string, index?: number }|null}
+ */
+export function findEquipmentRef(state, uid) {
+  if (!state || !uid) return null;
+  for (const char of state.party || []) {
+    for (const [slotId, item] of Object.entries(char.equipment || {})) {
+      if (item && item.uid === uid) {
+        ensureEnhanceFields(item);
+        return {
+          item,
+          location: "equipped",
+          charId: char.id,
+          charName: char.name,
+          slotId
+        };
+      }
+    }
+  }
+  const list = state.inventory?.equipment || [];
+  const index = list.findIndex((i) => i && i.uid === uid);
+  if (index !== -1) {
+    const item = list[index];
+    ensureEnhanceFields(item);
+    return {
+      item,
+      location: "inventory",
+      index
+    };
+  }
+  return null;
+}
+
+/**
+ * 未強化の個体値ステータスと強化レベルから強化後ステータスを算出する
+ * @param {Record<string, number>} baseRolledStats
+ * @param {number} enhanceLevel
+ * @returns {Record<string, number>}
+ */
+export function computeStatsForEnhanceLevel(baseRolledStats, enhanceLevel) {
+  const lv = Math.max(0, Math.min(ENHANCE_CONFIG.maxLevel, enhanceLevel || 0));
+  const out = {};
+  for (const [statKey, rawVal] of Object.entries(baseRolledStats || {})) {
+    const baseVal = Number(rawVal) || 0;
+    if (lv <= 0) {
+      out[statKey] = baseVal;
+      continue;
+    }
+    const pctGain = Math.round(baseVal * lv * ENHANCE_CONFIG.statPctPerLevel);
+    const flatRate = ENHANCE_CONFIG.flatBonusPerLevel[statKey] || 0.35;
+    const flatGain = Math.floor(lv * flatRate);
+    out[statKey] = baseVal + Math.max(1, pctGain + flatGain);
+  }
+  return out;
+}
+
+/**
+ * 強化レベルに応じた売値を算出する
+ * @param {object|undefined} baseDef
+ * @param {string} rarity
+ * @param {number} enhanceLevel
+ * @returns {number}
+ */
+function computeEnhancedSellPrice(baseDef, rarity, enhanceLevel) {
+  const priceMult = RARITY_META[rarity]?.priceMult || 1.0;
+  const enhMult = 1 + (enhanceLevel || 0) * 0.08;
+  return Math.max(5, Math.round((baseDef?.base_price || 15) * priceMult * enhMult));
+}
+
+/**
+ * 滞在国の代表採取素材IDを返す
+ * @param {string} regionId
+ * @returns {string}
+ */
+function getRegionPrimaryMaterialId(regionId) {
+  const region = getRegionById(regionId);
+  return region?.gather_materials?.[0] || "mat_ancient_shard";
+}
+
+/**
+ * 指定レベル（nextLevel）へ1段階強化する際のコストを返す
+ * @param {object} item
+ * @param {number} nextLevel
+ * @param {string} regionId
+ * @returns {{ gold: number, materialId: string|null, materialCount: number }}
+ */
+export function getEnhanceStepCost(item, nextLevel, regionId) {
+  const rarityMult = ENHANCE_CONFIG.rarityCostMult[item?.rarity] || 1.0;
+  const baseGold = 18 + nextLevel * 12 + Math.floor(Math.pow(nextLevel, 1.35) * 2.5);
+  const gold = Math.max(15, Math.round(baseGold * rarityMult));
+
+  const isMilestone =
+    nextLevel >= ENHANCE_CONFIG.milestoneMinLevel &&
+    nextLevel % ENHANCE_CONFIG.milestoneInterval === 0;
+
+  return {
+    gold,
+    materialId: isMilestone ? getRegionPrimaryMaterialId(regionId) : null,
+    materialCount: isMilestone ? 1 + Math.floor(nextLevel / 25) : 0
+  };
+}
+
+/**
+ * 指定回数（+1 / +5）の強化プランとプレビュー情報を算出する
+ * @param {object} state
+ * @param {string} uid
+ * @param {number} steps
+ * @param {string} regionId
+ * @returns {object}
+ */
+export function getMultiEnhancePlan(state, uid, steps, regionId) {
+  const ref = findEquipmentRef(state, uid);
+  if (!ref) {
+    return { possible: false, canAfford: false, reason: "装備が見つかりません。" };
+  }
+  const item = ref.item;
+  const curLv = item.enhanceLevel || 0;
+  const actualSteps = Math.max(0, Math.min(steps, ENHANCE_CONFIG.maxLevel - curLv));
+  if (actualSteps <= 0) {
+    return {
+      possible: false,
+      canAfford: false,
+      currentLevel: curLv,
+      targetLevel: curLv,
+      reason: `最大強化値（+${ENHANCE_CONFIG.maxLevel}）に到達しています。`
+    };
+  }
+
+  let totalGold = 0;
+  const materialsNeeded = {};
+  for (let i = 1; i <= actualSteps; i++) {
+    const step = getEnhanceStepCost(item, curLv + i, regionId);
+    totalGold += step.gold;
+    if (step.materialId && step.materialCount > 0) {
+      materialsNeeded[step.materialId] = (materialsNeeded[step.materialId] || 0) + step.materialCount;
+    }
+  }
+
+  const missing = [];
+  if ((state.gold || 0) < totalGold) {
+    missing.push(`${totalGold.toLocaleString()} G`);
+  }
+  for (const [matId, req] of Object.entries(materialsNeeded)) {
+    const owned = state.inventory?.materials?.[matId] || 0;
+    if (owned < req) {
+      const mat = getMaterialById(matId);
+      missing.push(`${mat ? mat.name : matId}×${req - owned}`);
+    }
+  }
+
+  const targetLevel = curLv + actualSteps;
+  const nextStats = computeStatsForEnhanceLevel(item.baseRolledStats, targetLevel);
+
+  return {
+    possible: true,
+    canAfford: missing.length === 0,
+    actualSteps,
+    currentLevel: curLv,
+    targetLevel,
+    totalGold,
+    materialsNeeded,
+    nextStats,
+    reason: missing.length > 0 ? `不足：${missing.join(" / ")}` : ""
+  };
+}
+
+/**
+ * 装備を強化する（破壊・ロスト・強化値低下なし）
+ * @param {object} state
+ * @param {string} uid
+ * @param {number} steps
+ * @param {string} regionId
+ * @returns {{ ok: boolean, message: string, item?: object }}
+ */
+export function enhanceEquipment(state, uid, steps, regionId) {
+  const ref = findEquipmentRef(state, uid);
+  if (!ref) return { ok: false, message: "対象の装備が見つかりません。" };
+
+  const plan = getMultiEnhancePlan(state, uid, steps, regionId);
+  if (!plan.possible) return { ok: false, message: plan.reason };
+  if (!plan.canAfford) return { ok: false, message: plan.reason };
+
+  state.gold -= plan.totalGold;
+  if (!state.inventory) {
+    state.inventory = { equipment: [], materials: {}, keyItems: [] };
+  }
+  for (const [matId, req] of Object.entries(plan.materialsNeeded)) {
+    state.inventory.materials[matId] = Math.max(
+      0,
+      (state.inventory.materials[matId] || 0) - req
+    );
+  }
+
+  const item = ref.item;
+  const baseDef = getItemById(item.baseId);
+  item.enhanceLevel = plan.targetLevel;
+  item.stats = plan.nextStats;
+  item.sellPrice = computeEnhancedSellPrice(baseDef, item.rarity, item.enhanceLevel);
+
+  for (const char of state.party || []) {
+    processActionTags(state, char, ["adventure:appraise"], plan.actualSteps * 2);
+  }
+  addRegionContrib(state, regionId, plan.actualSteps);
+
+  const msg = `🔨 『${formatEquipmentName(item)}』へ強化した！（失敗なし）`;
+  appendBattleLog(state, msg, "system");
+  saveState(state);
+
+  return { ok: true, message: msg, item };
+}
+
+/**
+ * リフォージの実行可否とコストを返す
+ * @param {object} item
+ * @param {"full"|"polish"} mode
+ * @param {string} regionId
+ * @returns {{ allowed: boolean, gold: number, materialId: string, materialCount: number, reason?: string }}
+ */
+export function getReforgeCost(item, mode, regionId) {
+  if (!item) {
+    return { allowed: false, gold: 0, materialId: "", materialCount: 0, reason: "装備が未選択です。" };
+  }
+  const isCrest = item.slot === "crest";
+  if (mode === "full" && isCrest) {
+    return {
+      allowed: false,
+      gold: 0,
+      materialId: "",
+      materialCount: 0,
+      reason: "クレストは接頭辞・接尾辞がないため「数値再研磨」のみ利用できます。"
+    };
+  }
+
+  const table =
+    mode === "full" ? REFORGE_CONFIG.fullGoldByRarity : REFORGE_CONFIG.polishGoldByRarity;
+  const gold = table[item.rarity] || 100;
+  const materialId = getRegionPrimaryMaterialId(regionId);
+  return {
+    allowed: true,
+    gold,
+    materialId,
+    materialCount: REFORGE_CONFIG.materialCount
+  };
+}
+
+/**
+ * リフォージを実行し、Before/After確認用のプレビューを生成する（この段階では元装備を上書きしない）
+ * @param {object} state
+ * @param {string} uid
+ * @param {"full"|"polish"} mode
+ * @param {string} regionId
+ * @returns {{ ok: boolean, message: string, preview?: object }}
+ */
+export function rollReforgePreview(state, uid, mode, regionId) {
+  const ref = findEquipmentRef(state, uid);
+  if (!ref) return { ok: false, message: "装備が見つかりません。" };
+  const item = ref.item;
+  const cost = getReforgeCost(item, mode, regionId);
+  if (!cost.allowed) return { ok: false, message: cost.reason || "実行できません。" };
+
+  if ((state.gold || 0) < cost.gold) {
+    return { ok: false, message: `ゴールドが不足しています（必要 ${cost.gold.toLocaleString()} G）。` };
+  }
+  const ownedMat = state.inventory?.materials?.[cost.materialId] || 0;
+  if (ownedMat < cost.materialCount) {
+    const mat = getMaterialById(cost.materialId);
+    return {
+      ok: false,
+      message: `${mat ? mat.name : cost.materialId} が不足しています（必要 ${cost.materialCount}個）。`
+    };
+  }
+
+  state.gold -= cost.gold;
+  state.inventory.materials[cost.materialId] = Math.max(0, ownedMat - cost.materialCount);
+
+  const enhanceLv = item.enhanceLevel || 0;
+  const baseDef = getItemById(item.baseId);
+  let preview = null;
+
+  if (mode === "full") {
+    const targetRarity = item.rarity === "common" ? "magic" : item.rarity;
+    const { prefix, suffix, extraBonus } = rollAffixesForRegion(targetRarity, regionId);
+    const rolled = createEquipmentInstance(item.baseId, {
+      rarity: targetRarity,
+      prefix,
+      suffix,
+      extraBonus
+    });
+    const finalStats = computeStatsForEnhanceLevel(rolled.baseRolledStats, enhanceLv);
+    preview = {
+      uid: item.uid,
+      mode,
+      name: rolled.name,
+      rarity: rolled.rarity,
+      prefixId: rolled.prefixId,
+      suffixId: rolled.suffixId,
+      enhanceLevel: enhanceLv,
+      baseRolledStats: rolled.baseRolledStats,
+      stats: finalStats,
+      modifiers: rolled.modifiers,
+      sellPrice: computeEnhancedSellPrice(baseDef, rolled.rarity, enhanceLv)
+    };
+  } else {
+    // 数値再研磨：レアリティ・接頭辞・接尾辞・付与済みOP種を維持し数値だけ再抽選
+    const isCrest = item.slot === "crest";
+    const rarityMeta = RARITY_META[item.rarity] || RARITY_META.common;
+    const newBaseRolledStats = {};
+    for (const [k, v] of Object.entries(baseDef?.base_stats || {})) {
+      const scaled = v * (isCrest ? 1.0 : rarityMeta.statMult);
+      const variance = 0.85 + Math.random() * 0.3;
+      newBaseRolledStats[k] = Math.max(1, Math.round(scaled * variance));
+    }
+
+    const newModifiers = {};
+    for (const [k, v] of Object.entries(baseDef?.modifiers || {})) {
+      newModifiers[k] = rollRangeOrVariance(v, false);
+    }
+
+    const affixIds = [item.prefixId, item.suffixId].filter(Boolean);
+    for (const afId of affixIds) {
+      const af = getAffixById(afId);
+      if (!af) continue;
+      for (const [k, range] of Object.entries(af.flat_stats || {})) {
+        newBaseRolledStats[k] = (newBaseRolledStats[k] || 0) + rollRangeOrVariance(range, false);
+      }
+      for (const [k, range] of Object.entries(af.modifiers || {})) {
+        newModifiers[k] = (newModifiers[k] || 0) + rollRangeOrVariance(range, false);
+      }
+    }
+
+    // エピック以上の追加ランダムOPで乗っていた余剰ステータス／モディファイアも数値再抽選
+    for (const k of Object.keys(item.baseRolledStats || {})) {
+      if (newBaseRolledStats[k] === undefined) {
+        const extraStat = EXTRA_OP_POOL.find((e) => e.type === "stat" && e.key === k);
+        newBaseRolledStats[k] = extraStat
+          ? rollRangeOrVariance(extraStat.range, false)
+          : rollRangeOrVariance(item.baseRolledStats[k], false);
+      }
+    }
+    for (const [k, oldVal] of Object.entries(item.modifiers || {})) {
+      if (newModifiers[k] === undefined) {
+        newModifiers[k] = rollExtraOpValue(k, oldVal);
+      }
+    }
+
+    const finalStats = computeStatsForEnhanceLevel(newBaseRolledStats, enhanceLv);
+    preview = {
+      uid: item.uid,
+      mode,
+      name: item.name,
+      rarity: item.rarity,
+      prefixId: item.prefixId,
+      suffixId: item.suffixId,
+      enhanceLevel: enhanceLv,
+      baseRolledStats: newBaseRolledStats,
+      stats: finalStats,
+      modifiers: newModifiers,
+      sellPrice: computeEnhancedSellPrice(baseDef, item.rarity, enhanceLv)
+    };
+  }
+
+  for (const char of state.party || []) {
+    processActionTags(state, char, ["adventure:appraise"], 3);
+  }
+  addRegionContrib(state, regionId, 2);
+  saveState(state);
+
+  return {
+    ok: true,
+    message:
+      mode === "full"
+        ? "✨ 新しい銘・オプション候補を抽選しました（採用するか選んでください）。"
+        : "💎 数値を再研磨しました（採用するか選んでください）。",
+    preview
+  };
+}
+
+/**
+ * リフォージのプレビュー結果を実装備へ反映する
+ * @param {object} state
+ * @param {object} preview
+ * @returns {{ ok: boolean, message: string }}
+ */
+export function applyReforgePreview(state, preview) {
+  if (!preview || !preview.uid) {
+    return { ok: false, message: "反映するリフォージ結果がありません。" };
+  }
+  const ref = findEquipmentRef(state, preview.uid);
+  if (!ref) {
+    return { ok: false, message: "対象の装備が見つかりません。" };
+  }
+
+  const item = ref.item;
+  item.name = preview.name;
+  item.rarity = preview.rarity;
+  item.prefixId = preview.prefixId;
+  item.suffixId = preview.suffixId;
+  item.enhanceLevel = preview.enhanceLevel;
+  item.baseRolledStats = { ...preview.baseRolledStats };
+  item.stats = { ...preview.stats };
+  item.modifiers = { ...preview.modifiers };
+  item.sellPrice = preview.sellPrice;
+
+  const msg = `✨ リフォージ結果を『${formatEquipmentName(item)}』へ反映しました！`;
+  appendBattleLog(state, msg, "loot");
+  saveState(state);
+  return { ok: true, message: msg };
+}
+
+/**
+ * クラフトレシピの実行可否・不足リソースを判定する
+ * @param {object} state
+ * @param {object} recipe
+ * @returns {{ canCraft: boolean, rankMet: boolean, alreadyOwned: boolean, missing: Array<string> }}
+ */
+export function getCraftRecipeStatus(state, recipe) {
+  const townRank = state.regionContrib?.[recipe.regionId]?.rank || 1;
+  const rankMet = townRank >= (recipe.requiredTownRank || 1);
+  const alreadyOwned =
+    recipe.outputType === "keyItem" &&
+    (state.inventory?.keyItems || []).some((k) => k.id === recipe.keyItem?.id);
+
+  const missing = [];
+  if (!rankMet) {
+    missing.push(`街ランク Lv.${recipe.requiredTownRank}`);
+  }
+  if (alreadyOwned) {
+    missing.push("獲得済み");
+  }
+  if ((state.gold || 0) < (recipe.goldCost || 0)) {
+    missing.push(`${recipe.goldCost.toLocaleString()} G`);
+  }
+  for (const matReq of recipe.materials || []) {
+    const owned = state.inventory?.materials?.[matReq.materialId] || 0;
+    if (owned < matReq.count) {
+      const mat = getMaterialById(matReq.materialId);
+      missing.push(`${mat ? mat.name : matReq.materialId}×${matReq.count - owned}`);
+    }
+  }
+
+  return {
+    canCraft: rankMet && !alreadyOwned && missing.length === 0,
+    rankMet,
+    alreadyOwned,
+    missing
+  };
+}
+
+/**
+ * ご当地クラフトを実行する
+ * @param {object} state
+ * @param {string} recipeId
+ * @returns {{ ok: boolean, message: string, item?: object }}
+ */
+export function craftRecipe(state, recipeId) {
+  const recipe = getCraftRecipeById(recipeId);
+  if (!recipe) return { ok: false, message: "レシピが見つかりません。" };
+
+  const status = getCraftRecipeStatus(state, recipe);
+  if (!status.canCraft) {
+    return {
+      ok: false,
+      message: status.alreadyOwned
+        ? "この秘宝はすでに所持しています。"
+        : `作成条件を満たしていません（${status.missing.join(" / ")}）。`
+    };
+  }
+
+  state.gold -= recipe.goldCost || 0;
+  if (!state.inventory) {
+    state.inventory = { equipment: [], materials: {}, keyItems: [] };
+  }
+  for (const matReq of recipe.materials || []) {
+    state.inventory.materials[matReq.materialId] = Math.max(
+      0,
+      (state.inventory.materials[matReq.materialId] || 0) - matReq.count
+    );
+  }
+
+  if (recipe.outputType === "keyItem" && recipe.keyItem) {
+    state.inventory.keyItems.push({ ...recipe.keyItem });
+    for (const char of state.party || []) {
+      processActionTags(state, char, ["adventure:appraise", "adventure:trade"], 5);
+    }
+    addRegionContrib(state, recipe.regionId, 8);
+    const msg = `🗝 秘宝『${recipe.keyItem.name}』をクラフトした！`;
+    appendBattleLog(state, msg, "loot");
+    saveState(state);
+    return { ok: true, message: msg };
+  }
+
+  const baseDef = getItemById(recipe.baseItemId);
+  const isCrest = baseDef?.slot === "crest";
+  const targetRarity = recipe.rarity || baseDef?.rarity || "rare";
+  const affixRoll = isCrest
+    ? { prefix: null, suffix: null, extraBonus: false }
+    : rollAffixesForRegion(targetRarity, recipe.regionId);
+
+  const created = createEquipmentInstance(recipe.baseItemId, {
+    rarity: targetRarity,
+    prefix: affixRoll.prefix,
+    suffix: affixRoll.suffix,
+    extraBonus: affixRoll.extraBonus
+  });
+  if (!created) {
+    return { ok: false, message: "装備データの生成に失敗しました。" };
+  }
+
+  state.inventory.equipment.push(created);
+  state.unreadLootCount = (state.unreadLootCount || 0) + 1;
+  for (const char of state.party || []) {
+    processActionTags(state, char, ["adventure:appraise", "adventure:trade"], 4);
+  }
+  addRegionContrib(state, recipe.regionId, 5);
+
+  const rLabel = RARITY_META[created.rarity]?.label || created.rarity;
+  const msg = `⚒️ クラフト完了！ ${rLabel}『${created.name}』を作成し所持品へ加えた！`;
+  appendBattleLog(state, msg, "loot");
+  saveState(state);
+  return { ok: true, message: msg, item: created };
+}
+
+/**
+ * 交易所・ショップの更新サイクル番号（10戦ごとに更新）を返す
+ * @param {object} state
+ * @returns {number}
+ */
+export function getTradeCycle(state) {
+  return Math.floor((state?.battleCount || 0) / 10);
+}
+
+/**
+ * 2リージョン間の距離ステップ数を返す
+ * @param {string} originRegionId
+ * @param {string} currentRegionId
+ * @returns {number}
+ */
+function getRegionDistance(originRegionId, currentRegionId) {
+  const i1 = REGION_ORDER.indexOf(originRegionId);
+  const i2 = REGION_ORDER.indexOf(currentRegionId);
+  if (i1 === -1 || i2 === -1) return 1;
+  return Math.abs(i1 - i2);
+}
+
+/**
+ * 決定論的な相場トレンド倍率（0.90 〜 1.25）を算出する
+ * @param {number} cycle
+ * @param {string} regionId
+ * @param {string} materialId
+ * @returns {number}
+ */
+function getMarketTrendMultiplier(cycle, regionId, materialId) {
+  const seedStr = `${cycle}:${regionId}:${materialId}`;
+  let hash = 2166136261;
+  for (let i = 0; i < seedStr.length; i++) {
+    hash ^= seedStr.charCodeAt(i);
+    hash = Math.imul(hash, 16777619);
+  }
+  const norm = ((hash >>> 0) % 1000) / 1000;
+  return Number((0.9 + norm * 0.35).toFixed(2));
+}
+
+/**
+ * 指定素材の現在地域における交易相場情報を返す
+ * @param {object} state
+ * @param {string} materialId
+ * @param {string} regionId
+ * @returns {object|null}
+ */
+export function getMaterialMarketInfo(state, materialId, regionId) {
+  const mat = getMaterialById(materialId);
+  if (!mat) return null;
+
+  const basePrice = mat.base_price || 20;
+  const dist = getRegionDistance(mat.origin_region || "arcadia", regionId);
+
+  let distMult = 1.0;
+  if (dist === 1) {
+    distMult = mat.is_specialty ? 1.4 : 1.2;
+  } else if (dist === 2) {
+    distMult = mat.is_specialty ? 1.7 : 1.4;
+  } else if (dist >= 3) {
+    distMult = mat.is_specialty ? 2.0 : 1.6;
+  }
+
+  const cycle = getTradeCycle(state);
+  const trendMult = getMarketTrendMultiplier(cycle, regionId, materialId);
+  const isBoom = trendMult >= 1.15;
+
+  const maxTradeRank = Math.max(
+    0,
+    ...(state.party || []).map((c) => c.masteries?.trade_negotiation?.rank || 0)
+  );
+  const skillMult = 1 + Math.min(0.3, maxTradeRank * 0.015);
+  const townRank = state.regionContrib?.[regionId]?.rank || 1;
+  const townMult = 1 + (townRank - 1) * 0.03;
+
+  const totalMult = Number((distMult * trendMult * skillMult * townMult).toFixed(2));
+  const unitPrice = Math.max(5, Math.round(basePrice * totalMult));
+
+  // 最も遠く離れた解放済みまたは理想リージョンへの参考ヒント
+  let bestHintRegion = null;
+  let maxDist = -1;
+  for (const rId of REGION_ORDER) {
+    const d = getRegionDistance(mat.origin_region || "arcadia", rId);
+    if (d > maxDist) {
+      maxDist = d;
+      bestHintRegion = getRegionById(rId);
+    }
+  }
+
+  return {
+    material: mat,
+    basePrice,
+    dist,
+    distMult,
+    trendMult,
+    isBoom,
+    skillMult,
+    townMult,
+    totalMult,
+    unitPrice,
+    isLocalOrigin: dist === 0,
+    bestRegionName: bestHintRegion ? bestHintRegion.name : "遠方の国"
+  };
+}
+
+/**
+ * 交易所で素材を売却する
+ * @param {object} state
+ * @param {string} materialId
+ * @param {number} quantity
+ * @param {string} regionId
+ * @returns {{ ok: boolean, message: string, earnedGold: number }}
+ */
+export function sellMaterialAtMarket(state, materialId, quantity, regionId) {
+  const owned = state.inventory?.materials?.[materialId] || 0;
+  const sellQty = Math.min(owned, Math.max(1, quantity || 1));
+  if (owned <= 0 || sellQty <= 0) {
+    return { ok: false, message: "売却できる素材がありません。", earnedGold: 0 };
+  }
+
+  const market = getMaterialMarketInfo(state, materialId, regionId);
+  if (!market) {
+    return { ok: false, message: "素材情報が見つかりません。", earnedGold: 0 };
+  }
+
+  const earnedGold = market.unitPrice * sellQty;
+  state.inventory.materials[materialId] = Math.max(0, owned - sellQty);
+  state.gold += earnedGold;
+
+  const expGain = Math.min(12, Math.max(2, sellQty * 2));
+  for (const char of state.party || []) {
+    processActionTags(state, char, ["adventure:trade"], expGain);
+  }
+  addRegionContrib(state, regionId, Math.min(5, Math.max(1, Math.ceil(sellQty / 2))));
+
+  const msg = `⚖️ 【${market.material.name}】×${sellQty} を ${earnedGold.toLocaleString()} G で売却した（×${market.totalMult}）！`;
+  appendBattleLog(state, msg, "system");
+  saveState(state);
+
+  return { ok: true, message: msg, earnedGold };
+}
+
+/**
+ * ご当地ショップ商品の購入可否・残り在庫を返す
+ * @param {object} state
+ * @param {object} shopItem
+ * @param {string} regionId
+ * @returns {{ canBuy: boolean, rankMet: boolean, remaining: number|null, reason: string }}
+ */
+export function getTownShopStatus(state, shopItem, regionId) {
+  const townRank = state.regionContrib?.[regionId]?.rank || 1;
+  const rankMet = townRank >= (shopItem.requiredTownRank || 1);
+  let remaining = null;
+  if (shopItem.stockPerCycle) {
+    const cycle = getTradeCycle(state);
+    const key = `${shopItem.id}_${cycle}`;
+    const bought = state.townShopPurchases?.[key] || 0;
+    remaining = Math.max(0, shopItem.stockPerCycle - bought);
+  }
+
+  const enoughGold = (state.gold || 0) >= shopItem.price;
+  let reason = "";
+  if (!rankMet) reason = `街ランク Lv.${shopItem.requiredTownRank} で解放`;
+  else if (remaining !== null && remaining <= 0) reason = "今サイクル売切（戦闘10回で補充）";
+  else if (!enoughGold) reason = "ゴールド不足";
+
+  return {
+    canBuy: rankMet && (remaining === null || remaining > 0) && enoughGold,
+    rankMet,
+    remaining,
+    reason
+  };
+}
+
+/**
+ * ご当地ショップで商品を購入する
+ * @param {object} state
+ * @param {string} shopItemId
+ * @param {string} regionId
+ * @returns {{ ok: boolean, message: string }}
+ */
+export function buyTownShopItem(state, shopItemId, regionId) {
+  const shopItem = getTownShopItemById(shopItemId);
+  if (!shopItem) return { ok: false, message: "商品が見つかりません。" };
+
+  const status = getTownShopStatus(state, shopItem, regionId);
+  if (!status.canBuy) {
+    return { ok: false, message: status.reason || "購入できません。" };
+  }
+
+  state.gold -= shopItem.price;
+  if (!state.inventory) {
+    state.inventory = { equipment: [], materials: {}, keyItems: [] };
+  }
+  if (shopItem.stockPerCycle) {
+    if (!state.townShopPurchases) state.townShopPurchases = {};
+    const cycle = getTradeCycle(state);
+    const key = `${shopItem.id}_${cycle}`;
+    state.townShopPurchases[key] = (state.townShopPurchases[key] || 0) + 1;
+  }
+
+  let msg = "";
+  if (shopItem.type === "material") {
+    const qty = shopItem.quantity || 1;
+    state.inventory.materials[shopItem.materialId] =
+      (state.inventory.materials[shopItem.materialId] || 0) + qty;
+    const mat = getMaterialById(shopItem.materialId);
+    msg = `🛍 【${mat ? mat.name : shopItem.materialId}】×${qty} を ${shopItem.price.toLocaleString()} G で仕入れた！`;
+  } else if (shopItem.type === "mystery_box") {
+    const townRank = state.regionContrib?.[regionId]?.rank || 1;
+    const dropped = rollEquipmentDrop(regionId, shopItem.enemyLevel || 10, {
+      rarityBonusPct: townRank * 20,
+      guaranteeMinRarity: shopItem.minRarity || "rare"
+    });
+    if (!dropped) {
+      state.gold += shopItem.price;
+      return { ok: false, message: "開封に失敗しました。" };
+    }
+    state.inventory.equipment.push(dropped);
+    state.unreadLootCount = (state.unreadLootCount || 0) + 1;
+    const rLabel = RARITY_META[dropped.rarity]?.label || dropped.rarity;
+    msg = `🎁 『${shopItem.name}』から ${rLabel}『${dropped.name}』が出た！`;
+  } else {
+    const townRank = state.regionContrib?.[regionId]?.rank || 1;
+    const roll = Math.random() + townRank * 0.06;
+    const rarity = roll > 1.0 ? "rare" : roll > 0.45 ? "magic" : "common";
+    const affixRoll = rollAffixesForRegion(rarity, regionId);
+    const created = createEquipmentInstance(shopItem.baseItemId, {
+      rarity,
+      prefix: affixRoll.prefix,
+      suffix: affixRoll.suffix,
+      extraBonus: affixRoll.extraBonus
+    });
+    if (!created) {
+      state.gold += shopItem.price;
+      return { ok: false, message: "装備生成に失敗しました。" };
+    }
+    state.inventory.equipment.push(created);
+    state.unreadLootCount = (state.unreadLootCount || 0) + 1;
+    const rLabel = RARITY_META[created.rarity]?.label || created.rarity;
+    msg = `🛒 ${rLabel}『${created.name}』を購入した！`;
+  }
+
+  for (const char of state.party || []) {
+    processActionTags(state, char, ["adventure:trade"], 3);
+  }
+  addRegionContrib(state, regionId, 2);
+  appendBattleLog(state, msg, "loot");
+  saveState(state);
+
+  return { ok: true, message: msg };
+}

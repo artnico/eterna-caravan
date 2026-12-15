@@ -43,7 +43,7 @@ function randInt(min, max) {
  * @param {boolean} [noVariance=false]
  * @returns {number}
  */
-function rollRangeOrVariance(valOrRange, noVariance = false) {
+export function rollRangeOrVariance(valOrRange, noVariance = false) {
   if (Array.isArray(valOrRange)) {
     const [min, max] = valOrRange;
     return noVariance ? Math.round((min + max) / 2) : randInt(min, max);
@@ -53,6 +53,20 @@ function rollRangeOrVariance(valOrRange, noVariance = false) {
   const factor = 0.85 + Math.random() * 0.3;
   const rolled = Math.round(num * factor);
   return num > 0 ? Math.max(1, rolled) : rolled;
+}
+
+/**
+ * 指定OPキーの値を EXTRA_OP_POOL の範囲または ±15% バリエーションで再抽選する
+ * @param {string} modKey
+ * @param {number} [fallbackVal=5]
+ * @returns {number}
+ */
+export function rollExtraOpValue(modKey, fallbackVal = 5) {
+  const entry = EXTRA_OP_POOL.find((e) => e.type === "mod" && e.key === modKey);
+  if (entry) {
+    return rollRangeOrVariance(entry.range, false);
+  }
+  return rollRangeOrVariance(fallbackVal, false);
 }
 
 /**
@@ -179,6 +193,8 @@ export function createEquipmentInstance(baseId, options = {}) {
     rarity,
     prefixId,
     suffixId,
+    enhanceLevel: 0,
+    baseRolledStats: { ...stats },
     stats,
     modifiers,
     tags: [...(base.tags || [])],
@@ -223,6 +239,38 @@ function rollRarity(rarityBonusPct = 0, minRarity = null) {
 }
 
 /**
+ * レアリティと滞在地域重みに応じて接頭辞・接尾辞・追加OPフラグを抽選する
+ * @param {string} rarity
+ * @param {string} regionId
+ * @returns {{ prefix: object|null, suffix: object|null, extraBonus: boolean }}
+ */
+export function rollAffixesForRegion(rarity, regionId) {
+  const prefixes = AFFIXES.filter((a) => a.type === "prefix");
+  const suffixes = AFFIXES.filter((a) => a.type === "suffix");
+
+  let prefix = null;
+  let suffix = null;
+  let extraBonus = false;
+
+  if (rarity === "magic") {
+    if (Math.random() < 0.5) {
+      prefix = pickWeightedByRegion(prefixes, regionId);
+    } else {
+      suffix = pickWeightedByRegion(suffixes, regionId);
+    }
+  } else if (rarity === "rare") {
+    prefix = pickWeightedByRegion(prefixes, regionId);
+    suffix = pickWeightedByRegion(suffixes, regionId);
+  } else if (rarity === "epic" || rarity === "legendary") {
+    prefix = pickWeightedByRegion(prefixes, regionId);
+    suffix = pickWeightedByRegion(suffixes, regionId);
+    extraBonus = true;
+  }
+
+  return { prefix, suffix, extraBonus };
+}
+
+/**
  * 戦闘ドロップ用にランダム装備またはクレストを生成する
  * @param {string} regionId
  * @param {number} enemyLevel
@@ -253,40 +301,21 @@ export function rollEquipmentDrop(regionId, enemyLevel, options = 0) {
     return createEquipmentInstance(pickedCrest.id, { rarity: pickedCrest.rarity });
   }
 
-  // 敵レベル帯（min_level）に応じた装備プールを抽出してドロップ抽選
+  // 敵レベル帯（min_level）に応じた通常ドロップ装備プールを抽出（クラフト限定品は除外）
+  const droppableBases = BASE_ITEMS.filter((item) => !item.craft_only);
   const maxEquipLv = enemyLevel + 3;
   const minEquipLv = Math.max(1, enemyLevel - 20);
-  let pool = BASE_ITEMS.filter((item) => {
+  let pool = droppableBases.filter((item) => {
     const lv = item.min_level || 1;
     return lv <= maxEquipLv && lv >= minEquipLv;
   });
   if (pool.length === 0) {
-    pool = BASE_ITEMS.filter((item) => (item.min_level || 1) <= maxEquipLv);
+    pool = droppableBases.filter((item) => (item.min_level || 1) <= maxEquipLv);
   }
-  const basePool = pool.length > 0 ? pool : BASE_ITEMS;
+  const basePool = pool.length > 0 ? pool : droppableBases;
   const pickedBase = basePool[Math.floor(Math.random() * basePool.length)];
 
-  const prefixes = AFFIXES.filter((a) => a.type === "prefix");
-  const suffixes = AFFIXES.filter((a) => a.type === "suffix");
-
-  let prefix = null;
-  let suffix = null;
-  let extraBonus = false;
-
-  if (rarity === "magic") {
-    if (Math.random() < 0.5) {
-      prefix = pickWeightedByRegion(prefixes, regionId);
-    } else {
-      suffix = pickWeightedByRegion(suffixes, regionId);
-    }
-  } else if (rarity === "rare") {
-    prefix = pickWeightedByRegion(prefixes, regionId);
-    suffix = pickWeightedByRegion(suffixes, regionId);
-  } else if (rarity === "epic" || rarity === "legendary") {
-    prefix = pickWeightedByRegion(prefixes, regionId);
-    suffix = pickWeightedByRegion(suffixes, regionId);
-    extraBonus = true;
-  }
+  const { prefix, suffix, extraBonus } = rollAffixesForRegion(rarity, regionId);
 
   return createEquipmentInstance(pickedBase.id, {
     rarity,

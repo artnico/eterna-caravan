@@ -9,25 +9,101 @@ import {
   getRegionById,
   getCompanionById
 } from "../../data/regions.js";
+import {
+  EQUIP_SLOTS,
+  RARITY_META,
+  formatModifierLabelValue,
+  formatEquipmentName,
+  getItemById,
+  getMaterialById
+} from "../../data/items.js";
+import {
+  ENHANCE_CONFIG,
+  getCraftRecipesByRegion,
+  getTownShopByRegion
+} from "../../data/town.js";
 import { getRequiredContribExp, getQuestProgress } from "../engine/questEngine.js";
+import {
+  findEquipmentRef,
+  getMultiEnhancePlan,
+  getReforgeCost,
+  getCraftRecipeStatus,
+  getTradeCycle,
+  getMaterialMarketInfo,
+  getTownShopStatus
+} from "../engine/townEngine.js";
 
 let rumorOffset = 0;
 let lastTownFeedback = "";
+let activeTownSubTab = "guild"; // guild | forge | craft | market
+let forgeSourceFilter = "equipped"; // equipped | inventory
+let selectedForgeUid = null;
+let pendingReforge = null; // { before: object, preview: object }
 const mapExpandedState = new Map();
 
 /**
- * 街・ギルド画面を描画する
- * @param {HTMLElement} container
- * @param {object} state
- * @param {object} [handlers]
+ * 装備の基礎ステータス要約文字列を返す
+ * @param {Record<string, number>} stats
+ * @returns {string}
  */
-export function renderTownView(container, state, handlers = {}) {
-  const region = getRegionById(state.currentRegionId) || REGIONS[0];
-  const contrib = state.regionContrib?.[region.id] || { rank: 1, exp: 0 };
-  const reqContrib = getRequiredContribExp(contrib.rank);
-  const contribPct =
-    contrib.rank >= 5 ? 100 : Math.min(100, Math.floor((contrib.exp / reqContrib) * 100));
+function formatStatsLine(stats) {
+  const parts = [];
+  for (const [k, v] of Object.entries(stats || {})) {
+    if (v) parts.push(`${k}+${v}`);
+  }
+  return parts.join(" / ") || "なし";
+}
 
+/**
+ * 装備のモディファイア要約文字列を返す
+ * @param {Record<string, number>} modifiers
+ * @returns {string}
+ */
+function formatModsLine(modifiers) {
+  const parts = [];
+  for (const [k, v] of Object.entries(modifiers || {})) {
+    if (v) parts.push(formatModifierLabelValue(k, v));
+  }
+  return parts.join(" / ");
+}
+
+/**
+ * 鍛冶・工房対象の装備一覧を収集する
+ * @param {object} state
+ * @returns {{ equipped: Array, inventory: Array }}
+ */
+function collectForgeTargets(state) {
+  const equipped = [];
+  for (const char of state.party || []) {
+    for (const slot of EQUIP_SLOTS) {
+      const item = char.equipment?.[slot.id];
+      if (!item) continue;
+      equipped.push({
+        item,
+        label: `${char.name}・${slot.label.replace("メイン武器", "武器").replace("サブ武器 / 盾", "盾・副").replace("クレスト（紋章）", "クレスト")}`
+      });
+    }
+  }
+  const inventory = (state.inventory?.equipment || [])
+    .slice()
+    .sort((a, b) => {
+      const rDiff = (RARITY_META[b.rarity]?.order || 0) - (RARITY_META[a.rarity]?.order || 0);
+      return rDiff !== 0 ? rDiff : (b.enhanceLevel || 0) - (a.enhanceLevel || 0);
+    })
+    .map((item) => ({
+      item,
+      label: item.sub_category || "所持品"
+    }));
+  return { equipped, inventory };
+}
+
+/**
+ * ギルドサブタブHTMLを生成する
+ * @param {object} state
+ * @param {object} region
+ * @returns {string}
+ */
+function renderGuildSubTab(state, region) {
   const regionQuests = GUILD_QUESTS.filter((q) => q.regionId === region.id);
   const questsHtml =
     regionQuests.length > 0
@@ -81,6 +157,430 @@ export function renderTownView(container, state, handlers = {}) {
     .map((text) => `<li class="rumor-item">${text}</li>`)
     .join("");
 
+  return `
+    <section class="card">
+      <div class="section-header-row">
+        <h2>冒険者ギルド依頼</h2>
+        <span class="hint-text">街ランク上昇・仲間加入</span>
+      </div>
+      <div class="mastery-list">${questsHtml}</div>
+    </section>
+
+    <section class="card">
+      <div class="section-header-row">
+        <h2>旅人掲示板（擬似MMOログ）</h2>
+        <button type="button" class="btn btn-small" id="btn-refresh-rumors">噂を更新</button>
+      </div>
+      <ul class="rumor-list">${rumorListHtml}</ul>
+    </section>
+  `;
+}
+
+/**
+ * 鍛冶・魔導工房サブタブHTMLを生成する
+ * @param {object} state
+ * @param {object} region
+ * @returns {string}
+ */
+function renderForgeSubTab(state, region) {
+  const { equipped, inventory } = collectForgeTargets(state);
+  const list = forgeSourceFilter === "equipped" ? equipped : inventory;
+
+  let activeRef = selectedForgeUid ? findEquipmentRef(state, selectedForgeUid) : null;
+  if (!activeRef || !list.some((entry) => entry.item.uid === activeRef.item.uid)) {
+    const first = list[0]?.item || null;
+    selectedForgeUid = first ? first.uid : null;
+    activeRef = selectedForgeUid ? findEquipmentRef(state, selectedForgeUid) : null;
+    if (pendingReforge && pendingReforge.preview?.uid !== selectedForgeUid) {
+      pendingReforge = null;
+    }
+  }
+
+  const listHtml =
+    list.length > 0
+      ? list
+          .map(({ item, label }) => {
+            const rMeta = RARITY_META[item.rarity] || RARITY_META.common;
+            const selected = item.uid === selectedForgeUid;
+            return `
+              <button
+                type="button"
+                class="forge-target-btn ${selected ? "active" : ""}"
+                data-forge-uid="${item.uid}"
+              >
+                <div class="forge-target-top">
+                  <span class="equip-item-name rarity-${item.rarity}">[${rMeta.label}] ${formatEquipmentName(item)}</span>
+                  <span class="badge badge-subtle">${label}</span>
+                </div>
+                <div class="hint-text" style="margin:2px 0 0;">${formatStatsLine(item.stats)}</div>
+              </button>
+            `;
+          })
+          .join("")
+      : `<p class="hint-text">${
+          forgeSourceFilter === "equipped" ? "装備中のアイテムがありません。" : "所持品に装備がありません。"
+        }</p>`;
+
+  let detailHtml = "";
+  if (activeRef) {
+    const item = activeRef.item;
+    const rMeta = RARITY_META[item.rarity] || RARITY_META.common;
+    const modsLine = formatModsLine(item.modifiers);
+    const plan1 = getMultiEnhancePlan(state, item.uid, 1, region.id);
+    const plan5 = getMultiEnhancePlan(state, item.uid, 5, region.id);
+
+    const formatPlanCost = (plan) => {
+      if (!plan.possible) return plan.reason;
+      const parts = [`${plan.totalGold.toLocaleString()} G`];
+      for (const [mId, cnt] of Object.entries(plan.materialsNeeded || {})) {
+        const mat = getMaterialById(mId);
+        parts.push(`${mat ? mat.name : mId}×${cnt}`);
+      }
+      return parts.join(" + ");
+    };
+
+    const previewDiffHtml = plan1.possible
+      ? Object.entries(plan1.nextStats || {})
+          .map(([k, nextVal]) => {
+            const curVal = item.stats?.[k] || 0;
+            return `<span class="chip">${k}: ${curVal} → <strong>${nextVal}</strong></span>`;
+          })
+          .join("")
+      : `<span class="badge">MAX (+${ENHANCE_CONFIG.maxLevel})</span>`;
+
+    const hasPendingForThis =
+      pendingReforge && pendingReforge.preview?.uid === item.uid;
+
+    let reforgeSectionHtml = "";
+    if (hasPendingForThis) {
+      const before = pendingReforge.before;
+      const after = pendingReforge.preview;
+      const beforeMeta = RARITY_META[before.rarity] || RARITY_META.common;
+      const afterMeta = RARITY_META[after.rarity] || RARITY_META.common;
+      reforgeSectionHtml = `
+        <div class="reforge-compare">
+          <div class="breakdown-subhead">リフォージ結果の確認（採用すると上書きされます）</div>
+          <div class="compare-box">
+            <div class="compare-label">変更前（現在）</div>
+            <div class="equip-item-name rarity-${before.rarity}">[${beforeMeta.label}] ${formatEquipmentName(before)}</div>
+            <div class="equip-item-stats">${formatStatsLine(before.stats)}</div>
+            ${formatModsLine(before.modifiers) ? `<div class="equip-item-stats">${formatModsLine(before.modifiers)}</div>` : ""}
+          </div>
+          <div class="compare-box compare-after">
+            <div class="compare-label">変更後（候補）</div>
+            <div class="equip-item-name rarity-${after.rarity}">[${afterMeta.label}] ${formatEquipmentName(after)}</div>
+            <div class="equip-item-stats">${formatStatsLine(after.stats)}</div>
+            ${formatModsLine(after.modifiers) ? `<div class="equip-item-stats">${formatModsLine(after.modifiers)}</div>` : ""}
+          </div>
+          <div class="btn-group" style="margin-top:8px;">
+            <button type="button" class="btn btn-small btn-primary" id="btn-apply-reforge">✅ この結果を採用</button>
+            <button type="button" class="btn btn-small" id="btn-discard-reforge">↩ 元のまま残す</button>
+          </div>
+        </div>
+      `;
+    } else {
+      const fullCost = getReforgeCost(item, "full", region.id);
+      const polishCost = getReforgeCost(item, "polish", region.id);
+      const primaryMat = getMaterialById(polishCost.materialId);
+      const matName = primaryMat ? primaryMat.name : polishCost.materialId;
+      const ownedMat = state.inventory?.materials?.[polishCost.materialId] || 0;
+      const canFull =
+        fullCost.allowed && (state.gold || 0) >= fullCost.gold && ownedMat >= fullCost.materialCount;
+      const canPolish =
+        polishCost.allowed &&
+        (state.gold || 0) >= polishCost.gold &&
+        ownedMat >= polishCost.materialCount;
+
+      reforgeSectionHtml = `
+        <div class="forge-subblock">
+          <div class="section-header-row">
+            <strong>リフォージ（強化値+${item.enhanceLevel || 0}は100%維持）</strong>
+            <span class="hint-text">${matName} 所持:${ownedMat}</span>
+          </div>
+          <p class="hint-text" style="margin:3px 0 6px;">装備破壊・失敗ペナルティなし。結果を見て「採用／破棄」を選べます。</p>
+          <div class="reforge-btn-grid">
+            ${
+              fullCost.allowed
+                ? `
+              <button type="button" class="btn btn-small btn-reforge" data-reforge-mode="full" ${canFull ? "" : "disabled"}>
+                <div><strong>🎲 全OP再抽選</strong></div>
+                <div class="hint-text" style="margin:0;">${fullCost.gold} G + ${matName}×${fullCost.materialCount}${item.rarity === "common" ? "（マジック昇格）" : ""}</div>
+              </button>
+            `
+                : `<div class="hint-text" style="margin:0;">※ クレストは銘がないため数値再研磨のみ対応</div>`
+            }
+            <button type="button" class="btn btn-small btn-reforge" data-reforge-mode="polish" ${canPolish ? "" : "disabled"}>
+              <div><strong>💎 数値再研磨</strong></div>
+              <div class="hint-text" style="margin:0;">${polishCost.gold} G + ${matName}×${polishCost.materialCount}（銘・OP維持）</div>
+            </button>
+          </div>
+        </div>
+      `;
+    }
+
+    detailHtml = `
+      <section class="card">
+        <div class="section-header-row">
+          <span class="equip-item-name rarity-${item.rarity}">[${rMeta.label}] ${formatEquipmentName(item)}</span>
+          <span class="badge badge-subtle">Lv.+${item.enhanceLevel || 0} / ${ENHANCE_CONFIG.maxLevel}</span>
+        </div>
+        <div class="equip-item-stats" style="margin-top:4px;">基礎：${formatStatsLine(item.stats)}</div>
+        ${modsLine ? `<div class="equip-item-stats">OP：${modsLine}</div>` : ""}
+        ${item.unique_effect?.description ? `<div class="equip-unique-desc">✦ ${item.unique_effect.description}</div>` : ""}
+
+        <div class="forge-subblock">
+          <div class="section-header-row">
+            <strong>装備強化（+1〜+99・失敗なし）</strong>
+            <span class="hint-text">10以降5の倍数のみ素材要</span>
+          </div>
+          <div class="breakdown-chips" style="margin:5px 0;">${previewDiffHtml}</div>
+          <div class="forge-btn-row">
+            <button type="button" class="btn btn-small btn-primary btn-enhance" data-steps="1" ${plan1.canAfford ? "" : "disabled"}>
+              +1 強化 (${formatPlanCost(plan1)})
+            </button>
+            <button type="button" class="btn btn-small btn-recommend btn-enhance" data-steps="5" ${plan5.canAfford ? "" : "disabled"}>
+              +5 一括 (${formatPlanCost(plan5)})
+            </button>
+          </div>
+          ${plan1.possible && !plan1.canAfford ? `<div class="hint-text" style="color:var(--accent-red);margin-top:4px;">${plan1.reason}</div>` : ""}
+        </div>
+
+        ${reforgeSectionHtml}
+      </section>
+    `;
+  }
+
+  return `
+    <section class="card">
+      <div class="section-header-row">
+        <h2>鍛冶・魔導工房</h2>
+        <div class="btn-group">
+          <button type="button" class="btn btn-mini ${forgeSourceFilter === "equipped" ? "btn-primary" : ""}" data-forge-filter="equipped">装着中 (${equipped.length})</button>
+          <button type="button" class="btn btn-mini ${forgeSourceFilter === "inventory" ? "btn-primary" : ""}" data-forge-filter="inventory">所持品 (${inventory.length})</button>
+        </div>
+      </div>
+      <div class="forge-target-list">${listHtml}</div>
+    </section>
+    ${detailHtml}
+  `;
+}
+
+/**
+ * ご当地クラフトサブタブHTMLを生成する
+ * @param {object} state
+ * @param {object} region
+ * @returns {string}
+ */
+function renderCraftSubTab(state, region) {
+  const recipes = getCraftRecipesByRegion(region.id);
+  const cardsHtml =
+    recipes.length > 0
+      ? recipes
+          .map((recipe) => {
+            const status = getCraftRecipeStatus(state, recipe);
+            const baseDef = recipe.baseItemId ? getItemById(recipe.baseItemId) : null;
+            const rMeta = recipe.rarity ? RARITY_META[recipe.rarity] : null;
+            const matTags = (recipe.materials || [])
+              .map((mReq) => {
+                const mat = getMaterialById(mReq.materialId);
+                const owned = state.inventory?.materials?.[mReq.materialId] || 0;
+                const enough = owned >= mReq.count;
+                return `<span class="chip ${enough ? "chip-ok" : "chip-ng"}">${mat ? mat.name : mReq.materialId} ${owned}/${mReq.count}</span>`;
+              })
+              .join("");
+
+            let previewText = "";
+            if (baseDef) {
+              const modKeys = Object.keys(baseDef.modifiers || {})
+                .map((k) => {
+                  const val = baseDef.modifiers[k];
+                  return Array.isArray(val)
+                    ? `${formatModifierLabelValue(k, val[0]).replace(/\+\d+%?/, "")} +${val[0]}〜${val[1]}${k === "mp_regen_flat" ? "" : "%"}`
+                    : formatModifierLabelValue(k, val);
+                })
+                .join(" / ");
+              previewText = `${formatStatsLine(baseDef.base_stats)}${modKeys ? ` ｜ ${modKeys}` : ""}`;
+            }
+
+            let actionHtml = `<button type="button" class="btn btn-small btn-primary btn-craft-recipe" data-recipe-id="${recipe.id}" ${status.canCraft ? "" : "disabled"}>⚒️ 作成</button>`;
+            if (status.alreadyOwned) {
+              actionHtml = `<span class="badge badge-subtle">獲得済</span>`;
+            } else if (!status.rankMet) {
+              actionHtml = `<span class="badge badge-paused">街Lv.${recipe.requiredTownRank}</span>`;
+            }
+
+            return `
+              <div class="craft-card">
+                <div class="section-header-row">
+                  <div>
+                    <strong>${recipe.name}</strong>
+                    ${rMeta ? `<span class="badge badge-subtle rarity-${recipe.rarity}">${rMeta.label}確定</span>` : `<span class="badge">秘宝</span>`}
+                  </div>
+                  ${actionHtml}
+                </div>
+                <p class="skill-desc">${recipe.description}</p>
+                ${previewText ? `<div class="equip-item-stats" style="margin-top:3px;">性能目安：${previewText}</div>` : ""}
+                <div class="breakdown-chips" style="margin-top:5px;">
+                  <span class="chip ${(state.gold || 0) >= recipe.goldCost ? "chip-ok" : "chip-ng"}">${recipe.goldCost.toLocaleString()} G</span>
+                  ${matTags}
+                </div>
+              </div>
+            `;
+          })
+          .join("")
+      : `<p class="hint-text">この街にはご当地レシピがありません。</p>`;
+
+  return `
+    <section class="card">
+      <div class="section-header-row">
+        <h2>${region.town_name}のご当地クラフト</h2>
+        <span class="hint-text">街ランクでレシピ解放</span>
+      </div>
+      <div class="mastery-list">${cardsHtml}</div>
+    </section>
+  `;
+}
+
+/**
+ * 交易所・ご当地ショップサブタブHTMLを生成する
+ * @param {object} state
+ * @param {object} region
+ * @returns {string}
+ */
+function renderMarketSubTab(state, region) {
+  const cycle = getTradeCycle(state);
+  const battlesToNext = 10 - ((state.battleCount || 0) % 10);
+  const materialsMap = state.inventory?.materials || {};
+  const ownedEntries = Object.entries(materialsMap).filter(([, cnt]) => cnt > 0);
+
+  const sellRowsHtml =
+    ownedEntries.length > 0
+      ? ownedEntries
+          .map(([matId, qty]) => {
+            const m = getMaterialMarketInfo(state, matId, region.id);
+            if (!m) return "";
+            const origin = getRegionById(m.material.origin_region);
+            const totalGold = m.unitPrice * qty;
+            return `
+              <div class="market-row">
+                <div class="market-info">
+                  <div class="market-title-line">
+                    <strong>${m.material.name}</strong>
+                    <span class="badge badge-subtle">×${qty}</span>
+                    ${m.isBoom ? `<span class="badge badge-boom">🔥高騰中</span>` : ""}
+                    ${m.dist > 0 ? `<span class="badge">遠方×${m.distMult.toFixed(1)}</span>` : `<span class="badge badge-subtle">地元</span>`}
+                  </div>
+                  <div class="hint-text" style="margin:2px 0 0;">
+                    産地:${origin ? origin.name : "-"} ｜ 買取 <strong>${m.unitPrice.toLocaleString()} G</strong>/個（計×${m.totalMult}）
+                    ${m.isLocalOrigin && m.material.is_specialty ? ` ・💡${m.bestRegionName}で高値!` : ""}
+                  </div>
+                </div>
+                <div class="btn-group">
+                  <button type="button" class="btn btn-mini btn-sell-mat" data-mat-id="${matId}" data-qty="1">1個売</button>
+                  ${
+                    qty > 1
+                      ? `<button type="button" class="btn btn-mini btn-primary btn-sell-mat" data-mat-id="${matId}" data-qty="${qty}">全売(+${totalGold.toLocaleString()}G)</button>`
+                      : ""
+                  }
+                </div>
+              </div>
+            `;
+          })
+          .join("")
+      : `<p class="hint-text">売却できる素材を所持していません。探索やショップ仕入れで手に入れよう！</p>`;
+
+  const shopItems = getTownShopByRegion(region.id);
+  const shopHtml = shopItems
+    .map((item) => {
+      const status = getTownShopStatus(state, item, region.id);
+      const stockText =
+        status.remaining !== null ? ` ｜ 残在庫:${status.remaining}` : "";
+      return `
+        <div class="craft-card">
+          <div class="section-header-row">
+            <strong>${item.name}</strong>
+            <button
+              type="button"
+              class="btn btn-small btn-primary btn-buy-shop"
+              data-shop-id="${item.id}"
+              ${status.canBuy ? "" : "disabled"}
+            >
+              ${item.price.toLocaleString()} G 購入
+            </button>
+          </div>
+          <p class="skill-desc">${item.description}</p>
+          <div class="hint-text" style="margin-top:3px;">
+            条件:街Lv.${item.requiredTownRank}${stockText}${status.reason ? `（${status.reason}）` : ""}
+          </div>
+        </div>
+      `;
+    })
+    .join("");
+
+  return `
+    <section class="card info-strip">
+      <div><strong>交易相場サイクル #${cycle + 1}</strong>（あと ${battlesToNext}戦で相場＆仕入在庫更新）</div>
+      <div class="hint-text">各地の特産品は遠く離れた国で売ると最大2.0倍＋交易術・街ランク補正で高騰します！</div>
+    </section>
+
+    <section class="card">
+      <div class="section-header-row">
+        <h2>特産品・素材の売却</h2>
+        <span class="hint-text">所持:${ownedEntries.length}種</span>
+      </div>
+      <div class="market-list">${sellRowsHtml}</div>
+    </section>
+
+    <section class="card">
+      <div class="section-header-row">
+        <h2>${region.town_name} ご当地ショップ</h2>
+        <span class="hint-text">特産仕入・秘宝袋</span>
+      </div>
+      <div class="mastery-list">${shopHtml}</div>
+    </section>
+  `;
+}
+
+/**
+ * 街・ギルド画面を描画する
+ * @param {HTMLElement} container
+ * @param {object} state
+ * @param {object} [handlers]
+ */
+export function renderTownView(container, state, handlers = {}) {
+  const region = getRegionById(state.currentRegionId) || REGIONS[0];
+  const contrib = state.regionContrib?.[region.id] || { rank: 1, exp: 0 };
+  const reqContrib = getRequiredContribExp(contrib.rank);
+  const contribPct =
+    contrib.rank >= 5 ? 100 : Math.min(100, Math.floor((contrib.exp / reqContrib) * 100));
+
+  const subTabs = [
+    { id: "guild", label: "📜 ギルド" },
+    { id: "forge", label: "🔨 鍛冶・工房" },
+    { id: "craft", label: "⚒️ クラフト" },
+    { id: "market", label: "⚖️ 交易所" }
+  ];
+
+  const subTabsHtml = subTabs
+    .map(
+      (t) =>
+        `<button type="button" class="town-subtab-btn ${
+          activeTownSubTab === t.id ? "active" : ""
+        }" data-town-tab="${t.id}">${t.label}</button>`
+    )
+    .join("");
+
+  let subBodyHtml = "";
+  if (activeTownSubTab === "forge") {
+    subBodyHtml = renderForgeSubTab(state, region);
+  } else if (activeTownSubTab === "craft") {
+    subBodyHtml = renderCraftSubTab(state, region);
+  } else if (activeTownSubTab === "market") {
+    subBodyHtml = renderMarketSubTab(state, region);
+  } else {
+    subBodyHtml = renderGuildSubTab(state, region);
+  }
+
   container.innerHTML = `
     <div class="stack-layout">
       ${lastTownFeedback ? `<div class="feedback-banner">${lastTownFeedback}</div>` : ""}
@@ -101,48 +601,26 @@ export function renderTownView(container, state, handlers = {}) {
           </div>
           <div class="bar-track bar-track-sm"><div class="bar-fill bar-exp" style="width:${contribPct}%"></div></div>
         </div>
+        <div class="town-subtabs">${subTabsHtml}</div>
       </section>
 
-      <section class="card">
-        <div class="section-header-row">
-          <h2>冒険者ギルド依頼</h2>
-          <span class="hint-text">街ランク上昇・仲間加入</span>
-        </div>
-        <div class="mastery-list">${questsHtml}</div>
-      </section>
-
-      <section class="card">
-        <div class="section-header-row">
-          <h2>旅人掲示板（擬似MMOログ）</h2>
-          <button type="button" class="btn btn-small" id="btn-refresh-rumors">噂を更新</button>
-        </div>
-        <ul class="rumor-list">${rumorListHtml}</ul>
-      </section>
-
-      <section class="card">
-        <h2>拠点施設</h2>
-        <div class="facility-grid">
-          <div class="facility-card">
-            <strong>冒険者ギルド</strong>
-            <p>依頼受注・仲間加入・旅人掲示板</p>
-          </div>
-          <div class="facility-card">
-            <strong>鍛冶・魔導工房</strong>
-            <p>装備強化 / OP再抽選（v0.2以降で解放）</p>
-          </div>
-          <div class="facility-card">
-            <strong>交易所・道具屋</strong>
-            <p>特産品交易の相場変動（v0.2以降で解放）</p>
-          </div>
-          <div class="facility-card">
-            <strong>手動ダンジョン出撃</strong>
-            <p>ワールドマップから隠しダンジョン・関所へ挑めます</p>
-          </div>
-        </div>
-      </section>
+      ${subBodyHtml}
     </div>
   `;
 
+  // サブタブ切替
+  for (const btn of container.querySelectorAll(".town-subtab-btn")) {
+    btn.addEventListener("click", () => {
+      activeTownSubTab = btn.dataset.townTab;
+      if (activeTownSubTab !== "forge") {
+        pendingReforge = null;
+      }
+      lastTownFeedback = "";
+      renderTownView(container, state, handlers);
+    });
+  }
+
+  // ギルド依頼＆噂
   for (const btn of container.querySelectorAll(".btn-claim-quest")) {
     btn.addEventListener("click", () => {
       if (handlers.onClaimQuest) {
@@ -151,12 +629,97 @@ export function renderTownView(container, state, handlers = {}) {
       }
     });
   }
-
   const refreshBtn = container.querySelector("#btn-refresh-rumors");
-  refreshBtn.addEventListener("click", () => {
-    rumorOffset = (rumorOffset + 1) % BOARD_RUMORS.length;
-    renderTownView(container, state, handlers);
-  });
+  if (refreshBtn) {
+    refreshBtn.addEventListener("click", () => {
+      rumorOffset = (rumorOffset + 1) % BOARD_RUMORS.length;
+      renderTownView(container, state, handlers);
+    });
+  }
+
+  // 鍛冶・工房イベント
+  for (const btn of container.querySelectorAll("[data-forge-filter]")) {
+    btn.addEventListener("click", () => {
+      forgeSourceFilter = btn.dataset.forgeFilter;
+      pendingReforge = null;
+      renderTownView(container, state, handlers);
+    });
+  }
+  for (const btn of container.querySelectorAll(".forge-target-btn")) {
+    btn.addEventListener("click", () => {
+      selectedForgeUid = btn.dataset.forgeUid;
+      pendingReforge = null;
+      renderTownView(container, state, handlers);
+    });
+  }
+  for (const btn of container.querySelectorAll(".btn-enhance")) {
+    btn.addEventListener("click", () => {
+      if (handlers.onEnhance && selectedForgeUid) {
+        const res = handlers.onEnhance(selectedForgeUid, Number(btn.dataset.steps));
+        lastTownFeedback = res?.message || "";
+      }
+    });
+  }
+  for (const btn of container.querySelectorAll(".btn-reforge")) {
+    btn.addEventListener("click", () => {
+      if (handlers.onReforgeRoll && selectedForgeUid) {
+        const ref = findEquipmentRef(state, selectedForgeUid);
+        const beforeSnap = ref ? JSON.parse(JSON.stringify(ref.item)) : null;
+        const res = handlers.onReforgeRoll(selectedForgeUid, btn.dataset.reforgeMode);
+        if (res?.ok && res.preview && beforeSnap) {
+          pendingReforge = { before: beforeSnap, preview: res.preview };
+        }
+        lastTownFeedback = res?.message || "";
+        renderTownView(container, state, handlers);
+      }
+    });
+  }
+  const applyReforgeBtn = container.querySelector("#btn-apply-reforge");
+  if (applyReforgeBtn) {
+    applyReforgeBtn.addEventListener("click", () => {
+      if (handlers.onReforgeApply && pendingReforge?.preview) {
+        const res = handlers.onReforgeApply(pendingReforge.preview);
+        pendingReforge = null;
+        lastTownFeedback = res?.message || "";
+      }
+    });
+  }
+  const discardReforgeBtn = container.querySelector("#btn-discard-reforge");
+  if (discardReforgeBtn) {
+    discardReforgeBtn.addEventListener("click", () => {
+      pendingReforge = null;
+      lastTownFeedback = "リフォージ候補を破棄し、元の装備を維持しました。";
+      renderTownView(container, state, handlers);
+    });
+  }
+
+  // ご当地クラフト
+  for (const btn of container.querySelectorAll(".btn-craft-recipe")) {
+    btn.addEventListener("click", () => {
+      if (handlers.onCraft) {
+        const res = handlers.onCraft(btn.dataset.recipeId);
+        lastTownFeedback = res?.message || "";
+      }
+    });
+  }
+
+  // 交易所・ショップ
+  for (const btn of container.querySelectorAll(".btn-sell-mat")) {
+    btn.addEventListener("click", () => {
+      if (handlers.onSellMaterial) {
+        const res = handlers.onSellMaterial(btn.dataset.matId, Number(btn.dataset.qty));
+        lastTownFeedback = res?.message || "";
+      }
+    });
+  }
+  for (const btn of container.querySelectorAll(".btn-buy-shop")) {
+    btn.addEventListener("click", () => {
+      if (handlers.onBuyShopItem) {
+        const res = handlers.onBuyShopItem(btn.dataset.shopId);
+        lastTownFeedback = res?.message || "";
+      }
+    });
+  }
 }
 
 /**

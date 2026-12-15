@@ -38,6 +38,8 @@ export function buildStarterEquipInstance(baseId) {
     rarity,
     prefixId: null,
     suffixId: null,
+    enhanceLevel: 0,
+    baseRolledStats: { ...(base.base_stats || {}) },
     stats: { ...(base.base_stats || {}) },
     modifiers: resolvedModifiers,
     tags: [...(base.tags || [])],
@@ -69,6 +71,7 @@ export function createInitialState() {
       arcadia: { rank: 1, exp: 0 },
       beluga: { rank: 1, exp: 0 }
     },
+    townShopPurchases: {},
     settings: {
       autoBattleRunning: true,
       battleSpeed: 1,
@@ -187,6 +190,7 @@ function migrateState(state) {
       ...base.regionContrib,
       ...(state.regionContrib || {})
     },
+    townShopPurchases: state.townShopPurchases ? { ...state.townShopPurchases } : {},
     settings: mergedSettings,
     inventory: {
       equipment: Array.isArray(state.inventory?.equipment)

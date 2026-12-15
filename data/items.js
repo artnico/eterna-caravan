@@ -98,6 +98,17 @@ export function formatModifierLabelValue(modKey, value) {
 }
 
 /**
+ * 強化値（+1〜+99）付きの装備名表示を返す
+ * @param {object} item
+ * @returns {string}
+ */
+export function formatEquipmentName(item) {
+  if (!item) return "";
+  const lv = item.enhanceLevel || 0;
+  return lv > 0 ? `${item.name} +${lv}` : item.name;
+}
+
+/**
  * エピック・レジェンダリー装備向けの追加ランダムOPプール
  * [min, max] 範囲付きでデータ駆動抽選を行う
  */
@@ -900,6 +911,169 @@ export const BASE_ITEMS = [
     modifiers: { ice_dmg_pct: 15, rarity_up_pct: 12 },
     tags: [],
     description: "決して溶けない万年氷を封じ込めた気高い護符。"
+  },
+
+  // === ご当地クラフト専用装備（全6エリア×2種） ===
+  {
+    id: "sword_arcadia_vow",
+    name: "王都騎士の誓剣",
+    slot: "main_weapon",
+    weapon_type: "sword",
+    sub_category: "剣",
+    min_level: 4,
+    base_price: 75,
+    craft_only: true,
+    base_stats: { ATK: 14, DEF: 4, HP: 18 },
+    modifiers: { counter_pct: [8, 14], exp_gain_pct: [8, 14] },
+    tags: ["weapon:sword"],
+    description: "王都の鍛冶師が古の騎士誓約を刻んで鍛えるご当地長剣。"
+  },
+  {
+    id: "armor_arcadia_cloak",
+    name: "緑風の旅マント",
+    slot: "body",
+    sub_category: "軽鎧",
+    min_level: 6,
+    base_price: 85,
+    craft_only: true,
+    base_stats: { HP: 26, DEF: 8, SPD: 6 },
+    modifiers: { init_ct_pct: [12, 20], wind_dmg_pct: [10, 16] },
+    tags: [],
+    description: "草原の風を纏い初動の速さを引き出すアルカディア特製の旅装。"
+  },
+  {
+    id: "sword_beluga_corsair",
+    name: "海賊王の連撃曲刀",
+    slot: "main_weapon",
+    weapon_type: "sword",
+    sub_category: "剣",
+    min_level: 12,
+    base_price: 135,
+    craft_only: true,
+    base_stats: { ATK: 23, SPD: 8, LUK: 6 },
+    modifiers: { follow_up_pct: [10, 16], gold_gain_pct: [12, 20] },
+    tags: ["weapon:sword"],
+    description: "港都ベルーガの船大工と鍛冶師が共作した追撃と略奪の曲刀。"
+  },
+  {
+    id: "amulet_beluga_pearl",
+    name: "真珠の航海護符",
+    slot: "accessory_b",
+    sub_category: "護符",
+    min_level: 14,
+    base_price: 145,
+    craft_only: true,
+    base_stats: { HP: 28, MDEF: 10, LUK: 10 },
+    modifiers: { drop_rate_pct: [8, 14], rarity_up_pct: [10, 18] },
+    tags: [],
+    description: "ベルーガの真珠を贅沢に編み込んだ幸運とトレハンの護符。"
+  },
+  {
+    id: "spear_gear_piledriver",
+    name: "蒸気駆動パイルバンカー",
+    slot: "main_weapon",
+    weapon_type: "spear",
+    sub_category: "槍",
+    min_level: 20,
+    base_price: 195,
+    craft_only: true,
+    base_stats: { ATK: 34, DEF: 6, TEC: 8 },
+    modifiers: { def_pen_pct: [12, 20], boss_dmg_pct: [10, 16] },
+    tags: ["weapon:spear"],
+    description: "高圧蒸気で杭を打ち込み硬い装甲と巨体を貫く機工都市の名槍。"
+  },
+  {
+    id: "head_gear_monocle",
+    name: "魔導回路の精密眼鏡",
+    slot: "head",
+    sub_category: "帽子",
+    min_level: 22,
+    base_price: 205,
+    craft_only: true,
+    base_stats: { MATK: 16, MP: 22, TEC: 12 },
+    modifiers: { mp_cost_cut_pct: [10, 18], reaction_dmg_pct: [12, 20] },
+    tags: [],
+    description: "術式の余剰魔力を回収し連携威力を増幅するギアヘイム特製眼鏡。"
+  },
+  {
+    id: "sword_zahar_vampire",
+    name: "砂漠王の吸血曲刀",
+    slot: "main_weapon",
+    weapon_type: "sword",
+    sub_category: "剣",
+    min_level: 30,
+    base_price: 285,
+    craft_only: true,
+    base_stats: { ATK: 44, MATK: 16, SPD: 12 },
+    modifiers: { lifesteal_pct: [6, 11], fire_dmg_pct: [14, 22] },
+    tags: ["weapon:sword"],
+    description: "太陽琥珀を刃に流し込み、斬った相手の生気を吸い上げる秘宝曲刀。"
+  },
+  {
+    id: "ring_zahar_caravan",
+    name: "黄金商隊の指輪",
+    slot: "accessory_a",
+    sub_category: "指輪",
+    min_level: 32,
+    base_price: 295,
+    craft_only: true,
+    base_stats: { TEC: 12, LUK: 16, SPD: 8 },
+    modifiers: { gold_gain_pct: [14, 24], exp_gain_pct: [12, 20] },
+    tags: [],
+    description: "砂漠を行く大商隊の知恵と富を引き寄せるザハール特製の黄金指輪。"
+  },
+  {
+    id: "shield_norn_aegis",
+    name: "古氷竜の鉄壁大盾",
+    slot: "sub_weapon",
+    sub_category: "盾",
+    min_level: 40,
+    base_price: 360,
+    craft_only: true,
+    base_stats: { DEF: 38, MDEF: 26, HP: 115 },
+    modifiers: { dmg_cut_pct: [8, 14], hp_regen_pct: [3, 6] },
+    tags: ["weapon:shield"],
+    description: "古氷竜の厚い鱗と万年氷を鍛え上げた鉄壁の守護大盾。"
+  },
+  {
+    id: "spear_norn_valkyrie",
+    name: "白銀戦乙女の氷槍",
+    slot: "main_weapon",
+    weapon_type: "spear",
+    sub_category: "槍",
+    min_level: 42,
+    base_price: 390,
+    craft_only: true,
+    base_stats: { ATK: 60, MATK: 24, SPD: 16 },
+    modifiers: { ice_dmg_pct: [16, 24], boss_dmg_pct: [14, 22] },
+    tags: ["weapon:spear"],
+    description: "霊峰の氷晶から削り出された、強敵討伐用の白銀戦槍。"
+  },
+  {
+    id: "grimoire_aeterna_orb",
+    name: "星辰の賢者宝珠",
+    slot: "sub_weapon",
+    sub_category: "魔導書",
+    min_level: 52,
+    base_price: 540,
+    craft_only: true,
+    base_stats: { MATK: 42, MP: 40, MDEF: 22, TEC: 16 },
+    modifiers: { mp_regen_flat: [2, 4], mp_cost_cut_pct: [12, 20], reaction_dmg_pct: [14, 24] },
+    tags: [],
+    description: "星辰結晶を核に据え、魔力循環と元素連携を極限まで高める聖遺物。"
+  },
+  {
+    id: "armor_aeterna_robe",
+    name: "天界の星環装束",
+    slot: "body",
+    sub_category: "ローブ",
+    min_level: 54,
+    base_price: 580,
+    craft_only: true,
+    base_stats: { HP: 175, MP: 55, DEF: 48, MDEF: 50, LUK: 20 },
+    modifiers: { dmg_cut_pct: [8, 14], status_resist_pct: [16, 26], rarity_up_pct: [14, 22] },
+    tags: [],
+    description: "星辰と竜鱗の加護が織り込まれ、あらゆる災厄を退ける天界の装束。"
   }
 ];
 
@@ -1425,61 +1599,97 @@ export const MATERIALS = [
   {
     id: "mat_slime_gel",
     name: "スライムゼリー",
+    base_price: 12,
+    origin_region: "arcadia",
+    is_specialty: false,
     description: "練成やポーション調合の基礎素材となる弾力ある魔素の塊。"
   },
   {
     id: "mat_wind_feather",
     name: "風精の欠片",
+    base_price: 22,
+    origin_region: "arcadia",
+    is_specialty: false,
     description: "風の魔力を帯びた微細な結晶。軽装や魔導具の素材になる。"
   },
   {
     id: "mat_ancient_shard",
     name: "古代遺跡の魔導片",
+    base_price: 38,
+    origin_region: "arcadia",
+    is_specialty: true,
     description: "アルカディア各地の遺跡から流れ出た古い魔導の欠片。"
   },
   {
     id: "mat_beluga_scale",
     name: "深海獣の蒼鱗",
+    base_price: 42,
+    origin_region: "beluga",
+    is_specialty: false,
     description: "ベルーガ近海に生息する深海モンスターの硬質な鱗。"
   },
   {
     id: "mat_beluga_pearl",
     name: "ベルーガの真珠",
+    base_price: 68,
+    origin_region: "beluga",
+    is_specialty: true,
     description: "群島連合ベルーガの特産品。遠方の国で高値で取引される美しい真珠。"
   },
   {
     id: "mat_precision_gear",
     name: "精密歯車",
+    base_price: 85,
+    origin_region: "gearheim",
+    is_specialty: true,
     description: "機工都市ギアヘイムの工房で作られる精巧な真鍮製の歯車。"
   },
   {
     id: "mat_steam_core",
     name: "高圧蒸気コア",
+    base_price: 78,
+    origin_region: "gearheim",
+    is_specialty: false,
     description: "魔導機関を駆動させる熱と雷のエネルギー結晶。"
   },
   {
     id: "mat_desert_spice",
     name: "ザハールの黄金香辛料",
+    base_price: 115,
+    origin_region: "zahar",
+    is_specialty: true,
     description: "砂塵の皇国ザハールのオアシスで取引される希少な特産香辛料。"
   },
   {
     id: "mat_sun_amber",
     name: "太陽琥珀",
+    base_price: 105,
+    origin_region: "zahar",
+    is_specialty: false,
     description: "砂漠の奥地で採掘される、燃えるような輝きを放つ琥珀。"
   },
   {
     id: "mat_eternal_ice",
     name: "万年氷の結晶",
+    base_price: 145,
+    origin_region: "nornheim",
+    is_specialty: true,
     description: "氷結領ノルンヘイムの霊峰でしか採れない決して溶けない氷晶。"
   },
   {
     id: "mat_dragon_scale",
     name: "古氷竜の鱗",
+    base_price: 138,
+    origin_region: "nornheim",
+    is_specialty: false,
     description: "氷結領に棲む古竜から剥ぎ取られた、魔法さえ弾く堅牢な鱗。"
   },
   {
     id: "mat_astral_crystal",
     name: "星辰結晶",
+    base_price: 195,
+    origin_region: "aeterna",
+    is_specialty: true,
     description: "空中浮遊遺跡エテルナに漂う、世界の根源魔力を宿した最高位結晶。"
   }
 ];

@@ -1,0 +1,684 @@
+/**
+ * 鍛冶・魔導工房（強化＋99・リフォージ）、ご当地クラフト、交易所・ご当地ショップのマスターデータ
+ */
+
+export const REGION_ORDER = [
+  "arcadia",
+  "beluga",
+  "gearheim",
+  "zahar",
+  "nornheim",
+  "aeterna"
+];
+
+/**
+ * 装備強化（+1 〜 +99）のルール設定
+ */
+export const ENHANCE_CONFIG = {
+  maxLevel: 99,
+  statPctPerLevel: 0.06,
+  flatBonusPerLevel: {
+    HP: 2.0,
+    MP: 1.0,
+    ATK: 0.6,
+    DEF: 0.6,
+    MATK: 0.6,
+    MDEF: 0.6,
+    SPD: 0.35,
+    TEC: 0.35,
+    LUK: 0.35
+  },
+  rarityCostMult: {
+    common: 0.8,
+    magic: 1.0,
+    rare: 1.25,
+    epic: 1.6,
+    legendary: 2.0
+  },
+  milestoneInterval: 5,
+  milestoneMinLevel: 10
+};
+
+/**
+ * リフォージ（OP再抽選・数値再研磨）のコスト設定
+ */
+export const REFORGE_CONFIG = {
+  fullGoldByRarity: {
+    common: 50,
+    magic: 70,
+    rare: 150,
+    epic: 300,
+    legendary: 550
+  },
+  polishGoldByRarity: {
+    common: 40,
+    magic: 80,
+    rare: 160,
+    epic: 320,
+    legendary: 600
+  },
+  materialCount: 1
+};
+
+/**
+ * ご当地クラフトレシピ（全6エリア・計19種）
+ */
+export const CRAFT_RECIPES = [
+  // === 1. アルカディア王国 ===
+  {
+    id: "recipe_arcadia_vow",
+    regionId: "arcadia",
+    name: "王都騎士の誓剣",
+    description: "反撃率と獲得EXP UPを備えた王都クラフト限定の騎士剣（レア以上確定）。",
+    requiredTownRank: 1,
+    outputType: "equipment",
+    baseItemId: "sword_arcadia_vow",
+    rarity: "rare",
+    goldCost: 140,
+    materials: [
+      { materialId: "mat_slime_gel", count: 3 },
+      { materialId: "mat_ancient_shard", count: 2 }
+    ]
+  },
+  {
+    id: "recipe_arcadia_cloak",
+    regionId: "arcadia",
+    name: "緑風の旅マント",
+    description: "開幕CT加速と風属性与ダメUPを宿す軽装マント（レア確定）。",
+    requiredTownRank: 2,
+    outputType: "equipment",
+    baseItemId: "armor_arcadia_cloak",
+    rarity: "rare",
+    goldCost: 220,
+    materials: [
+      { materialId: "mat_wind_feather", count: 3 },
+      { materialId: "mat_ancient_shard", count: 2 }
+    ]
+  },
+  {
+    id: "recipe_arcadia_wind_crest",
+    regionId: "arcadia",
+    name: "緑風の紋章（練成）",
+    description: "風属性スキル『緑風の旋風』を宿すクレストを工房で練成する。",
+    requiredTownRank: 3,
+    outputType: "equipment",
+    baseItemId: "crest_green_wind",
+    rarity: "rare",
+    goldCost: 420,
+    materials: [
+      { materialId: "mat_wind_feather", count: 5 },
+      { materialId: "mat_ancient_shard", count: 4 }
+    ]
+  },
+
+  // === 2. 群島連合ベルーガ ===
+  {
+    id: "recipe_beluga_corsair",
+    regionId: "beluga",
+    name: "海賊王の連撃曲刀",
+    description: "追撃発生率と獲得G UPを備えたベルーガ限定の連撃剣（レア確定）。",
+    requiredTownRank: 1,
+    outputType: "equipment",
+    baseItemId: "sword_beluga_corsair",
+    rarity: "rare",
+    goldCost: 340,
+    materials: [
+      { materialId: "mat_beluga_scale", count: 3 },
+      { materialId: "mat_beluga_pearl", count: 2 }
+    ]
+  },
+  {
+    id: "recipe_beluga_pearl_amulet",
+    regionId: "beluga",
+    name: "真珠の航海護符",
+    description: "ドロップ率とレア度UPを高めるトレハン特化の航海護符（エピック確定）。",
+    requiredTownRank: 2,
+    outputType: "equipment",
+    baseItemId: "amulet_beluga_pearl",
+    rarity: "epic",
+    goldCost: 560,
+    materials: [
+      { materialId: "mat_beluga_pearl", count: 4 },
+      { materialId: "mat_wind_feather", count: 3 }
+    ]
+  },
+  {
+    id: "recipe_beluga_tide_crest",
+    regionId: "beluga",
+    name: "潮騒の紋章（練成）",
+    description: "水技『タイダルサージ』と雷強化・追撃を付与する海洋クレストを練成する。",
+    requiredTownRank: 3,
+    outputType: "equipment",
+    baseItemId: "crest_beluga_tide",
+    rarity: "rare",
+    goldCost: 680,
+    materials: [
+      { materialId: "mat_beluga_scale", count: 5 },
+      { materialId: "mat_beluga_pearl", count: 4 }
+    ]
+  },
+
+  // === 3. 機工都市ギアヘイム ===
+  {
+    id: "recipe_gear_piledriver",
+    regionId: "gearheim",
+    name: "蒸気駆動パイルバンカー",
+    description: "防御貫通とボス特効を併せ持つ機工都市限定の貫通槍（レア確定）。",
+    requiredTownRank: 1,
+    outputType: "equipment",
+    baseItemId: "spear_gear_piledriver",
+    rarity: "rare",
+    goldCost: 620,
+    materials: [
+      { materialId: "mat_precision_gear", count: 3 },
+      { materialId: "mat_steam_core", count: 2 }
+    ]
+  },
+  {
+    id: "recipe_gear_monocle",
+    regionId: "gearheim",
+    name: "魔導回路の精密眼鏡",
+    description: "MP消費軽減と連携ダメ強化を付与する精密頭部装備（エピック確定）。",
+    requiredTownRank: 2,
+    outputType: "equipment",
+    baseItemId: "head_gear_monocle",
+    rarity: "epic",
+    goldCost: 920,
+    materials: [
+      { materialId: "mat_precision_gear", count: 4 },
+      { materialId: "mat_steam_core", count: 3 }
+    ]
+  },
+  {
+    id: "recipe_gear_railgun",
+    regionId: "gearheim",
+    name: "高圧電磁レールガン（特注）",
+    description: "超伝導コイルを組み上げたエピック仕様の最強クラス魔導銃。",
+    requiredTownRank: 3,
+    outputType: "equipment",
+    baseItemId: "gun_railgun",
+    rarity: "epic",
+    goldCost: 1400,
+    materials: [
+      { materialId: "mat_precision_gear", count: 5 },
+      { materialId: "mat_steam_core", count: 5 }
+    ]
+  },
+
+  // === 4. 砂塵の皇国ザハール ===
+  {
+    id: "recipe_zahar_vampire",
+    regionId: "zahar",
+    name: "砂漠王の吸血曲刀",
+    description: "吸血と火属性与ダメUPを宿すザハール限定の紅蓮曲刀（エピック確定）。",
+    requiredTownRank: 1,
+    outputType: "equipment",
+    baseItemId: "sword_zahar_vampire",
+    rarity: "epic",
+    goldCost: 1100,
+    materials: [
+      { materialId: "mat_sun_amber", count: 3 },
+      { materialId: "mat_desert_spice", count: 2 }
+    ]
+  },
+  {
+    id: "recipe_zahar_caravan_ring",
+    regionId: "zahar",
+    name: "黄金商隊の指輪",
+    description: "獲得G UPと獲得EXP UPを同時に伸ばすキャラバン向けの秘宝指輪（エピック確定）。",
+    requiredTownRank: 2,
+    outputType: "equipment",
+    baseItemId: "ring_zahar_caravan",
+    rarity: "epic",
+    goldCost: 1350,
+    materials: [
+      { materialId: "mat_desert_spice", count: 4 },
+      { materialId: "mat_sun_amber", count: 3 }
+    ]
+  },
+  {
+    id: "recipe_zahar_solar_robe",
+    regionId: "zahar",
+    name: "太陽絹の法衣（特注）",
+    description: "火・聖魔導を極限まで高めるザハール名産のレジェンダリー法衣。",
+    requiredTownRank: 3,
+    outputType: "equipment",
+    baseItemId: "robe_solar_silk",
+    rarity: "legendary",
+    goldCost: 2200,
+    materials: [
+      { materialId: "mat_sun_amber", count: 5 },
+      { materialId: "mat_desert_spice", count: 4 }
+    ]
+  },
+
+  // === 5. 氷結領ノルンヘイム ===
+  {
+    id: "recipe_norn_aegis",
+    regionId: "nornheim",
+    name: "古氷竜の鉄壁大盾",
+    description: "被ダメ軽減と行動時HP再生を付与するノルンヘイム限定の守護大盾（エピック確定）。",
+    requiredTownRank: 1,
+    outputType: "equipment",
+    baseItemId: "shield_norn_aegis",
+    rarity: "epic",
+    goldCost: 1650,
+    materials: [
+      { materialId: "mat_dragon_scale", count: 4 },
+      { materialId: "mat_eternal_ice", count: 2 }
+    ]
+  },
+  {
+    id: "recipe_norn_valkyrie",
+    regionId: "nornheim",
+    name: "白銀戦乙女の氷槍",
+    description: "氷属性強化とボス特効を宿す氷結領最高峰の戦槍（エピック確定）。",
+    requiredTownRank: 2,
+    outputType: "equipment",
+    baseItemId: "spear_norn_valkyrie",
+    rarity: "epic",
+    goldCost: 1950,
+    materials: [
+      { materialId: "mat_eternal_ice", count: 4 },
+      { materialId: "mat_dragon_scale", count: 3 }
+    ]
+  },
+  {
+    id: "recipe_norn_valkyrie_crest",
+    regionId: "nornheim",
+    name: "氷戦乙女の紋章（練成）",
+    description: "氷強化・追撃と複合槍技『聖槍閃』を宿す紋章を氷結領の秘術で練成する。",
+    requiredTownRank: 3,
+    outputType: "equipment",
+    baseItemId: "crest_ice_valkyrie",
+    rarity: "epic",
+    goldCost: 2400,
+    materials: [
+      { materialId: "mat_eternal_ice", count: 5 },
+      { materialId: "mat_dragon_scale", count: 5 }
+    ]
+  },
+  {
+    id: "recipe_spd_accelerator",
+    regionId: "nornheim",
+    name: "韋駄天の星紋時計（秘宝）",
+    description: "設定画面のやりこみ機能「SPD連動の戦闘間隔加速」を常時解放する希少秘宝。",
+    requiredTownRank: 4,
+    outputType: "keyItem",
+    keyItem: {
+      id: "key_spd_accelerator",
+      name: "韋駄天の星紋時計（SPD連動加速解放）"
+    },
+    goldCost: 2800,
+    materials: [
+      { materialId: "mat_eternal_ice", count: 3 },
+      { materialId: "mat_precision_gear", count: 3 },
+      { materialId: "mat_steam_core", count: 2 }
+    ]
+  },
+
+  // === 6. 空中浮遊遺跡エテルナ ===
+  {
+    id: "recipe_aeterna_orb",
+    regionId: "aeterna",
+    name: "星辰の賢者宝珠",
+    description: "行動時MP再生・MP消費軽減・連携ダメ強化を併せ持つ至高の副手宝珠（レジェンダリー確定）。",
+    requiredTownRank: 1,
+    outputType: "equipment",
+    baseItemId: "grimoire_aeterna_orb",
+    rarity: "legendary",
+    goldCost: 3400,
+    materials: [
+      { materialId: "mat_astral_crystal", count: 4 },
+      { materialId: "mat_sun_amber", count: 3 }
+    ]
+  },
+  {
+    id: "recipe_aeterna_robe",
+    regionId: "aeterna",
+    name: "天界の星環装束",
+    description: "被ダメ軽減・状態異常耐性・レア度UPを極める究極の防具（レジェンダリー確定）。",
+    requiredTownRank: 2,
+    outputType: "equipment",
+    baseItemId: "armor_aeterna_robe",
+    rarity: "legendary",
+    goldCost: 3800,
+    materials: [
+      { materialId: "mat_astral_crystal", count: 5 },
+      { materialId: "mat_dragon_scale", count: 4 }
+    ]
+  },
+  {
+    id: "recipe_aeterna_star_sword",
+    regionId: "aeterna",
+    name: "星屑の聖剣（星鍛）",
+    description: "星辰結晶と古竜鱗を用いてレジェンダリー仕様の星屑の聖剣を鍛え上げる。",
+    requiredTownRank: 3,
+    outputType: "equipment",
+    baseItemId: "sword_astral_star",
+    rarity: "legendary",
+    goldCost: 4200,
+    materials: [
+      { materialId: "mat_astral_crystal", count: 6 },
+      { materialId: "mat_dragon_scale", count: 4 },
+      { materialId: "mat_steam_core", count: 3 }
+    ]
+  }
+];
+
+/**
+ * 各国のご当地ショップラインナップ（計24品）
+ */
+export const TOWN_SHOP_STOCK = [
+  // === 1. アルカディア ===
+  {
+    id: "shop_arcadia_sword",
+    regionId: "arcadia",
+    name: "騎士団の長剣（仕立て品）",
+    description: "序盤の安定攻略に役立つアルカディア騎士団の制式長剣。",
+    type: "equipment",
+    baseItemId: "sword_knight",
+    price: 95,
+    requiredTownRank: 1
+  },
+  {
+    id: "shop_arcadia_specialty",
+    regionId: "arcadia",
+    name: "古代遺跡の魔導片（特産仕入）",
+    description: "アルカディア特産品。遠方の国へ運んで売ると利益が出る。",
+    type: "material",
+    materialId: "mat_ancient_shard",
+    quantity: 1,
+    price: 48,
+    requiredTownRank: 1,
+    stockPerCycle: 5
+  },
+  {
+    id: "shop_arcadia_box",
+    regionId: "arcadia",
+    name: "王都の掘り出し武器袋",
+    description: "レア以上のアルカディア圏ランダム装備が1つ手に入る袋。",
+    type: "mystery_box",
+    enemyLevel: 6,
+    minRarity: "rare",
+    price: 240,
+    requiredTownRank: 2,
+    stockPerCycle: 2
+  },
+  {
+    id: "shop_arcadia_shield",
+    regionId: "arcadia",
+    name: "騎士団の鉄盾（特注）",
+    description: "前衛の生存力を高めるアルカディア製の堅牢な鉄盾。",
+    type: "equipment",
+    baseItemId: "shield_knight",
+    price: 130,
+    requiredTownRank: 3
+  },
+
+  // === 2. ベルーガ ===
+  {
+    id: "shop_beluga_sword",
+    regionId: "beluga",
+    name: "ベルーガの避雷針剣（特注）",
+    description: "雷属性与ダメ強化を持つ群島連合の銘剣。",
+    type: "equipment",
+    baseItemId: "sword_lightning_rod",
+    price: 210,
+    requiredTownRank: 1
+  },
+  {
+    id: "shop_beluga_specialty",
+    regionId: "beluga",
+    name: "ベルーガの真珠（特産仕入）",
+    description: "ベルーガの美しい特産品。内陸や遠方の国で高値がつく。",
+    type: "material",
+    materialId: "mat_beluga_pearl",
+    quantity: 1,
+    price: 85,
+    requiredTownRank: 1,
+    stockPerCycle: 5
+  },
+  {
+    id: "shop_beluga_box",
+    regionId: "beluga",
+    name: "海商人の秘宝袋",
+    description: "レア以上のベルーガ圏ランダム装備（低確率でクレスト）が入手できる。",
+    type: "mystery_box",
+    enemyLevel: 14,
+    minRarity: "rare",
+    price: 460,
+    requiredTownRank: 2,
+    stockPerCycle: 2
+  },
+  {
+    id: "shop_beluga_armor",
+    regionId: "beluga",
+    name: "深海獣の鱗鎧（特注）",
+    description: "高い物理・魔法防御を誇る深海獣の鱗仕立て鎧。",
+    type: "equipment",
+    baseItemId: "armor_beluga_scale",
+    price: 290,
+    requiredTownRank: 3
+  },
+
+  // === 3. ギアヘイム ===
+  {
+    id: "shop_gear_rifle",
+    regionId: "gearheim",
+    name: "ギアヘイム式蒸気銃（整備済）",
+    description: "火属性強化と高い器用補正を持つ機工ライフル。",
+    type: "equipment",
+    baseItemId: "gun_steam_rifle",
+    price: 360,
+    requiredTownRank: 1
+  },
+  {
+    id: "shop_gear_specialty",
+    regionId: "gearheim",
+    name: "精密歯車（特産仕入）",
+    description: "ギアヘイムの工房で量産される特産部品。他国でも需要が高い。",
+    type: "material",
+    materialId: "mat_precision_gear",
+    quantity: 1,
+    price: 106,
+    requiredTownRank: 1,
+    stockPerCycle: 5
+  },
+  {
+    id: "shop_gear_box",
+    regionId: "gearheim",
+    name: "機工師の試作パーツ箱",
+    description: "レア以上のギアヘイム圏ランダム装備が入手できる試作箱。",
+    type: "mystery_box",
+    enemyLevel: 23,
+    minRarity: "rare",
+    price: 740,
+    requiredTownRank: 2,
+    stockPerCycle: 2
+  },
+  {
+    id: "shop_gear_gauntlet",
+    regionId: "gearheim",
+    name: "精密歯車の篭手（特注）",
+    description: "追撃発生率を底上げする機工篭手。",
+    type: "equipment",
+    baseItemId: "arms_gear_gauntlet",
+    price: 450,
+    requiredTownRank: 3
+  },
+
+  // === 4. ザハール ===
+  {
+    id: "shop_zahar_scimitar",
+    regionId: "zahar",
+    name: "砂塵の曲刀（名工仕立て）",
+    description: "土属性強化と高機動を備えたザハール特製の曲刀。",
+    type: "equipment",
+    baseItemId: "sword_desert_scimitar",
+    price: 580,
+    requiredTownRank: 1
+  },
+  {
+    id: "shop_zahar_specialty",
+    regionId: "zahar",
+    name: "ザハールの黄金香辛料（特産仕入）",
+    description: "ザハールの花形交易品。遠方の街へ持っていけば大きな利益になる。",
+    type: "material",
+    materialId: "mat_desert_spice",
+    quantity: 1,
+    price: 144,
+    requiredTownRank: 1,
+    stockPerCycle: 5
+  },
+  {
+    id: "shop_zahar_box",
+    regionId: "zahar",
+    name: "大商隊の黄金匣",
+    description: "レア以上のザハール圏ランダム装備が手に入る豪華な交易匣。",
+    type: "mystery_box",
+    enemyLevel: 33,
+    minRarity: "rare",
+    price: 1080,
+    requiredTownRank: 2,
+    stockPerCycle: 2
+  },
+  {
+    id: "shop_zahar_scepter",
+    regionId: "zahar",
+    name: "太陽王の聖杖鎚（特注）",
+    description: "回復効果UPと聖属性強化を備えた黄金の聖鎚。",
+    type: "equipment",
+    baseItemId: "mace_sun_scepter",
+    price: 780,
+    requiredTownRank: 3
+  },
+
+  // === 5. ノルンヘイム ===
+  {
+    id: "shop_norn_greatsword",
+    regionId: "nornheim",
+    name: "蒼氷竜の大剣（銘剣）",
+    description: "氷属性強化と圧倒的な攻撃力を誇る大剣。",
+    type: "equipment",
+    baseItemId: "greatsword_frost_dragon",
+    price: 940,
+    requiredTownRank: 1
+  },
+  {
+    id: "shop_norn_specialty",
+    regionId: "nornheim",
+    name: "万年氷の結晶（特産仕入）",
+    description: "温暖な国で珍重されるノルンヘイムの特産氷晶。",
+    type: "material",
+    materialId: "mat_eternal_ice",
+    quantity: 1,
+    price: 182,
+    requiredTownRank: 1,
+    stockPerCycle: 5
+  },
+  {
+    id: "shop_norn_box",
+    regionId: "nornheim",
+    name: "古竜宝庫の氷匣",
+    description: "レア以上のノルンヘイム圏ランダム装備が入手できる秘匣。",
+    type: "mystery_box",
+    enemyLevel: 44,
+    minRarity: "rare",
+    price: 1500,
+    requiredTownRank: 2,
+    stockPerCycle: 2
+  },
+  {
+    id: "shop_norn_armor",
+    regionId: "nornheim",
+    name: "氷竜鱗の重鎧（特注）",
+    description: "最大HP％補正と鉄壁の防御力を兼ね備えた最高峰の重鎧。",
+    type: "equipment",
+    baseItemId: "armor_glacial_dragon",
+    price: 1200,
+    requiredTownRank: 3
+  },
+
+  // === 6. エテルナ ===
+  {
+    id: "shop_aeterna_ring",
+    regionId: "aeterna",
+    name: "星辰の指輪（星工品）",
+    description: "会心・追撃と全能ステータスを伸ばす空中遺跡の指輪。",
+    type: "equipment",
+    baseItemId: "ring_astral_star",
+    price: 1350,
+    requiredTownRank: 1
+  },
+  {
+    id: "shop_aeterna_specialty",
+    regionId: "aeterna",
+    name: "星辰結晶（特産仕入）",
+    description: "エテルナの特産結晶。地上各国では極めて高値で取引される。",
+    type: "material",
+    materialId: "mat_astral_crystal",
+    quantity: 1,
+    price: 244,
+    requiredTownRank: 1,
+    stockPerCycle: 5
+  },
+  {
+    id: "shop_aeterna_box",
+    regionId: "aeterna",
+    name: "星見の神秘匣",
+    description: "エピック以上のエテルナ圏ランダム装備が確定入手できる神秘匣。",
+    type: "mystery_box",
+    enemyLevel: 60,
+    minRarity: "epic",
+    price: 2400,
+    requiredTownRank: 2,
+    stockPerCycle: 2
+  },
+  {
+    id: "shop_aeterna_circlet",
+    regionId: "aeterna",
+    name: "星環の宝冠（星工品）",
+    description: "高い運とレア度UPを備えた伝説級の宝冠。",
+    type: "equipment",
+    baseItemId: "head_astral_circlet",
+    price: 1850,
+    requiredTownRank: 3
+  }
+];
+
+/**
+ * 指定リージョンのクラフトレシピ一覧を返す
+ * @param {string} regionId
+ * @returns {Array<object>}
+ */
+export function getCraftRecipesByRegion(regionId) {
+  return CRAFT_RECIPES.filter((r) => r.regionId === regionId);
+}
+
+/**
+ * レシピIDからクラフトレシピを取得する
+ * @param {string} recipeId
+ * @returns {object|undefined}
+ */
+export function getCraftRecipeById(recipeId) {
+  return CRAFT_RECIPES.find((r) => r.id === recipeId);
+}
+
+/**
+ * 指定リージョンのご当地ショップ商品一覧を返す
+ * @param {string} regionId
+ * @returns {Array<object>}
+ */
+export function getTownShopByRegion(regionId) {
+  return TOWN_SHOP_STOCK.filter((item) => item.regionId === regionId);
+}
+
+/**
+ * 商品IDからご当地ショップ商品を取得する
+ * @param {string} shopItemId
+ * @returns {object|undefined}
+ */
+export function getTownShopItemById(shopItemId) {
+  return TOWN_SHOP_STOCK.find((item) => item.id === shopItemId);
+}
