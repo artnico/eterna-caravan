@@ -347,10 +347,20 @@ export function calculateCharacterStats(character) {
   const job = getJobById(character.jobId);
   const jobMult = job ? job.stat_multipliers : {};
 
-  // 1. 全熟練度ボーナス累計＆熟練度パッシブを計算
+  // 1. 全熟練度ボーナス累計＆熟練度パッシブを計算（内訳も記録）
   const masteryBonus = {};
+  const masterySources = {};
+  const equipFlat = {};
+  const equipSources = {};
+  const equipPctMap = {};
+  const passivePctMap = {};
   for (const key of STAT_KEYS) {
     masteryBonus[key] = 0;
+    masterySources[key] = [];
+    equipFlat[key] = 0;
+    equipSources[key] = [];
+    equipPctMap[key] = 0;
+    passivePctMap[key] = 0;
   }
   let masteryDropBonus = 0;
   let masteryRareMatBonus = 0;
@@ -364,7 +374,11 @@ export function calculateCharacterStats(character) {
 
     for (const [statKey, perRank] of Object.entries(masteryDef.stat_per_rank || {})) {
       if (masteryBonus[statKey] !== undefined) {
-        masteryBonus[statKey] += perRank * rank;
+        const gain = perRank * rank;
+        masteryBonus[statKey] += gain;
+        if (gain > 0) {
+          masterySources[statKey].push({ name: masteryDef.name, rank, value: gain });
+        }
       }
     }
     if (masteryDef.passive_bonus_per_rank) {
@@ -375,10 +389,6 @@ export function calculateCharacterStats(character) {
   }
 
   // 2. 装備固定値および装備モディファイアを合算
-  const equipFlat = {};
-  for (const key of STAT_KEYS) {
-    equipFlat[key] = 0;
-  }
   const mods = {
     hp_pct: 0,
     atk_pct: 0,
@@ -411,6 +421,9 @@ export function calculateCharacterStats(character) {
     for (const [statKey, val] of Object.entries(statSource)) {
       if (equipFlat[statKey] !== undefined) {
         equipFlat[statKey] += val;
+        if (val !== 0) {
+          equipSources[statKey].push({ name: item.name, value: val });
+        }
       }
     }
 
@@ -419,7 +432,13 @@ export function calculateCharacterStats(character) {
     }
   }
 
-  // 3. パッシブスキル由来の％補正とドロップ率等を合算
+  // 3. 装備OP・パッシブスキル由来の％補正とドロップ率等を合算
+  equipPctMap.HP = mods.hp_pct;
+  equipPctMap.ATK = mods.atk_pct;
+  equipPctMap.DEF = mods.def_pct;
+  equipPctMap.MATK = mods.matk_pct;
+  equipPctMap.SPD = mods.spd_pct;
+
   const pctBonus = {
     HP: mods.hp_pct / 100,
     MP: 0,
@@ -438,6 +457,7 @@ export function calculateCharacterStats(character) {
       for (const [statKey, pct] of Object.entries(skill.stat_pct_bonus || {})) {
         if (pctBonus[statKey] !== undefined) {
           pctBonus[statKey] += pct;
+          passivePctMap[statKey] += Math.round(pct * 1000) / 10;
         }
       }
       if (skill.drop_rate_pct) {
@@ -446,8 +466,10 @@ export function calculateCharacterStats(character) {
     }
   }
 
-  // 4. 最終ステータス算出
+  // 4. 最終ステータス算出＆内訳記録
   const finalStats = {};
+  const breakdown = {};
+  const jobName = job ? job.name : "冒険者";
   for (const key of STAT_KEYS) {
     const base = character.baseStats[key] || 0;
     const growth = character.levelGrowth[key] || 0;
@@ -455,6 +477,21 @@ export function calculateCharacterStats(character) {
     const mult = jobMult[key] !== undefined ? jobMult[key] : 1.0;
     const pct = pctBonus[key] || 0;
     finalStats[key] = Math.max(1, Math.floor((rawStat + equipFlat[key]) * mult * (1 + pct)));
+
+    breakdown[key] = {
+      base,
+      levelGrowth: growth,
+      masteryTotal: masteryBonus[key],
+      masterySources: masterySources[key],
+      equipFlat: equipFlat[key],
+      equipSources: equipSources[key],
+      jobName,
+      jobMult: mult,
+      equipPct: Math.round(equipPctMap[key] * 10) / 10,
+      passivePct: Math.round(passivePctMap[key] * 10) / 10,
+      totalPct: Math.round((equipPctMap[key] + passivePctMap[key]) * 10) / 10,
+      final: finalStats[key]
+    };
   }
 
   // 派生ステータス
@@ -475,6 +512,23 @@ export function calculateCharacterStats(character) {
     holy: mods.holy_dmg_pct || 0,
     dark: mods.dark_dmg_pct || 0
   };
+
+  breakdown.derived = {
+    baseCrit: 5,
+    tecCrit: Number((finalStats.TEC * 0.2).toFixed(1)),
+    equipCrit: Number((mods.crit_rate_pct || 0).toFixed(1)),
+    critRate: finalStats.critRate,
+    baseCritMult: 1.5,
+    equipCritDmgPct: Math.round(mods.crit_dmg_pct || 0),
+    critMult: finalStats.critMult,
+    followUpPct: finalStats.followUpPct,
+    onKillHealPct: finalStats.onKillHealPct,
+    dropRatePct: finalStats.dropRatePct,
+    rarityUpPct: finalStats.rarityUpPct,
+    rareMaterialPct: finalStats.rareMaterialPct,
+    elementDmgPct: finalStats.elementDmgPct
+  };
+  finalStats.breakdown = breakdown;
 
   return finalStats;
 }

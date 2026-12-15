@@ -717,14 +717,81 @@ body {
   flex-direction: column;
 }
 
+.stat-box-btn {
+  width: 100%;
+  text-align: left;
+  color: var(--text-main);
+  cursor: pointer;
+}
+
+.stat-box-btn:hover {
+  border-color: rgba(228, 184, 87, 0.6);
+}
+
+.stat-box-btn.active {
+  border-color: var(--accent-gold);
+  background-color: rgba(228, 184, 87, 0.12);
+}
+
 .stat-label {
   font-size: 10px;
   color: var(--text-muted);
 }
 
+.stat-code {
+  font-size: 9px;
+  opacity: 0.75;
+}
+
 .stat-value {
   font-size: 14px;
   font-weight: 700;
+}
+
+.stat-breakdown-card {
+  margin-top: 8px;
+  padding: 9px 10px;
+  background-color: #141b27;
+  border: 1px solid var(--border-color);
+  border-left: 3px solid var(--accent-gold);
+  border-radius: 8px;
+  font-size: 12px;
+}
+
+.breakdown-list {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.breakdown-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 8px;
+  padding-top: 3px;
+  border-top: 1px dashed rgba(255, 255, 255, 0.06);
+}
+
+.breakdown-row:first-child {
+  border-top: none;
+  padding-top: 0;
+}
+
+.breakdown-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  padding-bottom: 2px;
+}
+
+.breakdown-formula {
+  margin-top: 7px;
+  padding: 5px 7px;
+  background-color: rgba(228, 184, 87, 0.08);
+  border-radius: 6px;
+  font-size: 11px;
+  color: #e9d9a7;
 }
 
 .equip-list {

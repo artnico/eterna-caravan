@@ -10,7 +10,7 @@ import {
   MODIFIER_LABELS,
   getMaterialById
 } from "../../data/items.js";
-import { getSkillById } from "../../data/skills.js";
+import { getSkillById, ELEMENT_LABELS } from "../../data/skills.js";
 import { STAT_KEYS, calculateCharacterStats, getRequiredExp } from "../state.js";
 import { canEquipWeapon } from "../engine/lootEngine.js";
 
@@ -25,11 +25,137 @@ const STAT_LABELS = {
   TEC: "技巧・器用"
 };
 
+const STAT_DESCRIPTIONS = {
+  HP: "最大生命力。回復スキル（割合回復）やポーション回復量にも影響します。",
+  MP: "スキル発動に必要な魔力。通常攻撃や防御などで少しずつ回復します。",
+  ATK: "物理スキルの威力に影響します（前衛配置時はさらに与ダメ×1.05）。",
+  DEF: "物理ダメージの軽減率（100 / (100 + 有効DEF)）に影響します。",
+  MATK: "魔法スキルの威力や回復スキルの回復量、魔剣技の複合火力に影響します。",
+  MDEF: "魔法ダメージの軽減率（100 / (100 + 有効MDEF)）に影響します。",
+  SPD: "戦闘タイムライン（CT）の溜まりやすさに影響します。高いほど行動回数が増えます。",
+  TEC: "会心率（5% + TEC×0.2%）と状態異常の付与成功率（最大+15%）を高めます。"
+};
+
 let activeMemberId = null;
 let activeInventoryTab = "equipment"; // equipment | materials | keyItems
 let activeEquipSlot = "main_weapon";
 let activeSubCategory = null;
+let selectedStatKey = null;
 let lastActionFeedback = "";
+
+/**
+ * 選択されたステータスの内訳カードHTMLを生成する
+ * @param {string|null} statKey
+ * @param {object} stats
+ * @returns {string}
+ */
+function renderStatBreakdown(statKey, stats) {
+  if (!statKey || !stats?.breakdown) return "";
+
+  if (statKey === "derived") {
+    const d = stats.breakdown.derived;
+    if (!d) return "";
+    const elemChips = Object.entries(d.elementDmgPct || {})
+      .filter(([, val]) => val > 0)
+      .map(([el, val]) => `<span class="chip">${ELEMENT_LABELS[el] || el}属性 +${val}%</span>`)
+      .join("");
+
+    return `
+      <div class="stat-breakdown-card">
+        <div class="section-header-row">
+          <strong>派生ボーナスの内訳</strong>
+          <button type="button" class="btn btn-mini" id="btn-close-stat-breakdown">閉じる</button>
+        </div>
+        <p class="hint-text" style="margin:3px 0 6px;">技巧(TEC)や装備OP・熟練度・パッシブで伸びる特殊補正です。</p>
+        <div class="breakdown-list">
+          <div class="breakdown-row">
+            <span>会心率</span>
+            <strong>${d.critRate}% <span class="hint-text">(基礎${d.baseCrit}% + TEC由来${d.tecCrit}% + 装備${d.equipCrit}%)</span></strong>
+          </div>
+          <div class="breakdown-row">
+            <span>会心ダメージ倍率</span>
+            <strong>×${d.critMult} <span class="hint-text">(基礎×${d.baseCritMult.toFixed(1)} + 装備+${d.equipCritDmgPct}%)</span></strong>
+          </div>
+          <div class="breakdown-row">
+            <span>追撃発生率 / 討伐時回復</span>
+            <strong>${d.followUpPct}% / +${d.onKillHealPct}%</strong>
+          </div>
+          <div class="breakdown-row">
+            <span>ドロップ率 / レア度UP / レア素材</span>
+            <strong>+${d.dropRatePct}% / +${d.rarityUpPct}% / +${d.rareMaterialPct}%</strong>
+          </div>
+        </div>
+        <div class="breakdown-chips" style="margin-top:6px;">
+          <span class="hint-text" style="margin:0;">属性与ダメ補正：</span>
+          ${elemChips || `<span class="hint-text" style="margin:0;">なし</span>`}
+        </div>
+      </div>
+    `;
+  }
+
+  const info = stats.breakdown[statKey];
+  if (!info) return "";
+  const label = STAT_LABELS[statKey] || statKey;
+
+  const masteryChips =
+    info.masterySources.length > 0
+      ? info.masterySources
+          .map((m) => `<span class="chip">${m.name}(R.${m.rank}) +${m.value}</span>`)
+          .join("")
+      : `<span class="hint-text" style="margin:0;">なし</span>`;
+
+  const equipChips =
+    info.equipSources.length > 0
+      ? info.equipSources
+          .map((e) => `<span class="chip">${e.name} ${e.value >= 0 ? "+" : ""}${e.value}</span>`)
+          .join("")
+      : `<span class="hint-text" style="margin:0;">なし</span>`;
+
+  const pctDetails = [];
+  if (info.equipPct) pctDetails.push(`装備OP +${info.equipPct}%`);
+  if (info.passivePct) pctDetails.push(`パッシブ +${info.passivePct}%`);
+  const pctDetailStr = pctDetails.length > 0 ? ` (${pctDetails.join(" / ")})` : "";
+
+  const pctFactor = (1 + info.totalPct / 100).toFixed(2);
+  const rawTotal = info.base + info.levelGrowth;
+
+  return `
+    <div class="stat-breakdown-card">
+      <div class="section-header-row">
+        <strong>${label} (${statKey})：${info.final}</strong>
+        <button type="button" class="btn btn-mini" id="btn-close-stat-breakdown">閉じる</button>
+      </div>
+      <p class="hint-text" style="margin:3px 0 6px;">${STAT_DESCRIPTIONS[statKey] || ""}</p>
+      <div class="breakdown-list">
+        <div class="breakdown-row">
+          <span>初期値 ＋ Lv成長</span>
+          <strong>${info.base} + ${info.levelGrowth} = ${rawTotal}</strong>
+        </div>
+        <div class="breakdown-row">
+          <span>熟練度ボーナス合計</span>
+          <strong>+${info.masteryTotal}</strong>
+        </div>
+        <div class="breakdown-chips">${masteryChips}</div>
+        <div class="breakdown-row">
+          <span>装備固定値合計</span>
+          <strong>+${info.equipFlat}</strong>
+        </div>
+        <div class="breakdown-chips">${equipChips}</div>
+        <div class="breakdown-row">
+          <span>ジョブ補正（${info.jobName}）</span>
+          <strong>×${info.jobMult.toFixed(2)}</strong>
+        </div>
+        <div class="breakdown-row">
+          <span>％補正（装備OP・パッシブ）</span>
+          <strong>+${info.totalPct}%${pctDetailStr}</strong>
+        </div>
+      </div>
+      <div class="breakdown-formula">
+        (${rawTotal} + 熟練${info.masteryTotal} + 装備${info.equipFlat}) × ${info.jobMult.toFixed(2)} × ${pctFactor} ＝ <strong>${info.final}</strong>
+      </div>
+    </div>
+  `;
+}
 
 /**
  * 装備アイテムのステータス・OP要約文字列を生成する
@@ -90,10 +216,14 @@ export function renderPartyView(container, state, handlers = {}) {
 
   const statCells = STAT_KEYS.map(
     (key) => `
-      <div class="stat-box">
-        <span class="stat-label">${STAT_LABELS[key]}</span>
+      <button
+        type="button"
+        class="stat-box stat-box-btn ${selectedStatKey === key ? "active" : ""}"
+        data-stat-key="${key}"
+      >
+        <span class="stat-label">${STAT_LABELS[key]} <span class="stat-code">${key}</span></span>
         <span class="stat-value">${stats[key]}</span>
-      </div>
+      </button>
     `
   ).join("");
 
@@ -162,14 +292,22 @@ export function renderPartyView(container, state, handlers = {}) {
           <div class="bar-track"><div class="bar-fill bar-exp" style="width:${expPct}%"></div></div>
         </div>
 
-        <h3 class="sub-heading">ステータス（派生含む）</h3>
+        <div class="sub-heading-row" style="margin-top:10px;margin-bottom:6px;border-bottom:1px solid var(--border-color);padding-bottom:3px;">
+          <h3 class="sub-heading" style="margin:0;border:none;padding:0;">ステータス（派生含む）</h3>
+          <span class="hint-text" style="margin:0;">タップで内訳表示</span>
+        </div>
         <div class="stats-grid">
           ${statCells}
-          <div class="stat-box">
+          <button
+            type="button"
+            class="stat-box stat-box-btn ${selectedStatKey === "derived" ? "active" : ""}"
+            data-stat-key="derived"
+          >
             <span class="stat-label">会心 / 追撃</span>
             <span class="stat-value">${stats.critRate}% / ${stats.followUpPct}%</span>
-          </div>
+          </button>
         </div>
+        ${renderStatBreakdown(selectedStatKey, stats)}
         <div class="hint-text">ドロップ率：+${stats.dropRatePct}% / レア度UP：+${stats.rarityUpPct}% / 会心倍率：×${stats.critMult}</div>
 
         <div class="sub-heading-row">
@@ -188,6 +326,23 @@ export function renderPartyView(container, state, handlers = {}) {
     btn.addEventListener("click", () => {
       activeMemberId = btn.dataset.memberId;
       lastActionFeedback = "";
+      renderPartyView(container, state, handlers);
+    });
+  }
+
+  // ステータス内訳トグル
+  for (const btn of container.querySelectorAll(".stat-box-btn")) {
+    btn.addEventListener("click", () => {
+      const key = btn.dataset.statKey;
+      selectedStatKey = selectedStatKey === key ? null : key;
+      renderPartyView(container, state, handlers);
+    });
+  }
+
+  const closeBreakdownBtn = container.querySelector("#btn-close-stat-breakdown");
+  if (closeBreakdownBtn) {
+    closeBreakdownBtn.addEventListener("click", () => {
+      selectedStatKey = null;
       renderPartyView(container, state, handlers);
     });
   }
