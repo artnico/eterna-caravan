@@ -716,6 +716,20 @@ body {
   color: #8ce5cf;
 }
 
+.log-mastery {
+  color: #b7b3e6;
+  font-size: 10.5px;
+}
+
+.log-special {
+  color: #ffe082;
+  font-weight: 700;
+  background-color: rgba(255, 224, 130, 0.1);
+  border-left: 3px solid #ffd54f;
+  padding: 3px 6px;
+  border-radius: 4px;
+}
+
 .explore-stage-card {
   padding: 8px 10px;
   border-radius: 8px;
@@ -723,21 +737,37 @@ body {
   background-color: rgba(27, 45, 52, 0.45);
 }
 
+.explore-stage-card.explore-stage-special {
+  border-color: rgba(255, 213, 79, 0.7);
+  background-color: rgba(65, 54, 24, 0.35);
+}
+
 .explore-stage-head {
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 8px;
-  margin-bottom: 5px;
+  margin-bottom: 4px;
   font-size: 12px;
   color: #b7f5e6;
 }
 
+.explore-special-badge {
+  background-color: rgba(255, 213, 79, 0.18);
+  color: #ffe082;
+  border-color: rgba(255, 213, 79, 0.55);
+}
+
 .explore-stage-text {
-  margin: 6px 0 0;
+  margin: 4px 0 0;
   font-size: 11px;
   line-height: 1.4;
   color: var(--text-main);
+}
+
+.unit-card.unit-rare {
+  border-color: rgba(255, 215, 71, 0.85);
+  box-shadow: 0 0 0 1px rgba(255, 215, 71, 0.25);
 }
 
 /* パーティ・ジョブ・街・マップ画面 */

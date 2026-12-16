@@ -25,6 +25,7 @@ export function renderSettingsModal(container, state, snapshot, handlers) {
   const canUseSpdDynamic = isSpdDynamicUnlocked(state);
   const spdDynamic = Boolean(settings.spdDynamicInterval);
   const debugMode = Boolean(settings.debugMode);
+  const showMasteryGainLog = settings.showMasteryGainLog !== false;
   const autoSell = settings.autoSellMaxRarity || "none";
   const delaySec = ((snapshot?.currentDelayMs || baseTickMs) / 1000).toFixed(2);
   const spdFactor = snapshot?.spdFactor || 1.0;
@@ -109,6 +110,16 @@ export function renderSettingsModal(container, state, snapshot, handlers) {
             <option value="rare" ${autoSell === "rare" ? "selected" : ""}>レア以下</option>
           </select>
         </div>
+
+        <div class="setting-row" style="margin-top:8px;">
+          <div>
+            <strong>熟練度の上昇ログ表示</strong>
+            <div class="hint-text">どの熟練度が上がったかを探索・戦闘ログに表示します</div>
+          </div>
+          <button type="button" class="btn btn-small toggle-btn ${showMasteryGainLog ? "active" : ""}" id="btn-toggle-mastery-log">
+            ${showMasteryGainLog ? "ON" : "OFF"}
+          </button>
+        </div>
       </section>
 
       <section class="setting-section">
@@ -164,6 +175,8 @@ export function renderSettingsModal(container, state, snapshot, handlers) {
             <button type="button" class="btn btn-small" id="dbg-discover-dungeon">隠しダンジョン発見</button>
             <button type="button" class="btn btn-small" id="dbg-unlock-all-regions">全エリア解放</button>
             <button type="button" class="btn btn-small" id="dbg-unlock-all-relics">全秘宝解放</button>
+            <button type="button" class="btn btn-small" id="dbg-trigger-chain">🌠 連鎖イベント誘発</button>
+            <button type="button" class="btn btn-small" id="dbg-trigger-stray">✨ はぐれ魔物誘発</button>
           </div>
         `
             : ""
@@ -204,6 +217,11 @@ export function renderSettingsModal(container, state, snapshot, handlers) {
   container.querySelector("#setting-autosell").addEventListener("change", (e) => {
     lastSettingsFeedback = "自動売却フィルターを更新しました。";
     handlers.onChangeAutoSell(e.target.value);
+  });
+
+  container.querySelector("#btn-toggle-mastery-log").addEventListener("click", () => {
+    lastSettingsFeedback = `熟練度の上昇ログ表示を ${!showMasteryGainLog ? "ON" : "OFF"} にしました。`;
+    handlers.onToggleMasteryLog();
   });
 
   container.querySelector("#btn-toggle-debug").addEventListener("click", () => {
@@ -259,6 +277,12 @@ export function renderSettingsModal(container, state, snapshot, handlers) {
     });
     container.querySelector("#dbg-unlock-all-relics").addEventListener("click", () => {
       lastSettingsFeedback = handlers.onDebugUnlockAllRelics();
+    });
+    container.querySelector("#dbg-trigger-chain").addEventListener("click", () => {
+      lastSettingsFeedback = handlers.onDebugTriggerChain();
+    });
+    container.querySelector("#dbg-trigger-stray").addEventListener("click", () => {
+      lastSettingsFeedback = handlers.onDebugTriggerStray();
     });
   }
 }

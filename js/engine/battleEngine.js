@@ -6,12 +6,14 @@
 import { getRegionById, getSpotById } from "../../data/regions.js";
 import { getEnemyById } from "../../data/enemies.js";
 import { getJobById } from "../../data/jobs.js";
-import { getMaterialById } from "../../data/items.js";
+import { AFFIXES, RARITY_META, getMaterialById } from "../../data/items.js";
 import { getSkillById, getStatusMeta, matchReaction, ELEMENT_LABELS } from "../../data/skills.js";
 import {
   ADVENTURE_EXPLORE_EVENTS,
   COMBAT_TRAINING_EVENTS,
   ENCOUNTER_PRELUDES,
+  CHAIN_EXPLORE_EVENTS,
+  STRAY_MONSTER_PATTERNS,
   getRegionScenery,
   pickTierForRank
 } from "../../data/exploreEvents.js";
@@ -28,7 +30,7 @@ import {
   saveState
 } from "../state.js";
 import { processActionTags, grantJobExp } from "./growthEngine.js";
-import { processBattleLoot } from "./lootEngine.js";
+import { processBattleLoot, rollEquipmentDrop } from "./lootEngine.js";
 import { addRegionContrib } from "./questEngine.js";
 
 export class BattleEngine {
@@ -59,6 +61,10 @@ export class BattleEngine {
     this.exploreStep = 0;
     this.exploreTotalSteps = 3;
     this.lastExploreText = "";
+    this.activeChain = null;
+    this.pendingStray = null;
+    this.forcedRareEnemyId = null;
+    this.debugForceExploreEvent = null;
     this.allies = [];
     this.enemies = [];
     this.lastTickDelayMs = state.settings?.baseTickMs || 2000;
@@ -462,6 +468,10 @@ export class BattleEngine {
     this.exploreStep = 0;
     this.exploreTotalSteps = 3;
     this.lastExploreText = "";
+    this.activeChain = null;
+    this.pendingStray = null;
+    this.forcedRareEnemyId = null;
+    this.debugForceExploreEvent = null;
     this.allies = [];
     this.enemies = [];
     if (this.running) {
@@ -481,6 +491,9 @@ export class BattleEngine {
     this.pendingActorId = null;
     this.selectedTargetId = null;
     this.exploreStep = 0;
+    this.activeChain = null;
+    this.pendingStray = null;
+    this.forcedRareEnemyId = null;
     const swiftBoots = isRelicActive(this.state, "relic_swift_boots");
     this.exploreTotalSteps = swiftBoots
       ? Math.random() < 0.5
@@ -495,16 +508,126 @@ export class BattleEngine {
   }
 
   /**
-   * 道中探索を1歩進め、情景・熟練度連動イベント・隠し発見判定を実行する
+   * デバッグ用：次の探索ステップで連鎖イベントまたははぐれモンスターを確定誘発する
+   * @param {"chain"|"stray"} type
+   */
+  triggerDebugSpecialExplore(type) {
+    this.debugForceExploreEvent = type;
+    if (this.mode === "field") {
+      this.activeChain = null;
+      this.pendingStray = null;
+      this.forcedRareEnemyId = null;
+      if (this.phase !== "exploring") {
+        this.startExploring();
+      } else {
+        this._advanceExploreStep();
+      }
+    }
+  }
+
+  /**
+   * 熟練度上昇結果をコンパクトな表示用サマリ文字列へ整形する
+   * @param {Array<object>} gainedList
+   * @returns {string}
+   */
+  _formatMasteryGainSuffix(gainedList) {
+    if (
+      !Array.isArray(gainedList) ||
+      gainedList.length === 0 ||
+      this.state?.settings?.showMasteryGainLog === false
+    ) {
+      return "";
+    }
+    const unique = new Map();
+    for (const g of gainedList) {
+      unique.set(g.id, `${g.name}+${g.exp}`);
+    }
+    return ` 〔${Array.from(unique.values()).join("・")}〕`;
+  }
+
+  /**
+   * 道中探索を1歩進め、情景・熟練度連動イベント・連鎖/はぐれ/隠し発見判定を実行する
    */
   _advanceExploreStep() {
-    this.exploreStep += 1;
     const regionId = this.state.currentRegionId || "arcadia";
     const region = getRegionById(regionId);
     const spot = getSpotById(this.state.currentSpotId);
     const spotName = spot ? spot.name : region?.name || "街道";
 
     let text = "";
+
+    // 1. 進行中の連鎖イベントを最優先で進める
+    if (this.activeChain) {
+      text = this._advanceChainStep(region, spot);
+      this.lastExploreText = text;
+      saveState(this.state);
+      this._emit();
+      return;
+    }
+
+    // 2. 発見済みのはぐれモンスターとの接触結果を解決する
+    if (this.pendingStray) {
+      text = this._resolveStrayMonster(region, spot);
+      this.lastExploreText = text;
+      saveState(this.state);
+      this._emit();
+      return;
+    }
+
+    this.exploreStep += 1;
+
+    // 3. デバッグ誘発または超低確率の特別イベント（連鎖 / はぐれモンスター）抽選
+    const forced = this.debugForceExploreEvent;
+    this.debugForceExploreEvent = null;
+
+    if (forced === "chain" || (!forced && this.exploreStep >= 2)) {
+      const eligibleChains = CHAIN_EXPLORE_EVENTS.filter((c) => {
+        const matchSpot = Array.isArray(c.spotIds) && c.spotIds.includes(spot?.id);
+        const matchRegion = Array.isArray(c.regionIds) && c.regionIds.includes(regionId);
+        return matchSpot || matchRegion;
+      });
+      const chainPool = eligibleChains.length > 0 ? eligibleChains : CHAIN_EXPLORE_EVENTS;
+      let triggeredChain = null;
+      if (forced === "chain") {
+        triggeredChain = chainPool[Math.floor(Math.random() * chainPool.length)];
+      } else {
+        for (const c of eligibleChains) {
+          if (Math.random() < (c.triggerChance || 0.01)) {
+            triggeredChain = c;
+            break;
+          }
+        }
+      }
+      if (triggeredChain) {
+        this.activeChain = {
+          event: triggeredChain,
+          stepIndex: 0,
+          forceComplete: forced === "chain"
+        };
+        text = this._advanceChainStep(region, spot);
+        this.lastExploreText = text;
+        saveState(this.state);
+        this._emit();
+        return;
+      }
+    }
+
+    if (forced === "stray" || (!forced && this.exploreStep >= 2 && Math.random() < 0.03)) {
+      const eligibleStrays = STRAY_MONSTER_PATTERNS.filter(
+        (s) => !s.regionIds || s.regionIds.length === 0 || s.regionIds.includes(regionId)
+      );
+      const pool = eligibleStrays.length > 0 ? eligibleStrays : STRAY_MONSTER_PATTERNS;
+      const pattern = pool[Math.floor(Math.random() * pool.length)];
+      this.pendingStray = { pattern };
+      text = `${pattern.icon} ${pattern.discoverText}`;
+      appendBattleLog(this.state, text, "special");
+      this.lastExploreText = text;
+      saveState(this.state);
+      this._emit();
+      return;
+    }
+
+    // 4. 通常道中ステップ
     if (this.exploreStep === 1) {
       const scenery = getRegionScenery(regionId);
       text = `${scenery.icon} ${scenery.text.replace("{spot}", spotName)}`;
@@ -532,6 +655,149 @@ export class BattleEngine {
   }
 
   /**
+   * 多段階連鎖イベントを1段階進める
+   * @param {object|undefined} region
+   * @param {object|undefined} spot
+   * @returns {string}
+   */
+  _advanceChainStep(region, spot) {
+    const chain = this.activeChain;
+    if (!chain) return "";
+    const { event, stepIndex, forceComplete } = chain;
+    const step = event.steps[stepIndex];
+    const party = this.state.party || [];
+    const leadChar = party[Math.floor(Math.random() * party.length)];
+
+    let gainedAll = [];
+    if (step.tags && step.tags.length > 0 && party.length > 0) {
+      const targets = step.allParty ? party : leadChar ? [leadChar] : [];
+      for (const char of targets) {
+        const res = processActionTags(this.state, char, step.tags, step.exp || 3, {
+          silentGainLog: true
+        });
+        gainedAll.push(...res);
+      }
+    }
+
+    if (step.contribGain && region?.id) {
+      addRegionContrib(this.state, region.id, step.contribGain);
+    }
+
+    const rewardNotes = [];
+    if (step.reward) {
+      const rw = step.reward;
+      if (rw.minRarity) {
+        const dropped = rollEquipmentDrop(region?.id || "arcadia", spot?.recommended_lv || 5, {
+          rarityBonusPct: rw.rarityBonusPct || 120,
+          guaranteeMinRarity: rw.minRarity
+        });
+        if (dropped) {
+          if (!this.state.inventory) {
+            this.state.inventory = { equipment: [], materials: {}, affixShards: {}, keyItems: [] };
+          }
+          this.state.inventory.equipment.push(dropped);
+          this.state.unreadLootCount = (this.state.unreadLootCount || 0) + 1;
+          const rLabel = RARITY_META[dropped.rarity]?.label || dropped.rarity;
+          rewardNotes.push(`${rLabel}『${dropped.name}』`);
+        }
+      }
+      if (rw.protectStoneChance && Math.random() < rw.protectStoneChance) {
+        this.state.inventory.materials.mat_protect_stone =
+          (this.state.inventory.materials.mat_protect_stone || 0) + 1;
+        rewardNotes.push("🛡星護の保護石×1");
+      }
+      if (rw.shardCount > 0 && AFFIXES.length > 0) {
+        const af = AFFIXES[Math.floor(Math.random() * AFFIXES.length)];
+        if (!this.state.inventory.affixShards) this.state.inventory.affixShards = {};
+        this.state.inventory.affixShards[af.id] =
+          (this.state.inventory.affixShards[af.id] || 0) + rw.shardCount;
+        rewardNotes.push(`💠${af.name}の欠片×${rw.shardCount}`);
+      }
+      if (rw.materialCount > 0) {
+        const matPool = region?.gather_materials || ["mat_ancient_shard"];
+        const matId = matPool[Math.floor(Math.random() * matPool.length)];
+        this.state.inventory.materials[matId] =
+          (this.state.inventory.materials[matId] || 0) + rw.materialCount;
+        const matDef = getMaterialById(matId);
+        rewardNotes.push(`${matDef ? matDef.name : matId}×${rw.materialCount}`);
+      }
+      if (rw.goldMult) {
+        const gold = Math.max(15, Math.round((spot?.recommended_lv || 1) * 8 * rw.goldMult));
+        this.state.gold += gold;
+        rewardNotes.push(`+${gold} G`);
+      }
+    }
+
+    const baseText = step.text.replace("{name}", leadChar ? leadChar.name : "アレン");
+    const rwStr = rewardNotes.length > 0 ? `（獲得：${rewardNotes.join(" / ")}）` : "";
+    const gainSuffix = this._formatMasteryGainSuffix(gainedAll);
+    const hasNext = stepIndex + 1 < event.steps.length;
+    const continues =
+      hasNext && (forceComplete || Math.random() < (step.continueChance ?? 0.65));
+
+    let msg = `${step.icon} ${baseText}${rwStr}${gainSuffix}`;
+    if (continues) {
+      chain.stepIndex += 1;
+    } else {
+      this.activeChain = null;
+      if (hasNext && step.endText) {
+        msg += ` ${step.endText}`;
+      }
+    }
+
+    appendBattleLog(this.state, msg, "special");
+    return msg;
+  }
+
+  /**
+   * はぐれモンスターとの接触結果（友好 or 敵対レア戦）を解決する
+   * @param {object|undefined} region
+   * @param {object|undefined} spot
+   * @returns {string}
+   */
+  _resolveStrayMonster(region, spot) {
+    const pending = this.pendingStray;
+    this.pendingStray = null;
+    if (!pending) return "";
+    const { pattern } = pending;
+
+    const isFriendly = Math.random() < (pattern.friendlyRate ?? 0.4);
+    if (isFriendly) {
+      const gainedAll = [];
+      for (const char of this.state.party || []) {
+        const res = processActionTags(
+          this.state,
+          char,
+          [pattern.friendlyTag || "adventure:appraise"],
+          pattern.friendlyExp || 14,
+          { silentGainLog: true }
+        );
+        gainedAll.push(...res);
+      }
+      const notes = [];
+      if (pattern.friendlyGoldMult) {
+        const gold = Math.max(
+          10,
+          Math.round((spot?.recommended_lv || 1) * 4 * pattern.friendlyGoldMult)
+        );
+        this.state.gold += gold;
+        notes.push(`+${gold} G`);
+      }
+      const noteStr = notes.length > 0 ? `（${notes.join(" / ")}）` : "";
+      const gainSuffix = this._formatMasteryGainSuffix(gainedAll);
+      const msg = `${pattern.icon}【友好】${pattern.friendlyText}${noteStr}${gainSuffix}`;
+      appendBattleLog(this.state, msg, "special");
+      return msg;
+    }
+
+    this.forcedRareEnemyId = pattern.enemyId;
+    this.exploreStep = this.exploreTotalSteps;
+    const msg = `⚔️【敵対】${pattern.hostileText}`;
+    appendBattleLog(this.state, msg, "warning");
+    return msg;
+  }
+
+  /**
    * 冒険・生活熟練度に連動した道中プチイベントを実行する
    * @param {object|undefined} region
    * @param {object|undefined} spot
@@ -555,7 +821,9 @@ export class BattleEngine {
 
     const rank = char.masteries?.[ev.masteryId]?.rank || 0;
     const tier = pickTierForRank(ev.tiers, rank);
-    processActionTags(this.state, char, [ev.triggerTag], tier.exp || 2);
+    const gained = processActionTags(this.state, char, [ev.triggerTag], tier.exp || 2, {
+      silentGainLog: true
+    });
 
     const rewards = [];
     if (tier.materialChance && Math.random() < tier.materialChance) {
@@ -585,7 +853,8 @@ export class BattleEngine {
 
     const body = tier.text.replace("{name}", char.name);
     const rewardSuffix = rewards.length > 0 ? `（${rewards.join(" / ")}）` : "";
-    const msg = `${ev.icon} ${body}${rewardSuffix}`;
+    const gainSuffix = this._formatMasteryGainSuffix(gained);
+    const msg = `${ev.icon} ${body}${rewardSuffix}${gainSuffix}`;
     appendBattleLog(this.state, msg, "explore");
     return msg;
   }
@@ -604,28 +873,72 @@ export class BattleEngine {
     );
     const pool = matching.length > 0 ? matching : [COMBAT_TRAINING_EVENTS[0]];
     const ev = pool[Math.floor(Math.random() * pool.length)];
-    processActionTags(this.state, char, ev.triggerTags, 2);
+    const gained = processActionTags(this.state, char, ev.triggerTags, 2, {
+      silentGainLog: true
+    });
 
     const template = ev.texts[Math.floor(Math.random() * ev.texts.length)];
-    const msg = `${ev.icon} ${template.replace("{name}", char.name)}`;
+    const gainSuffix = this._formatMasteryGainSuffix(gained);
+    const msg = `${ev.icon} ${template.replace("{name}", char.name)}${gainSuffix}`;
     appendBattleLog(this.state, msg, "explore");
     return msg;
   }
 
   /**
-   * 新しい戦闘を開始する（1戦ごとにパーティHP/MP・状態異常はリセット）
+   * はぐれモンスター（レア敵）を現在のスポット推奨レベルに合わせてスケーリング生成する
+   * @param {object} template
+   * @param {number} targetLv
+   * @returns {object}
    */
-  startNewBattle() {
+  _scaleRareEnemyTemplate(template, targetLv) {
+    const lvScale = 1 + Math.max(0, targetLv - 1) * 0.22;
+    return {
+      ...template,
+      level: targetLv,
+      stats: {
+        ...template.stats,
+        HP: Math.max(10, Math.round(template.stats.HP * lvScale)),
+        ATK: Math.round(template.stats.ATK * lvScale),
+        DEF: Math.round(template.stats.DEF * lvScale),
+        MATK: Math.round(template.stats.MATK * lvScale),
+        MDEF: Math.round(template.stats.MDEF * lvScale),
+        SPD: Math.round(template.stats.SPD + targetLv * 0.5),
+        TEC: Math.round(template.stats.TEC + targetLv * 0.4)
+      },
+      exp: Math.round((template.exp || 50) * lvScale),
+      gold: Math.round((template.gold || 50) * lvScale)
+    };
+  }
+
+  /**
+   * 新しい戦闘を開始する（1戦ごとにパーティHP/MP・状態異常はリセット）
+   * @param {{ forcedRareEnemyId?: string|null }} [options={}]
+   */
+  startNewBattle(options = {}) {
     this.state.battleCount += 1;
     this.turn = 0;
     this.phase = "fighting";
     this.pendingActorId = null;
 
     const spot = getSpotById(this.state.currentSpotId);
-    const count = this._rollEnemyCount(false);
+    const rareId = options.forcedRareEnemyId || this.forcedRareEnemyId;
+    this.forcedRareEnemyId = null;
+
     const templates = [];
-    for (let i = 0; i < count; i++) {
-      templates.push(this._pickEnemyFromSpot(spot));
+    if (rareId) {
+      const rareRaw = getEnemyById(rareId);
+      if (rareRaw) {
+        const targetLv = Math.max(1, spot?.recommended_lv || 1);
+        templates.push(
+          rareRaw.scale_to_spot ? this._scaleRareEnemyTemplate(rareRaw, targetLv) : rareRaw
+        );
+      }
+    }
+    if (templates.length === 0) {
+      const count = this._rollEnemyCount(false);
+      for (let i = 0; i < count; i++) {
+        templates.push(this._pickEnemyFromSpot(spot));
+      }
     }
 
     this.allies = this.state.party.map((char) => this._createAllyRuntime(char));
@@ -636,6 +949,7 @@ export class BattleEngine {
     });
     this.selectedTargetId = this.enemies[0]?.id || null;
 
+    const isRareBattle = this.enemies.some((e) => e.isRare);
     let enemySummary = "";
     if (this.enemies.length === 1) {
       enemySummary = `${this.enemies[0].name}(Lv.${this.enemies[0].level})`;
@@ -651,8 +965,10 @@ export class BattleEngine {
 
     appendBattleLog(
       this.state,
-      `── ${enemySummary} が現れた！ ──`,
-      "system"
+      isRareBattle
+        ? `✨── レア敵【${enemySummary}】が現れた！ ──✨`
+        : `── ${enemySummary} が現れた！ ──`,
+      isRareBattle ? "special" : "system"
     );
     this._emit();
   }
@@ -721,6 +1037,7 @@ export class BattleEngine {
         name: `${baseName}${suffix}`,
         side: "enemy",
         isBoss: Boolean(options.isBoss || template.is_boss),
+        isRare: Boolean(template.is_rare),
         level: template.level,
         element: template.element,
         weaknesses: template.weaknesses || [],
@@ -790,10 +1107,12 @@ export class BattleEngine {
     }
 
     if (this.phase === "exploring") {
-      if (this.exploreStep < this.exploreTotalSteps) {
+      if (this.activeChain || this.pendingStray || this.exploreStep < this.exploreTotalSteps) {
         this._advanceExploreStep();
       } else {
-        this.startNewBattle();
+        this.startNewBattle(
+          this.forcedRareEnemyId ? { forcedRareEnemyId: this.forcedRareEnemyId } : {}
+        );
       }
       this._scheduleNextTick();
       return;
@@ -1779,6 +2098,46 @@ export class BattleEngine {
       rarityUpPct: totalRarityUp
     });
 
+    // レア敵（はぐれモンスター）撃破時の確定レア装備＆保護石＆熟練度ボーナス
+    const rareEnemies = this.enemies.filter((e) => e.isRare);
+    if (rareEnemies.length > 0) {
+      const regionId = this.state.currentRegionId || "arcadia";
+      for (const rEnemy of rareEnemies) {
+        const bonusDrop = rollEquipmentDrop(regionId, rEnemy.level || 1, {
+          rarityBonusPct: totalRarityUp + 150,
+          guaranteeMinRarity: "rare"
+        });
+        if (bonusDrop) {
+          this.state.inventory.equipment.push(bonusDrop);
+          this.state.unreadLootCount = (this.state.unreadLootCount || 0) + 1;
+          const rLabel = RARITY_META[bonusDrop.rarity]?.label || bonusDrop.rarity;
+          appendBattleLog(
+            this.state,
+            `✨【レア敵報酬】${rLabel}『${bonusDrop.name}』を獲得した！`,
+            "loot"
+          );
+        }
+        const stoneChance =
+          rEnemy.templateId === "rare_astral_spirit" || rEnemy.templateId === "rare_crystal_wolf"
+            ? 0.55
+            : 0.35;
+        if (Math.random() < stoneChance) {
+          this.state.inventory.materials.mat_protect_stone =
+            (this.state.inventory.materials.mat_protect_stone || 0) + 1;
+          appendBattleLog(
+            this.state,
+            `🛡【レア敵報酬】希少アイテム【星護の保護石】を手に入れた！`,
+            "loot"
+          );
+        }
+        if (rEnemy.templateId === "rare_mirage_phoenix") {
+          for (const char of this.state.party || []) {
+            processActionTags(this.state, char, ["adventure:appraise", "adventure:gather"], 12);
+          }
+        }
+      }
+    }
+
     if (this.mode === "field") {
       saveState(this.state);
       return;
@@ -1991,6 +2350,7 @@ export class BattleEngine {
       exploring: this.phase === "exploring",
       exploreStep: this.exploreStep,
       exploreTotalSteps: this.exploreTotalSteps,
+      exploreSpecial: Boolean(this.activeChain || this.pendingStray),
       lastExploreText: this.lastExploreText,
       potionsRemaining: this.dungeonContext?.potionsRef?.count ?? 0,
       dungeonSpot: this.dungeonContext?.spot || null,

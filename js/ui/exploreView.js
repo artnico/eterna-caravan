@@ -610,7 +610,7 @@ export function createExploreView(container, handlers) {
       ? "ダンジョン戦闘中"
       : snapshot.exploring
       ? snapshot.running
-        ? `探索中 (${snapshot.exploreStep}/${snapshot.exploreTotalSteps}歩)`
+        ? "探索中"
         : "一時停止中"
       : snapshot.running
       ? "自動周回中"
@@ -646,10 +646,7 @@ export function createExploreView(container, handlers) {
           <div class="explore-stage-card">
             <div class="explore-stage-head">
               <strong class="explore-stage-title"></strong>
-              <span class="badge explore-stage-steps"></span>
-            </div>
-            <div class="bar-track bar-track-sm">
-              <div class="bar-fill bar-ct explore-stage-bar"></div>
+              <span class="badge explore-special-badge" hidden>✨ 特別イベント</span>
             </div>
             <p class="explore-stage-text"></p>
           </div>
@@ -658,16 +655,14 @@ export function createExploreView(container, handlers) {
       enemiesListEl.classList.add("units-single");
       targetHintEl.hidden = true;
 
-      const step = snapshot.exploreStep || 1;
-      const total = snapshot.exploreTotalSteps || 3;
-      const pct = Math.max(0, Math.min(100, Math.round((step / total) * 100)));
       const spotTitle = snapshot.spot ? snapshot.spot.name : "街道";
+      const isSpecial = Boolean(snapshot.exploreSpecial);
 
       const cardEl = enemiesListEl.querySelector(".explore-stage-card");
       if (cardEl) {
+        cardEl.classList.toggle("explore-stage-special", isSpecial);
         cardEl.querySelector(".explore-stage-title").textContent = `🧭 探索中…（${spotTitle}）`;
-        cardEl.querySelector(".explore-stage-steps").textContent = `${step} / ${total}歩`;
-        cardEl.querySelector(".explore-stage-bar").style.width = `${pct}%`;
+        cardEl.querySelector(".explore-special-badge").hidden = !isSpecial;
         cardEl.querySelector(".explore-stage-text").textContent =
           snapshot.lastExploreText || "周囲の様子をうかがいながら進んでいる…";
       }
@@ -696,7 +691,7 @@ export function createExploreView(container, handlers) {
           enemy.hp > 0 &&
           snapshot.selectedTargetId === enemy.id;
         row.targetMarkEl.hidden = !isTargeted;
-        row.nameTextEl.textContent = `${enemy.isBoss ? "👑 " : ""}${enemy.name}`;
+        row.nameTextEl.textContent = `${enemy.isBoss ? "👑 " : enemy.isRare ? "✨ " : ""}${enemy.name}`;
         row.subEl.textContent = `Lv.${enemy.level} ${elemLabel}`;
 
         if (enemy.charging) {
@@ -719,6 +714,7 @@ export function createExploreView(container, handlers) {
         row.ctBarEl.style.width = `${ctPct}%`;
         row.el.classList.toggle("unit-dead", enemy.hp <= 0);
         row.el.classList.toggle("unit-charging", Boolean(enemy.charging));
+        row.el.classList.toggle("unit-rare", Boolean(enemy.isRare));
         row.el.classList.toggle("unit-targeted", isTargeted);
       }
     }

@@ -77,14 +77,17 @@ export function checkAndUnlockMasteries(state, character) {
  * @param {object} character
  * @param {Array<string>} tags
  * @param {number} [expGain=5]
+ * @param {{ silentGainLog?: boolean }} [options={}]
+ * @returns {Array<{ id: string, name: string, exp: number, rank: number, rankedUp: boolean }>}
  */
-export function processActionTags(state, character, tags, expGain = 5) {
-  if (!character || !Array.isArray(tags) || tags.length === 0) return;
+export function processActionTags(state, character, tags, expGain = 5, options = {}) {
+  if (!character || !Array.isArray(tags) || tags.length === 0) return [];
   if (!character.masteries) {
     character.masteries = {};
   }
 
   const tagSet = new Set(tags);
+  const gained = [];
 
   for (const masteryDef of MASTERIES) {
     const isUnlocked =
@@ -124,10 +127,29 @@ export function processActionTags(state, character, tags, expGain = 5) {
       );
     }
 
+    gained.push({
+      id: masteryDef.id,
+      name: masteryDef.name,
+      exp: expGain,
+      rank: entry.rank,
+      rankedUp
+    });
+
     if (rankedUp) {
       checkAndUnlockMasteries(state, character);
     }
   }
+
+  if (
+    gained.length > 0 &&
+    state?.settings?.showMasteryGainLog !== false &&
+    !options?.silentGainLog
+  ) {
+    const summary = gained.map((g) => `${g.name} +${g.exp}`).join(" / ");
+    appendBattleLog(state, `📘 熟練度：${character.name}［${summary}］`, "mastery");
+  }
+
+  return gained;
 }
 
 /**

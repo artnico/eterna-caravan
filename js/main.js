@@ -299,6 +299,12 @@ const settingsHandlers = {
     renderCurrentTab(battleEngine.getSnapshot());
     refreshSettingsModal();
   },
+  onToggleMasteryLog: () => {
+    state.settings.showMasteryGainLog = state.settings.showMasteryGainLog === false;
+    saveState(state);
+    renderCurrentTab(battleEngine.getSnapshot());
+    refreshSettingsModal();
+  },
   onResetSave: () => {
     const ok = window.confirm("セーブデータを初期化して最初からやり直しますか？");
     if (!ok) return;
@@ -477,6 +483,22 @@ const settingsHandlers = {
     renderCurrentTab(battleEngine.getSnapshot());
     refreshSettingsModal();
     return `全${RELICS.length}種の古代秘宝を解放しました（新規追加 ${addedCount}種）。ON/OFFを切り替えて試せます！`;
+  },
+  onDebugTriggerChain: () => {
+    if (battleEngine) {
+      battleEngine.triggerDebugSpecialExplore("chain");
+    }
+    renderCurrentTab(battleEngine.getSnapshot());
+    refreshSettingsModal();
+    return "特別連鎖イベントを誘発しました！探索タブのログをご確認ください。";
+  },
+  onDebugTriggerStray: () => {
+    if (battleEngine) {
+      battleEngine.triggerDebugSpecialExplore("stray");
+    }
+    renderCurrentTab(battleEngine.getSnapshot());
+    refreshSettingsModal();
+    return "はぐれモンスター遭遇を誘発しました！探索タブのログをご確認ください。";
   }
 };
 

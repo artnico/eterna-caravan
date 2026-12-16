@@ -81,6 +81,7 @@ export function createInitialState() {
       debugMode: false,
       autoSellMaxRarity: "none",
       controlMode: "auto", // auto | manual
+      showMasteryGainLog: true,
       relicToggles: {}
     },
     inventory: {
@@ -174,6 +175,7 @@ function migrateState(state) {
   const mergedSettings = {
     ...base.settings,
     ...(state.settings || {}),
+    showMasteryGainLog: state.settings?.showMasteryGainLog !== false,
     relicToggles: { ...(state.settings?.relicToggles || {}) }
   };
   if ((state.version || 1) < 6 && mergedSettings.baseTickMs === 1200) {

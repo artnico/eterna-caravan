@@ -346,6 +346,262 @@ export const ENCOUNTER_PRELUDES = [
 ];
 
 /**
+ * 特別なエリア（または対応地域）で超低確率発生する多段階連鎖イベント（全4系統）
+ */
+export const CHAIN_EXPLORE_EVENTS = [
+  {
+    id: "chain_starfall",
+    name: "星空と流れ星",
+    regionIds: ["aeterna", "nornheim", "zahar"],
+    spotIds: ["arcadia_old_ruins"],
+    triggerChance: 0.012,
+    steps: [
+      {
+        icon: "🌌",
+        text: "{name} はふと足を止め、澄み渡った夜空を見上げた…",
+        tags: ["adventure:appraise"],
+        exp: 3,
+        allParty: false,
+        continueChance: 0.72,
+        endText: "雲が流れ、静かな星空のもとで心身を休めて先へ進んだ。"
+      },
+      {
+        icon: "✨",
+        text: "空一面に星屑が瞬き、息を呑むような星降る夜が広がった！",
+        tags: ["adventure:appraise", "element:holy"],
+        exp: 6,
+        allParty: true,
+        continueChance: 0.58,
+        endText: "満天の星光に照らされながら、旅の感覚が研ぎ澄まされた。"
+      },
+      {
+        icon: "🌠",
+        text: "ひと筋の流れ星が近くに落ちた！ 駆け寄ると輝く星辰の秘宝が眠っていた！",
+        tags: ["adventure:gather", "adventure:appraise"],
+        exp: 10,
+        allParty: true,
+        reward: {
+          minRarity: "epic",
+          rarityBonusPct: 160,
+          protectStoneChance: 0.5,
+          goldMult: 6
+        }
+      }
+    ]
+  },
+  {
+    id: "chain_ancient_resonance",
+    name: "古代碑文の共鳴",
+    regionIds: [],
+    spotIds: ["arcadia_old_ruins", "zahar_pyramid_2", "aeterna_corridor_1", "aeterna_core_2"],
+    triggerChance: 0.012,
+    steps: [
+      {
+        icon: "🪨",
+        text: "{name} は遺跡の壁に刻まれた未知の古代碑文に気づき、指でなぞった…",
+        tags: ["adventure:gather"],
+        exp: 3,
+        allParty: false,
+        continueChance: 0.68,
+        endText: "碑文の一部を読み解き、古代の知識に触れた。"
+      },
+      {
+        icon: "💠",
+        text: "碑文が青白く共鳴し、地面に隠されていた古代魔導陣が静かに起動した！",
+        tags: ["adventure:appraise", "action:magic"],
+        exp: 6,
+        allParty: true,
+        continueChance: 0.55,
+        endText: "魔導陣から溢れた残滓魔力を浴び、一行の感応力が高まった。"
+      },
+      {
+        icon: "🏛️",
+        text: "封印されていた小宝物庫の扉が開き、古代遺物と銘の欠片が現れた！",
+        tags: ["adventure:lockpick", "adventure:appraise"],
+        exp: 8,
+        allParty: true,
+        reward: {
+          minRarity: "rare",
+          rarityBonusPct: 120,
+          shardCount: 2,
+          goldMult: 5
+        }
+      }
+    ]
+  },
+  {
+    id: "chain_mirage_caravan",
+    name: "幻の隊商",
+    regionIds: ["beluga", "gearheim", "zahar"],
+    spotIds: [],
+    triggerChance: 0.011,
+    steps: [
+      {
+        icon: "🔔",
+        text: "{name} の耳に、霧や陽炎の彼方から澄んだ鈴の音が届いた…",
+        tags: ["adventure:trade"],
+        exp: 3,
+        allParty: false,
+        continueChance: 0.68,
+        endText: "鈴の音はやがて風にかき消え、穏やかな気配だけが残った。"
+      },
+      {
+        icon: "🐪",
+        text: "陽炎の向こうから現れた幻の旅商人と、各地の珍品について言葉を交わした！",
+        tags: ["adventure:trade"],
+        exp: 6,
+        allParty: true,
+        contribGain: 5,
+        continueChance: 0.55,
+        endText: "幻商人の助言を受け、街道での商機を見極める目を養った。"
+      },
+      {
+        icon: "💎",
+        text: "旅商人は笑みを浮かべ、別れ際に秘蔵の銘品と旅の支援物資を託してくれた！",
+        tags: ["adventure:trade", "adventure:appraise"],
+        exp: 8,
+        allParty: true,
+        reward: {
+          minRarity: "epic",
+          rarityBonusPct: 130,
+          materialCount: 3,
+          protectStoneChance: 0.35
+        }
+      }
+    ]
+  },
+  {
+    id: "chain_spirit_spring",
+    name: "精霊の秘泉",
+    regionIds: ["nornheim", "arcadia"],
+    spotIds: [],
+    triggerChance: 0.012,
+    steps: [
+      {
+        icon: "🧚",
+        text: "{name} の前を小さな光の精霊が舞い、森や雪原の奥へと誘っている…",
+        tags: ["adventure:potion"],
+        exp: 3,
+        allParty: false,
+        continueChance: 0.68,
+        endText: "精霊の案内で清らかな湧き水を見つけ、喉を潤した。"
+      },
+      {
+        icon: "💧",
+        text: "光を湛えた精霊の秘泉へ辿り着き、穏やかな魔力が仲間全員を包み込んだ！",
+        tags: ["adventure:potion", "element:holy"],
+        exp: 6,
+        allParty: true,
+        continueChance: 0.55,
+        endText: "澄んだ泉のほとりで英気を養い、次なる戦いに備えた。"
+      },
+      {
+        icon: "🌟",
+        text: "泉の精霊王が一行を認め、武器と技の祝福および秘宝を授けてくれた！",
+        tags: ["adventure:potion", "adventure:gather", "weapon:sword", "action:magic"],
+        exp: 14,
+        allParty: true,
+        reward: {
+          minRarity: "rare",
+          rarityBonusPct: 140,
+          goldMult: 4
+        }
+      }
+    ]
+  }
+];
+
+/**
+ * はぐれモンスター遭遇パターン（多様パターン×友好/敵対分岐、全6種）
+ */
+export const STRAY_MONSTER_PATTERNS = [
+  {
+    id: "stray_metal_slime",
+    enemyId: "rare_metal_slime",
+    name: "はぐれメタルスライム",
+    icon: "🫧",
+    regionIds: ["arcadia", "gearheim", "nornheim", "aeterna"],
+    friendlyRate: 0.35,
+    discoverText: "道端で白銀に光る『はぐれメタルスライム』がぴょこぴょこ跳ねているのを見つけた…",
+    friendlyText: "はぐれメタルスライムは警戒を解き、身を震わせて輝きを分けてから去っていった！",
+    friendlyTag: "adventure:appraise",
+    friendlyExp: 14,
+    friendlyGoldMult: 3,
+    hostileText: "はぐれメタルスライムがギラリと身構え、突撃してきた！"
+  },
+  {
+    id: "stray_golden_goblin",
+    enemyId: "rare_golden_goblin",
+    name: "はぐれ黄金ゴブリン",
+    icon: "💰",
+    regionIds: ["arcadia", "beluga", "zahar"],
+    friendlyRate: 0.4,
+    discoverText: "大きな黄金袋を引きずる『はぐれ黄金ゴブリン』が道に迷ってきょろきょろしている…",
+    friendlyText: "道を教えてやると、黄金ゴブリンはお礼に小判と商談のコツを譲ってくれた！",
+    friendlyTag: "adventure:trade",
+    friendlyExp: 14,
+    friendlyGoldMult: 5,
+    hostileText: "黄金ゴブリンは宝を取られると勘違いし、金棒を振り回して襲いかかってきた！"
+  },
+  {
+    id: "stray_crystal_wolf",
+    enemyId: "rare_crystal_wolf",
+    name: "はぐれ星晶狼",
+    icon: "🐺",
+    regionIds: ["arcadia", "nornheim", "aeterna"],
+    friendlyRate: 0.45,
+    discoverText: "群れからはぐれた美しい『はぐれ星晶狼』がこちらをじっと見つめている…",
+    friendlyText: "星晶狼は一行の強さを認め、遠吠えとともに狩りの歩法と気迫を示して駆け去った！",
+    friendlyTag: "adventure:gather",
+    friendlyExp: 15,
+    friendlyGoldMult: 2,
+    hostileText: "星晶狼は低く唸り、鋭い牙を剥いて飛びかかってきた！"
+  },
+  {
+    id: "stray_clockwork_mimic",
+    enemyId: "rare_clockwork_mimic",
+    name: "はぐれ機工ミミック",
+    icon: "🧰",
+    regionIds: ["beluga", "gearheim", "zahar"],
+    friendlyRate: 0.3,
+    discoverText: "路傍に不自然なほど精巧な『はぐれ機工ミミック』がぽつんと置かれている…",
+    friendlyText: "そっと錠前を調整してやると機工ミミックはご満悦で蓋を開き、謝礼の部品を吐き出した！",
+    friendlyTag: "adventure:lockpick",
+    friendlyExp: 15,
+    friendlyGoldMult: 4,
+    hostileText: "近づいた瞬間、機工ミミックの歯車が唸り、牙の生えた蓋を鳴らして襲いかかってきた！"
+  },
+  {
+    id: "stray_mirage_phoenix",
+    enemyId: "rare_mirage_phoenix",
+    name: "はぐれ陽炎の雛鳥",
+    icon: "🐦‍🔥",
+    regionIds: ["beluga", "zahar", "aeterna"],
+    friendlyRate: 0.5,
+    discoverText: "温かな火の粉を纏った『はぐれ陽炎の雛鳥』が肩の近くへ舞い降りてきた…",
+    friendlyText: "雛鳥は心地よさそうにさえずり、癒やしの温もりと熟練の閃きを授けて飛び立った！",
+    friendlyTag: "adventure:potion",
+    friendlyExp: 16,
+    friendlyGoldMult: 2,
+    hostileText: "雛鳥は驚いて炎の羽を逆立て、火の粉を散らして威嚇攻撃してきた！"
+  },
+  {
+    id: "stray_astral_spirit",
+    enemyId: "rare_astral_spirit",
+    name: "はぐれ星屑精霊",
+    icon: "🧚",
+    regionIds: ["gearheim", "nornheim", "aeterna"],
+    friendlyRate: 0.5,
+    discoverText: "淡く明滅する『はぐれ星屑精霊』がキャラバンの行く先にふわりと現れた…",
+    friendlyText: "星屑精霊は優雅に一礼し、世界の理を映す星の輝きを一行へ授けて消えていった！",
+    friendlyTag: "adventure:appraise",
+    friendlyExp: 18,
+    friendlyGoldMult: 3,
+    hostileText: "星屑精霊は試練の光を放ち、聖なる裁きで力を試してきた！"
+  }
+];
+
+/**
  * 滞在国の情景テキストを1件取得する
  * @param {string} regionId
  * @returns {{ icon: string, text: string }}
