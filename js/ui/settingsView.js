@@ -2,7 +2,13 @@
  * 設定・デバッグモードのオーバーレイモーダルビュー
  */
 
-import { isSpdDynamicUnlocked } from "../state.js";
+import { RELICS } from "../../data/relics.js";
+import {
+  isSpdDynamicUnlocked,
+  hasKeyItem,
+  isRelicActive,
+  getActiveTickReductionMs
+} from "../state.js";
 
 let lastSettingsFeedback = "";
 
@@ -22,6 +28,46 @@ export function renderSettingsModal(container, state, snapshot, handlers) {
   const autoSell = settings.autoSellMaxRarity || "none";
   const delaySec = ((snapshot?.currentDelayMs || baseTickMs) / 1000).toFixed(2);
   const spdFactor = snapshot?.spdFactor || 1.0;
+  const reductionMs = getActiveTickReductionMs(state);
+  const reductionSec = (reductionMs / 1000).toFixed(2);
+  const effectiveBaseSec = (Math.max(400, baseTickMs - reductionMs) / 1000).toFixed(2);
+
+  const ownedRelicCount = RELICS.filter((r) => hasKeyItem(state, r.id)).length;
+  const relicRowsHtml = RELICS.map((relic) => {
+    const owned = hasKeyItem(state, relic.id);
+    const active = owned && isRelicActive(state, relic.id);
+    if (owned) {
+      return `
+        <div class="relic-row">
+          <div class="relic-info">
+            <div class="relic-title-line">
+              <strong>${relic.name}</strong>
+              <span class="badge badge-subtle">${relic.effectLabel}</span>
+            </div>
+            <div class="hint-text" style="margin:2px 0 0;">${relic.description}</div>
+          </div>
+          <button
+            type="button"
+            class="btn btn-small toggle-btn btn-toggle-relic ${active ? "active" : ""}"
+            data-relic-id="${relic.id}"
+          >
+            ${active ? "ON" : "OFF"}
+          </button>
+        </div>
+      `;
+    }
+    return `
+      <div class="relic-row relic-locked">
+        <div class="relic-info">
+          <div class="relic-title-line">
+            <strong>🔒 ${relic.name}</strong>
+            <span class="badge badge-subtle">${relic.effectLabel}</span>
+          </div>
+          <div class="hint-text" style="margin:2px 0 0;">入手：${relic.obtainHint}</div>
+        </div>
+      </div>
+    `;
+  }).join("");
 
   container.innerHTML = `
     <div class="modal-sheet" role="dialog" aria-modal="true" aria-label="設定">
@@ -37,7 +83,11 @@ export function renderSettingsModal(container, state, snapshot, handlers) {
         <div class="setting-row">
           <div>
             <strong>基準の行動間隔</strong>
-            <div class="hint-text">1行動あたりのベース待ち時間（1x時）</div>
+            <div class="hint-text">1行動あたりのベース待ち時間（1x時${
+              reductionMs > 0
+                ? `：秘宝 -${reductionSec}秒 適用中 → 実効 ${effectiveBaseSec}秒`
+                : ""
+            }）</div>
           </div>
           <select id="setting-base-tick" class="strategy-select">
             <option value="2500" ${baseTickMs === 2500 ? "selected" : ""}>のんびり (2.5秒)</option>
@@ -59,6 +109,15 @@ export function renderSettingsModal(container, state, snapshot, handlers) {
             <option value="rare" ${autoSell === "rare" ? "selected" : ""}>レア以下</option>
           </select>
         </div>
+      </section>
+
+      <section class="setting-section">
+        <div class="section-header-row">
+          <h3 class="sub-heading" style="margin:0;border:none;padding:0;">🗝 古代秘宝（機能改善レリック）</h3>
+          <span class="badge badge-subtle">所持 ${ownedRelicCount} / ${RELICS.length}</span>
+        </div>
+        <p class="hint-text" style="margin:3px 0 6px;">各地の隠しダンジョンや関所で獲得した秘宝を個別にON/OFFできます。</p>
+        <div class="relic-list">${relicRowsHtml}</div>
       </section>
 
       <section class="setting-section">
@@ -104,6 +163,7 @@ export function renderSettingsModal(container, state, snapshot, handlers) {
             <button type="button" class="btn btn-small" id="dbg-mastery-exp">熟練度 +50 EXP</button>
             <button type="button" class="btn btn-small" id="dbg-discover-dungeon">隠しダンジョン発見</button>
             <button type="button" class="btn btn-small" id="dbg-unlock-all-regions">全エリア解放</button>
+            <button type="button" class="btn btn-small" id="dbg-unlock-all-relics">全秘宝解放</button>
           </div>
         `
             : ""
@@ -155,6 +215,14 @@ export function renderSettingsModal(container, state, snapshot, handlers) {
     handlers.onResetSave();
   });
 
+  for (const btn of container.querySelectorAll(".btn-toggle-relic")) {
+    btn.addEventListener("click", () => {
+      if (handlers.onToggleRelic) {
+        lastSettingsFeedback = handlers.onToggleRelic(btn.dataset.relicId) || "";
+      }
+    });
+  }
+
   if (debugMode) {
     container.querySelector("#dbg-add-exp-100").addEventListener("click", () => {
       lastSettingsFeedback = handlers.onDebugAddExp(100);
@@ -188,6 +256,9 @@ export function renderSettingsModal(container, state, snapshot, handlers) {
     });
     container.querySelector("#dbg-unlock-all-regions").addEventListener("click", () => {
       lastSettingsFeedback = handlers.onDebugUnlockAllRegions();
+    });
+    container.querySelector("#dbg-unlock-all-relics").addEventListener("click", () => {
+      lastSettingsFeedback = handlers.onDebugUnlockAllRelics();
     });
   }
 }

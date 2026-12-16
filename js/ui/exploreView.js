@@ -105,13 +105,14 @@ export function createExploreView(container, handlers) {
         <div class="cmd-grid" id="exp-manual-commands"></div>
       </section>
 
-      <!-- 戦闘ログ -->
+      <!-- 戦闘ログ（折りたたみ式） -->
       <section class="card log-card">
-        <div class="log-header">
-          <span>戦闘ログ（直近30行）</span>
+        <button type="button" class="log-toggle-btn" id="btn-toggle-battle-log" aria-expanded="false">
+          <span class="log-toggle-title">📜 戦闘ログ（直近30行） <span class="log-caret" id="exp-log-caret">▾ 開く</span></span>
           <span class="log-meta" id="exp-battle-meta">討伐 0</span>
-        </div>
-        <div class="battle-log-list" id="exp-battle-logs"></div>
+        </button>
+        <div class="log-latest-preview" id="exp-log-preview">探索の準備をしています…</div>
+        <div class="battle-log-list" id="exp-battle-logs" hidden></div>
       </section>
     </div>
   `;
@@ -145,8 +146,23 @@ export function createExploreView(container, handlers) {
   const manualPanelEl = container.querySelector("#exp-manual-panel");
   const manualActorEl = container.querySelector("#exp-manual-actor");
   const manualCommandsEl = container.querySelector("#exp-manual-commands");
+  const toggleLogBtnEl = container.querySelector("#btn-toggle-battle-log");
+  const logCaretEl = container.querySelector("#exp-log-caret");
+  const logPreviewEl = container.querySelector("#exp-log-preview");
   const battleMetaEl = container.querySelector("#exp-battle-meta");
   const logsEl = container.querySelector("#exp-battle-logs");
+
+  let logExpanded = false;
+  toggleLogBtnEl.addEventListener("click", () => {
+    logExpanded = !logExpanded;
+    logsEl.hidden = !logExpanded;
+    logPreviewEl.hidden = logExpanded;
+    logCaretEl.textContent = logExpanded ? "▴ 閉じる" : "▾ 開く";
+    toggleLogBtnEl.setAttribute("aria-expanded", String(logExpanded));
+    if (logExpanded) {
+      logsEl.scrollTop = logsEl.scrollHeight;
+    }
+  });
 
   closeDiscoveryBtnEl.addEventListener("click", () => {
     handlers.onDismissDiscovery?.();
@@ -760,6 +776,17 @@ export function createExploreView(container, handlers) {
     const signature = `${logs.length}:${lastLog ? lastLog.id : 0}`;
     if (signature !== lastLogSignature) {
       lastLogSignature = signature;
+
+      if (lastLog) {
+        logPreviewEl.className = `log-latest-preview log-${lastLog.type || "normal"}`;
+        logPreviewEl.textContent = lastLog.text;
+      } else {
+        logPreviewEl.className = "log-latest-preview log-system";
+        logPreviewEl.textContent = "戦闘ログはまだありません。";
+      }
+
+      const isNearBottom =
+        logsEl.scrollHeight - logsEl.scrollTop - logsEl.clientHeight <= 40;
       const frag = document.createDocumentFragment();
       for (const entry of logs) {
         const line = document.createElement("div");
@@ -769,7 +796,9 @@ export function createExploreView(container, handlers) {
       }
       logsEl.innerHTML = "";
       logsEl.appendChild(frag);
-      logsEl.scrollTop = logsEl.scrollHeight;
+      if (logExpanded && isNearBottom) {
+        logsEl.scrollTop = logsEl.scrollHeight;
+      }
     }
   }
 

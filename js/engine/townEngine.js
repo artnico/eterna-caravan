@@ -20,7 +20,7 @@ import {
   getCraftRecipeById,
   getTownShopItemById
 } from "../../data/town.js";
-import { appendBattleLog, saveState } from "../state.js";
+import { appendBattleLog, saveState, isRelicActive } from "../state.js";
 import { processActionTags } from "./growthEngine.js";
 import { addRegionContrib } from "./questEngine.js";
 import {
@@ -872,12 +872,21 @@ export function craftRecipe(state, recipeId) {
 }
 
 /**
- * 交易所・ショップの更新サイクル番号（10戦ごとに更新）を返す
+ * 交易所・ショップの更新周期（戦闘回数）を返す（商隊の星辰羅針盤ON時は5戦、通常10戦）
+ * @param {object} state
+ * @returns {number}
+ */
+export function getTradeCycleSize(state) {
+  return isRelicActive(state, "relic_caravan_compass") ? 5 : 10;
+}
+
+/**
+ * 交易所・ショップの更新サイクル番号を返す
  * @param {object} state
  * @returns {number}
  */
 export function getTradeCycle(state) {
-  return Math.floor((state?.battleCount || 0) / 10);
+  return Math.floor((state?.battleCount || 0) / getTradeCycleSize(state));
 }
 
 /**

@@ -7,6 +7,7 @@ import { getMasteryById } from "../data/masteries.js";
 import { getSkillById } from "../data/skills.js";
 import { getItemById, RARITY_META } from "../data/items.js";
 import { REGIONS } from "../data/regions.js";
+import { RELICS } from "../data/relics.js";
 
 export const SAVE_KEY = "eterna_caravan_save_v1";
 export const MAX_BATTLE_LOGS = 30;
@@ -79,7 +80,8 @@ export function createInitialState() {
       spdDynamicInterval: false,
       debugMode: false,
       autoSellMaxRarity: "none",
-      controlMode: "auto" // auto | manual
+      controlMode: "auto", // auto | manual
+      relicToggles: {}
     },
     inventory: {
       equipment: [
@@ -171,7 +173,8 @@ function migrateState(state) {
 
   const mergedSettings = {
     ...base.settings,
-    ...(state.settings || {})
+    ...(state.settings || {}),
+    relicToggles: { ...(state.settings?.relicToggles || {}) }
   };
   if ((state.version || 1) < 6 && mergedSettings.baseTickMs === 1200) {
     mergedSettings.baseTickMs = 2000;
@@ -318,7 +321,47 @@ export function getRequiredExp(level) {
 }
 
 /**
- * 解放済みの戦闘倍速リストを返す（1x常時、2x/4xは時空アイテム所持またはデバッグ時、8xはデバッグ時）
+ * 指定IDの貴重品・古代秘宝を所持しているか判定する
+ * @param {object} state
+ * @param {string} itemId
+ * @returns {boolean}
+ */
+export function hasKeyItem(state, itemId) {
+  const keyItems = state?.inventory?.keyItems || [];
+  return keyItems.some((k) => k.id === itemId);
+}
+
+/**
+ * 古代秘宝を所持しており、かつ設定でONになっているか判定する
+ * @param {object} state
+ * @param {string} relicId
+ * @returns {boolean}
+ */
+export function isRelicActive(state, relicId) {
+  if (!hasKeyItem(state, relicId)) return false;
+  if (relicId === "key_spd_accelerator") {
+    return Boolean(state?.settings?.spdDynamicInterval);
+  }
+  return state?.settings?.relicToggles?.[relicId] !== false;
+}
+
+/**
+ * 有効な時空歯車片による行動間隔短縮合計（ms）を返す
+ * @param {object} state
+ * @returns {number}
+ */
+export function getActiveTickReductionMs(state) {
+  let total = 0;
+  for (const relic of RELICS) {
+    if (relic.tickReductionMs > 0 && isRelicActive(state, relic.id)) {
+      total += relic.tickReductionMs;
+    }
+  }
+  return total;
+}
+
+/**
+ * 解放済みの戦闘倍速リストを返す（1x常時、2x/4xは対応秘宝が所持かつON時またはデバッグ時、8xはデバッグ時）
  * @param {object} state
  * @returns {Array<number>}
  */
@@ -327,11 +370,10 @@ export function getUnlockedSpeeds(state) {
     return [1, 2, 4, 8];
   }
   const speeds = [1];
-  const keyItems = state?.inventory?.keyItems || [];
-  if (keyItems.some((k) => k.id === "key_chrono_gear")) {
+  if (isRelicActive(state, "key_chrono_gear")) {
     speeds.push(2);
   }
-  if (keyItems.some((k) => k.id === "key_astral_chrono")) {
+  if (isRelicActive(state, "key_astral_chrono")) {
     speeds.push(4);
   }
   return speeds;
@@ -344,8 +386,7 @@ export function getUnlockedSpeeds(state) {
  */
 export function isSpdDynamicUnlocked(state) {
   if (state?.settings?.debugMode) return true;
-  const keyItems = state?.inventory?.keyItems || [];
-  return keyItems.some((k) => k.id === "key_spd_accelerator");
+  return hasKeyItem(state, "key_spd_accelerator");
 }
 
 /**

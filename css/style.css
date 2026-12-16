@@ -132,7 +132,6 @@ body {
 #tab-explore.active {
   display: flex;
   flex-direction: column;
-  height: 100%;
 }
 
 .stack-layout {
@@ -144,8 +143,6 @@ body {
 .explore-layout {
   display: flex;
   flex-direction: column;
-  flex: 1 1 auto;
-  min-height: 0;
   gap: 6px;
 }
 
@@ -155,8 +152,7 @@ body {
 }
 
 .explore-layout > .log-card {
-  flex: 1 1 110px;
-  min-height: 110px;
+  flex: 0 0 auto;
   display: flex;
   flex-direction: column;
 }
@@ -580,25 +576,63 @@ body {
   font-size: 12px;
 }
 
-/* 戦闘ログ（直近30行を視認性良く表示・残り画面高さへ自動フィット） */
-.log-header {
+/* 戦闘ログ（折りたたみ式：展開時は固定高さで独立スクロール） */
+.log-toggle-btn {
+  width: 100%;
   display: flex;
   justify-content: space-between;
   align-items: center;
-  font-size: 11px;
+  gap: 8px;
+  padding: 2px 0;
+  background: transparent;
+  border: none;
+  color: var(--text-main);
+  font-size: 12px;
   font-weight: 700;
-  margin-bottom: 4px;
+  cursor: pointer;
+  text-align: left;
+}
+
+.log-toggle-title {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.log-caret {
+  font-size: 11px;
+  color: var(--accent-gold);
+  font-weight: 600;
 }
 
 .log-meta {
   font-weight: 500;
   color: var(--text-muted);
+  font-size: 11px;
+}
+
+.log-latest-preview {
+  margin-top: 4px;
+  padding: 4px 7px;
+  background-color: #0e121a;
+  border: 1px solid var(--border-color);
+  border-radius: 6px;
+  font-size: 11px;
+  line-height: 1.35;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.log-latest-preview[hidden],
+.battle-log-list[hidden] {
+  display: none;
 }
 
 .battle-log-list {
-  flex: 1 1 0;
-  min-height: 76px;
-  height: auto;
+  margin-top: 5px;
+  height: 300px;
+  max-height: 50vh;
   overflow-y: auto;
   background-color: #0e121a;
   border: 1px solid var(--border-color);
@@ -1905,4 +1939,41 @@ body {
 .shard-info {
   min-width: 0;
   flex: 1;
+}
+
+/* 古代秘宝（設定モーダル） */
+.relic-list {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  max-height: 240px;
+  overflow-y: auto;
+}
+
+.relic-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 6px 8px;
+  border-radius: 7px;
+  border: 1px solid var(--border-color);
+  background-color: var(--bg-card-sub);
+}
+
+.relic-row.relic-locked {
+  opacity: 0.68;
+}
+
+.relic-info {
+  min-width: 0;
+  flex: 1;
+}
+
+.relic-title-line {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
+  font-size: 12px;
 }

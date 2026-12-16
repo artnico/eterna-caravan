@@ -75,10 +75,10 @@ export const REGIONS = [
           crest_id: "crest_ancient_knight",
           gold: 250,
           keyItem: {
-            id: "key_chrono_gear",
-            name: "疾風の時空歯車（2倍速解放）"
+            id: "relic_chrono_shard_1",
+            name: "時空歯車片Ⅰ（行動間隔-0.05s）"
           },
-          message: "初踏破！『古騎士の紋章』と『疾風の時空歯車（2倍速解放）』・250 G を獲得した！"
+          message: "初踏破！『古騎士の紋章』と秘宝『時空歯車片Ⅰ（-0.05s）』・250 G を獲得した！"
         }
       },
       {
@@ -89,7 +89,7 @@ export const REGIONS = [
         steps: 4,
         recommended_lv: 8,
         rarity_bonus_pct: 30,
-        description: "隣国『群島連合ベルーガ』へ通じる港の関所。機甲隊長バルドを倒せば海路と2倍速が開かれる。",
+        description: "隣国『群島連合ベルーガ』へ通じる港の関所。機甲隊長バルドを倒せば海路が開かれ、時空歯車片が手に入る。",
         enemy_pool: [
           { enemy_id: "arcadia_wolf", weight: 50 },
           { enemy_id: "ruin_golem", weight: 50 }
@@ -104,11 +104,11 @@ export const REGIONS = [
               name: "ベルーガ渡航通行証"
             },
             {
-              id: "key_chrono_gear",
-              name: "疾風の時空歯車（2倍速解放）"
+              id: "relic_chrono_shard_2",
+              name: "時空歯車片Ⅱ（行動間隔-0.05s）"
             }
           ],
-          message: "関所を突破！『群島連合ベルーガ』への海路と戦闘2倍速（時空歯車）が解放された！"
+          message: "関所を突破！『群島連合ベルーガ』への海路と秘宝『時空歯車片Ⅱ（-0.05s）』を獲得した！"
         }
       }
     ]
@@ -197,7 +197,11 @@ export const REGIONS = [
         first_clear_reward: {
           crest_id: "crest_beluga_storm",
           gold: 550,
-          message: "初踏破ボーナス！固有クレスト『嵐海の紋章』と 550 G を獲得した！"
+          keyItem: {
+            id: "relic_chrono_shard_3",
+            name: "時空歯車片Ⅲ（行動間隔-0.05s）"
+          },
+          message: "初踏破ボーナス！『嵐海の紋章』・『時空歯車片Ⅲ（-0.05s）』と 550 G を獲得した！"
         }
       },
       {
@@ -208,21 +212,25 @@ export const REGIONS = [
         steps: 6,
         recommended_lv: 16,
         rarity_bonus_pct: 85,
-        description: "深い潮の底に隠された海竜の巣穴。稀に古代の『星辰の時空儀（4倍速）』が発掘されることも。",
+        description: "深い潮の底に隠された海竜の巣穴。初踏破で探索短縮秘宝『早歩きの星靴』、稀に『疾風の時空歯車（2倍速）』が発掘される。",
         enemy_pool: [
           { enemy_id: "beluga_crab", weight: 35 },
           { enemy_id: "deep_sahuagin", weight: 65 }
         ],
         boss_id: "boss_sea_dragon",
         bonus_key_drop: {
-          id: "key_astral_chrono",
-          name: "星辰の時空儀（4倍速解放）",
-          chance: 0.12
+          id: "key_chrono_gear",
+          name: "疾風の時空歯車（2倍速解放）",
+          chance: 0.15
         },
         first_clear_reward: {
           crest_id: "crest_sea_dragon",
           gold: 700,
-          message: "初踏破ボーナス！固有クレスト『蒼海竜の紋章』と 700 G を獲得した！"
+          keyItem: {
+            id: "relic_swift_boots",
+            name: "早歩きの星靴（道中探索1〜2歩化）"
+          },
+          message: "初踏破！『蒼海竜の紋章』と秘宝『早歩きの星靴（道中探索短縮）』・700 G を獲得した！"
         }
       },
       {
@@ -242,11 +250,17 @@ export const REGIONS = [
         unlock_region_id: "gearheim",
         first_clear_reward: {
           gold: 680,
-          keyItem: {
-            id: "key_gearheim_pass",
-            name: "ギアヘイム入港許可証"
-          },
-          message: "海門を突破！蒸気大陸『機工都市ギアヘイム』への航路が開かれた！"
+          keyItems: [
+            {
+              id: "key_gearheim_pass",
+              name: "ギアヘイム入港許可証"
+            },
+            {
+              id: "relic_chrono_shard_4",
+              name: "時空歯車片Ⅳ（行動間隔-0.05s）"
+            }
+          ],
+          message: "海門を突破！『機工都市ギアヘイム』への航路と秘宝『時空歯車片Ⅳ（-0.05s）』を獲得した！"
         }
       }
     ]
@@ -326,7 +340,7 @@ export const REGIONS = [
         steps: 6,
         recommended_lv: 26,
         rarity_bonus_pct: 95,
-        description: "かつての最高傑作『女王オルゴール』が今も動き続ける地下工場。踏破で4倍速の秘宝が手に入る。",
+        description: "かつての最高傑作『女王オルゴール』が今も動き続ける地下工場。踏破で『時空歯車片Ⅴ（-0.05s）』が手に入る。",
         enemy_pool: [
           { enemy_id: "steam_golem", weight: 45 },
           { enemy_id: "arc_drone", weight: 55 }
@@ -336,10 +350,10 @@ export const REGIONS = [
           crest_id: "crest_thunder_emperor",
           gold: 1100,
           keyItem: {
-            id: "key_astral_chrono",
-            name: "星辰の時空儀（4倍速解放）"
+            id: "relic_chrono_shard_5",
+            name: "時空歯車片Ⅴ（行動間隔-0.05s）"
           },
-          message: "初踏破！『雷帝の紋章』と『星辰の時空儀（4倍速解放）』・1100 G を獲得した！"
+          message: "初踏破！『雷帝の紋章』と秘宝『時空歯車片Ⅴ（-0.05s）』・1100 G を獲得した！"
         }
       },
       {
@@ -350,7 +364,7 @@ export const REGIONS = [
         steps: 6,
         recommended_lv: 27,
         rarity_bonus_pct: 105,
-        description: "止まらない大時計の頂上。時の歯車番人クロノスが侵入者を待ち受ける。",
+        description: "止まらない大時計の頂上。踏破で『疾風の時空歯車（2倍速）』、稀に『星辰の時空儀（4倍速）』が発掘される。",
         enemy_pool: [
           { enemy_id: "clockwork_hound", weight: 40 },
           { enemy_id: "arc_drone", weight: 60 }
@@ -359,12 +373,16 @@ export const REGIONS = [
         bonus_key_drop: {
           id: "key_astral_chrono",
           name: "星辰の時空儀（4倍速解放）",
-          chance: 0.25
+          chance: 0.18
         },
         first_clear_reward: {
           crest_id: "crest_gear_core",
           gold: 1400,
-          message: "初踏破ボーナス！固有クレスト『歯車機関の紋章』と 1400 G を獲得した！"
+          keyItem: {
+            id: "key_chrono_gear",
+            name: "疾風の時空歯車（2倍速解放）"
+          },
+          message: "初踏破！『歯車機関の紋章』と『疾風の時空歯車（2倍速解放）』・1400 G を獲得した！"
         }
       },
       {
@@ -384,11 +402,17 @@ export const REGIONS = [
         unlock_region_id: "zahar",
         first_clear_reward: {
           gold: 1300,
-          keyItem: {
-            id: "key_zahar_pass",
-            name: "砂漠横断鉄道チケット"
-          },
-          message: "鉄門を突破！灼熱の王国『砂塵の皇国ザハール』への列車が開通した！"
+          keyItems: [
+            {
+              id: "key_zahar_pass",
+              name: "砂漠横断鉄道チケット"
+            },
+            {
+              id: "key_chrono_gear",
+              name: "疾風の時空歯車（2倍速解放）"
+            }
+          ],
+          message: "鉄門を突破！『砂塵の皇国ザハール』が開通し、『疾風の時空歯車（2倍速）』を獲得した！"
         }
       }
     ]
@@ -477,7 +501,11 @@ export const REGIONS = [
         first_clear_reward: {
           crest_id: "crest_mirage_flame",
           gold: 1900,
-          message: "初踏破ボーナス！固有クレスト『陽炎の紋章』と 1900 G を獲得した！"
+          keyItem: {
+            id: "relic_chrono_shard_6",
+            name: "時空歯車片Ⅵ（行動間隔-0.05s）"
+          },
+          message: "初踏破ボーナス！『陽炎の紋章』・『時空歯車片Ⅵ（-0.05s）』と 1900 G を獲得した！"
         }
       },
       {
@@ -497,7 +525,11 @@ export const REGIONS = [
         first_clear_reward: {
           crest_id: "crest_sun_king",
           gold: 2000,
-          message: "初踏破ボーナス！固有クレスト『太陽王の紋章』と 2000 G を獲得した！"
+          keyItem: {
+            id: "relic_caravan_compass",
+            name: "商隊の星辰羅針盤（交易更新5戦化）"
+          },
+          message: "初踏破ボーナス！『太陽王の紋章』と秘宝『商隊の星辰羅針盤（交易周期5戦化）』・2000 G を獲得した！"
         }
       },
       {
@@ -517,7 +549,11 @@ export const REGIONS = [
         first_clear_reward: {
           crest_id: "crest_cursed_king",
           gold: 2300,
-          message: "初踏破ボーナス！固有クレスト『呪王の紋章』と 2300 G を獲得した！"
+          keyItem: {
+            id: "relic_discovery_lens",
+            name: "古代遺跡の観測鏡（隠し発見率+2.5%）"
+          },
+          message: "初踏破ボーナス！『呪王の紋章』と秘宝『古代遺跡の観測鏡（隠し発見UP）』・2300 G を獲得した！"
         }
       },
       {
@@ -537,17 +573,11 @@ export const REGIONS = [
         unlock_region_id: "nornheim",
         first_clear_reward: {
           gold: 2400,
-          keyItems: [
-            {
-              id: "key_nornheim_pass",
-              name: "氷結領越境符"
-            },
-            {
-              id: "key_astral_chrono",
-              name: "星辰の時空儀（4倍速解放）"
-            }
-          ],
-          message: "境界関所を突破！『氷結領ノルンヘイム』が解放され、星辰の時空儀（4倍速）も手に入った！"
+          keyItem: {
+            id: "key_nornheim_pass",
+            name: "氷結領越境符"
+          },
+          message: "境界関所を突破！『氷結領ノルンヘイム』への道が開かれた！"
         }
       }
     ]
@@ -636,7 +666,11 @@ export const REGIONS = [
         first_clear_reward: {
           crest_id: "crest_ice_valkyrie",
           gold: 3200,
-          message: "初踏破ボーナス！固有クレスト『氷戦乙女の紋章』と 3200 G を獲得した！"
+          keyItem: {
+            id: "relic_chrono_shard_7",
+            name: "時空歯車片Ⅶ（行動間隔-0.05s）"
+          },
+          message: "初踏破ボーナス！『氷戦乙女の紋章』・『時空歯車片Ⅶ（-0.05s）』と 3200 G を獲得した！"
         }
       },
       {
@@ -656,7 +690,11 @@ export const REGIONS = [
         first_clear_reward: {
           crest_id: "crest_frost_dragon",
           gold: 3500,
-          message: "初踏破ボーナス！固有クレスト『蒼氷竜の紋章』と 3500 G を獲得した！"
+          keyItem: {
+            id: "key_astral_chrono",
+            name: "星辰の時空儀（4倍速解放）"
+          },
+          message: "初踏破ボーナス！『蒼氷竜の紋章』と『星辰の時空儀（4倍速解放）』・3500 G を獲得した！"
         }
       },
       {
@@ -676,11 +714,17 @@ export const REGIONS = [
         unlock_region_id: "aeterna",
         first_clear_reward: {
           gold: 4000,
-          keyItem: {
-            id: "key_aeterna_sigil",
-            name: "天界転移の星印"
-          },
-          message: "転移門が起動！未知なる最終領域『空中浮遊遺跡エテルナ』への道が開かれた！"
+          keyItems: [
+            {
+              id: "key_aeterna_sigil",
+              name: "天界転移の星印"
+            },
+            {
+              id: "key_astral_chrono",
+              name: "星辰の時空儀（4倍速解放）"
+            }
+          ],
+          message: "転移門が起動！『空中浮遊遺跡エテルナ』への道が開かれ、『星辰の時空儀（4倍速）』も手に入った！"
         }
       }
     ]
@@ -769,7 +813,11 @@ export const REGIONS = [
         first_clear_reward: {
           crest_id: "crest_void_star",
           gold: 7000,
-          message: "初踏破ボーナス！固有クレスト『虚空星の紋章』と 7000 G を獲得した！"
+          keyItem: {
+            id: "relic_chrono_shard_8",
+            name: "時空歯車片Ⅷ（行動間隔-0.05s）"
+          },
+          message: "初踏破ボーナス！『虚空星の紋章』・『時空歯車片Ⅷ（-0.05s）』と 7000 G を獲得した！"
         }
       },
       {

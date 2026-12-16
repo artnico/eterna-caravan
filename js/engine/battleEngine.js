@@ -22,6 +22,8 @@ import {
   getRequiredExp,
   getUnlockedSpeeds,
   isSpdDynamicUnlocked,
+  isRelicActive,
+  getActiveTickReductionMs,
   appendBattleLog,
   saveState
 } from "../state.js";
@@ -60,6 +62,7 @@ export class BattleEngine {
     this.allies = [];
     this.enemies = [];
     this.lastTickDelayMs = state.settings?.baseTickMs || 2000;
+    this.lastTickReductionMs = getActiveTickReductionMs(state);
     this.lastSpdFactor = 1.0;
   }
 
@@ -194,13 +197,13 @@ export class BattleEngine {
       if (speed === 2) {
         appendBattleLog(
           this.state,
-          "🔒 2倍速は未解放です（『疾風の時空歯車』を入手すると解放：地下礼拝堂・潮風の国境関所の踏破）",
+          "🔒 2倍速は未解放です（『疾風の時空歯車』を入手＋設定ONで解放：ギアヘイム暴走時計塔・鉄道鉄門／蒼海淵の海竜洞レア発掘）",
           "system"
         );
       } else if (speed === 4) {
         appendBattleLog(
           this.state,
-          "🔒 4倍速は未解放です（『星辰の時空儀』を入手すると解放：自動人形工場・白銀渓谷関所の踏破、または隠しダンジョンでのレア発掘）",
+          "🔒 4倍速は未解放です（『星辰の時空儀』を入手＋設定ONで解放：ノルンヘイム蒼氷竜の氷窟・天界転移門／暴走時計塔レア発掘）",
           "system"
         );
       }
@@ -478,7 +481,14 @@ export class BattleEngine {
     this.pendingActorId = null;
     this.selectedTargetId = null;
     this.exploreStep = 0;
-    this.exploreTotalSteps = Math.random() < 0.5 ? 3 : 4;
+    const swiftBoots = isRelicActive(this.state, "relic_swift_boots");
+    this.exploreTotalSteps = swiftBoots
+      ? Math.random() < 0.5
+        ? 1
+        : 2
+      : Math.random() < 0.5
+      ? 3
+      : 4;
     this.enemies = [];
     this.allies = this.state.party.map((char) => this._createAllyRuntime(char));
     this._advanceExploreStep();
@@ -502,18 +512,18 @@ export class BattleEngine {
     } else if (this.exploreStep === 2) {
       text = this._runAdventureExploreEvent(region, spot);
     } else if (this.exploreStep === 3) {
-      if (this.exploreTotalSteps === 3) {
-        this._checkDiscoveryDrops(spot);
-      }
       text = this._runCombatTrainingEvent();
     } else {
-      this._checkDiscoveryDrops(spot);
       if (Math.random() < 0.5) {
         text = this._runAdventureExploreEvent(region, spot);
       } else {
         text = ENCOUNTER_PRELUDES[Math.floor(Math.random() * ENCOUNTER_PRELUDES.length)];
         appendBattleLog(this.state, text, "explore");
       }
+    }
+
+    if (this.exploreStep >= this.exploreTotalSteps) {
+      this._checkDiscoveryDrops(spot);
     }
 
     this.lastExploreText = text;
@@ -1804,7 +1814,8 @@ export class BattleEngine {
       const maxRank = bonusMasteryId
         ? Math.max(0, ...this.state.party.map((c) => c.masteries?.[bonusMasteryId]?.rank || 0))
         : 0;
-      const chance = Math.min(0.15, (drop.base_chance || 0.015) + maxRank * 0.002);
+      const lensBonus = isRelicActive(this.state, "relic_discovery_lens") ? 0.025 : 0;
+      const chance = Math.min(0.2, (drop.base_chance || 0.015) + maxRank * 0.002 + lensBonus);
       if (Math.random() < chance) {
         this.unlockHiddenSpot(drop.target_spot_id, drop.message);
         break;
@@ -1924,7 +1935,9 @@ export class BattleEngine {
    * @returns {number}
    */
   _computeNextDelayMs(isTransition = false) {
-    const baseMs = this.state.settings?.baseTickMs || 2000;
+    const rawBaseMs = this.state.settings?.baseTickMs || 2000;
+    const reductionMs = getActiveTickReductionMs(this.state);
+    const effectiveBaseMs = Math.max(400, rawBaseMs - reductionMs);
     const spdDynamic =
       isSpdDynamicUnlocked(this.state) && Boolean(this.state.settings?.spdDynamicInterval);
 
@@ -1950,10 +1963,11 @@ export class BattleEngine {
     const transitionMult = isTransition ? 1.15 : 1.0;
     const delayMs = Math.max(
       75,
-      Math.round((baseMs * spdFactor * transitionMult) / (this.speed || 1))
+      Math.round((effectiveBaseMs * spdFactor * transitionMult) / (this.speed || 1))
     );
 
     this.lastSpdFactor = Number(spdFactor.toFixed(2));
+    this.lastTickReductionMs = reductionMs;
     this.lastTickDelayMs = delayMs;
     return delayMs;
   }
@@ -1982,6 +1996,7 @@ export class BattleEngine {
       dungeonSpot: this.dungeonContext?.spot || null,
       lastDiscovery: this.lastDiscovery,
       currentDelayMs: this.lastTickDelayMs,
+      tickReductionMs: this.lastTickReductionMs,
       spdFactor: this.lastSpdFactor,
       debugMode: Boolean(this.state.settings?.debugMode),
       turn: this.turn,

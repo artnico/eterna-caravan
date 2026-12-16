@@ -4,6 +4,7 @@
  */
 
 import { REGIONS, getRegionById } from "../data/regions.js";
+import { RELICS, getRelicById } from "../data/relics.js";
 import { getJobById } from "../data/jobs.js";
 import { CRESTS, MATERIALS, RARITY_META } from "../data/items.js";
 import { getMasteryById } from "../data/masteries.js";
@@ -267,6 +268,25 @@ const settingsHandlers = {
     if (battleEngine) battleEngine.applySettings();
     refreshSettingsModal();
   },
+  onToggleRelic: (relicId) => {
+    const relic = getRelicById(relicId);
+    if (!state.settings.relicToggles) {
+      state.settings.relicToggles = {};
+    }
+    let nextActive = false;
+    if (relicId === "key_spd_accelerator") {
+      state.settings.spdDynamicInterval = !state.settings.spdDynamicInterval;
+      nextActive = Boolean(state.settings.spdDynamicInterval);
+    } else {
+      const curActive = state.settings.relicToggles[relicId] !== false;
+      nextActive = !curActive;
+      state.settings.relicToggles[relicId] = nextActive;
+    }
+    if (battleEngine) battleEngine.applySettings();
+    renderCurrentTab(battleEngine.getSnapshot());
+    refreshSettingsModal();
+    return `秘宝『${relic ? relic.name : relicId}』を ${nextActive ? "ON" : "OFF"} にしました。`;
+  },
   onToggleDebugMode: () => {
     state.settings.debugMode = !state.settings.debugMode;
     if (battleEngine) battleEngine.applySettings();
@@ -436,6 +456,27 @@ const settingsHandlers = {
     renderCurrentTab(battleEngine.getSnapshot());
     refreshSettingsModal();
     return `全${REGIONS.length}エリア（隠しダンジョン含む）を解放しました！マップから移動できます。`;
+  },
+  onDebugUnlockAllRelics: () => {
+    if (!state.inventory) {
+      state.inventory = { equipment: [], materials: {}, affixShards: {}, keyItems: [] };
+    }
+    if (!Array.isArray(state.inventory.keyItems)) {
+      state.inventory.keyItems = [];
+    }
+    let addedCount = 0;
+    for (const relic of RELICS) {
+      if (!state.inventory.keyItems.some((k) => k.id === relic.id)) {
+        state.inventory.keyItems.push({ id: relic.id, name: relic.name });
+        addedCount += 1;
+      }
+    }
+    appendBattleLog(state, `[DEBUG] 全古代秘宝（${RELICS.length}種）を解放した！`, "system");
+    if (battleEngine) battleEngine.applySettings();
+    else saveState(state);
+    renderCurrentTab(battleEngine.getSnapshot());
+    refreshSettingsModal();
+    return `全${RELICS.length}種の古代秘宝を解放しました（新規追加 ${addedCount}種）。ON/OFFを切り替えて試せます！`;
   }
 };
 

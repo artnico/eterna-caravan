@@ -32,6 +32,7 @@ import {
   getShardImprintInfo,
   getCraftRecipeStatus,
   getTradeCycle,
+  getTradeCycleSize,
   getMaterialMarketInfo,
   getTownShopStatus
 } from "../engine/townEngine.js";
@@ -565,7 +566,8 @@ function renderCraftSubTab(state, region) {
  */
 function renderMarketSubTab(state, region) {
   const cycle = getTradeCycle(state);
-  const battlesToNext = 10 - ((state.battleCount || 0) % 10);
+  const cycleSize = getTradeCycleSize(state);
+  const battlesToNext = cycleSize - ((state.battleCount || 0) % cycleSize);
   const materialsMap = state.inventory?.materials || {};
   const ownedEntries = Object.entries(materialsMap).filter(
     ([matId, cnt]) => cnt > 0 && !getMaterialById(matId)?.is_protect_item
