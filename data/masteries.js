@@ -171,10 +171,10 @@ export const MASTERIES = [
     unlock_conditions: null,
     trigger_tags_all: [],
     trigger_tags_any: ["weapon:staff", "weapon:wand", "weapon:mace"],
-    stat_per_rank: {},
+    stat_per_rank: { MATK: 1, MP: 2 },
     passive_bonus_per_rank: { mp_cost_cut_pct: 1, heal_power_pct: 1.5, init_ct_pct: 1 },
     passive_caps: { mp_cost_cut_pct: 20, heal_power_pct: 35, init_ct_pct: 20 },
-    description: "杖・ワンド・メイスを装備した行動で成長。基礎ステは上がらないが、MP消費軽減・回復力・開幕CTを高める。"
+    description: "杖・ワンド・メイスを装備した行動で成長。MATKとMPを永続強化しつつ、MP消費軽減・回復力・開幕CTを高める。"
   },
   {
     id: "guard_evasion_arts",
@@ -183,10 +183,10 @@ export const MASTERIES = [
     unlock_conditions: null,
     trigger_tags_all: [],
     trigger_tags_any: ["action:support", "action:guard", "action:damaged", "action:counter"],
-    stat_per_rank: {},
+    stat_per_rank: { DEF: 1, MDEF: 1 },
     passive_bonus_per_rank: { dmg_cut_pct: 0.6, status_resist_pct: 1.5, defend_mp_flat: 0.4 },
     passive_caps: { dmg_cut_pct: 15, status_resist_pct: 30, defend_mp_flat: 8 },
-    description: "防御・支援スキル・被弾・反撃で成長。基礎ステは上がらないが、被ダメ軽減・異常耐性・防御MP回復を高める。"
+    description: "防御・支援スキル・被弾・反撃で成長。DEFとMDEFを永続強化しつつ、被ダメ軽減・異常耐性・防御MP回復を高める。"
   },
   {
     id: "tactics_combo_arts",
