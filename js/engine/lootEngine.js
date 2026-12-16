@@ -647,12 +647,16 @@ export function sellByMaxRarity(state, maxRarity) {
   const kept = [];
   let soldCount = 0;
   let soldGold = 0;
+  let magicOrAboveCount = 0;
 
   for (const item of list) {
     const order = RARITY_META[item.rarity]?.order ?? 0;
     if (order <= maxOrder) {
       soldCount += 1;
       soldGold += item.sellPrice || 5;
+      if (order >= RARITY_META.magic.order) {
+        magicOrAboveCount += 1;
+      }
     } else {
       kept.push(item);
     }
@@ -660,6 +664,16 @@ export function sellByMaxRarity(state, maxRarity) {
 
   state.inventory.equipment = kept;
   state.gold += soldGold;
+
+  if (soldCount > 0) {
+    for (const char of state.party || []) {
+      processActionTags(state, char, ["adventure:trade"], Math.min(15, soldCount));
+      if (magicOrAboveCount > 0) {
+        processActionTags(state, char, ["adventure:appraise"], Math.min(10, magicOrAboveCount));
+      }
+    }
+  }
+
   saveState(state);
   return { count: soldCount, gold: soldGold };
 }

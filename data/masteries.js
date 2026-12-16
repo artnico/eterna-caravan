@@ -1,6 +1,46 @@
 /**
- * 行動タグ連動熟練度（マスタリー：全21種）のマスターデータ
+ * 行動タグ連動熟練度（マスタリー：全27種）のマスターデータ
+ * stat_per_rank が空（{}）の熟練度は基礎ステを上げず専用パッシブ効果のみを伸ばす
  */
+
+export const MASTERY_PASSIVE_META = {
+  drop_rate_pct: { label: "ドロップ率", unit: "%", sign: "+" },
+  rarity_up_pct: { label: "レア度UP", unit: "%", sign: "+" },
+  rare_material_rate: { label: "レア素材率", unit: "%", sign: "+" },
+  hidden_spot_rate: { label: "隠し発見率", unit: "%", sign: "+" },
+  mp_cost_cut_pct: { label: "MP消費軽減", unit: "%", sign: "-" },
+  heal_power_pct: { label: "回復力", unit: "%", sign: "+" },
+  init_ct_pct: { label: "開幕CT", unit: "%", sign: "+" },
+  dmg_cut_pct: { label: "被ダメ軽減", unit: "%", sign: "-" },
+  status_resist_pct: { label: "異常耐性", unit: "%", sign: "+" },
+  defend_mp_flat: { label: "防御MP回復", unit: "", sign: "+" },
+  reaction_dmg_pct: { label: "連携倍率", unit: "%", sign: "+" },
+  status_chance_pct: { label: "異常付与率", unit: "%", sign: "+" },
+  smith_discount_pct: { label: "鍛冶・再鍛費用", unit: "%", sign: "-" },
+  overtune_break_cut_pct: { label: "OT破損率", unit: "%", sign: "-" },
+  chain_continue_pct: { label: "連鎖継続率", unit: "%", sign: "+" },
+  dungeon_potion_bonus: { label: "初期ポーション", unit: "個", sign: "+" },
+  defeat_exp_pct: { label: "敗戦EXP", unit: "%", sign: "+" },
+  low_hp_dmg_cut_pct: { label: "瀕死被ダメ軽減", unit: "%", sign: "-" }
+};
+
+/**
+ * 熟練度ランクに応じたパッシブ効果の現在値（上限あり）を算出する
+ * @param {object} masteryDef
+ * @param {string} key
+ * @param {number} rank
+ * @returns {number}
+ */
+export function computeMasteryPassiveValue(masteryDef, key, rank) {
+  const perRank = masteryDef?.passive_bonus_per_rank?.[key] || 0;
+  const raw = perRank * (rank || 0);
+  const cap = masteryDef?.passive_caps?.[key];
+  const clamped = cap !== undefined ? Math.min(cap, raw) : raw;
+  if (key === "defend_mp_flat" || key === "dungeon_potion_bonus") {
+    return Math.floor(clamped);
+  }
+  return Math.round(clamped * 10) / 10;
+}
 
 export const MASTERIES = [
   // === 戦闘（武器・魔法）：12種 ===
@@ -124,6 +164,42 @@ export const MASTERIES = [
     stat_per_rank: { MATK: 1, TEC: 1 },
     description: "闇属性スキルや呪詛行動で成長。MATKとTECを少しずつ永続強化する。"
   },
+  {
+    id: "staff_wand_arts",
+    name: "杖・魔導具術",
+    category: "combat",
+    unlock_conditions: null,
+    trigger_tags_all: [],
+    trigger_tags_any: ["weapon:staff", "weapon:wand", "weapon:mace"],
+    stat_per_rank: {},
+    passive_bonus_per_rank: { mp_cost_cut_pct: 1, heal_power_pct: 1.5, init_ct_pct: 1 },
+    passive_caps: { mp_cost_cut_pct: 20, heal_power_pct: 35, init_ct_pct: 20 },
+    description: "杖・ワンド・メイスを装備した行動で成長。基礎ステは上がらないが、MP消費軽減・回復力・開幕CTを高める。"
+  },
+  {
+    id: "guard_evasion_arts",
+    name: "防御・見切り術",
+    category: "combat",
+    unlock_conditions: null,
+    trigger_tags_all: [],
+    trigger_tags_any: ["action:support", "action:guard", "action:damaged", "action:counter"],
+    stat_per_rank: {},
+    passive_bonus_per_rank: { dmg_cut_pct: 0.6, status_resist_pct: 1.5, defend_mp_flat: 0.4 },
+    passive_caps: { dmg_cut_pct: 15, status_resist_pct: 30, defend_mp_flat: 8 },
+    description: "防御・支援スキル・被弾・反撃で成長。基礎ステは上がらないが、被ダメ軽減・異常耐性・防御MP回復を高める。"
+  },
+  {
+    id: "tactics_combo_arts",
+    name: "連携・戦術学",
+    category: "combat",
+    unlock_conditions: null,
+    trigger_tags_all: [],
+    trigger_tags_any: ["action:reaction", "action:break"],
+    stat_per_rank: {},
+    passive_bonus_per_rank: { reaction_dmg_pct: 1.5, status_chance_pct: 0.8 },
+    passive_caps: { reaction_dmg_pct: 35, status_chance_pct: 18 },
+    description: "属性・状態異常連携の起爆やボス大技ブレイクで成長。連携ダメージ倍率と状態異常付与率を底上げする。"
+  },
 
   // === 上位・複合：4種（自動派生） ===
   {
@@ -229,6 +305,42 @@ export const MASTERIES = [
     stat_per_rank: { TEC: 1, LUK: 1 },
     passive_bonus_per_rank: { rare_material_rate: 0.5 },
     description: "装備売却やギルド依頼達成で成長。レア素材獲得率と器用・運を底上げする。"
+  },
+  {
+    id: "smithing_alchemy",
+    name: "鍛冶・錬成学",
+    category: "adventure",
+    unlock_conditions: null,
+    trigger_tags_all: [],
+    trigger_tags_any: ["adventure:smith", "adventure:craft"],
+    stat_per_rank: {},
+    passive_bonus_per_rank: { smith_discount_pct: 1.0, overtune_break_cut_pct: 0.5 },
+    passive_caps: { smith_discount_pct: 25, overtune_break_cut_pct: 15 },
+    description: "装備強化・オーバーチューン・リフォージ・欠片刻印・ご当地クラフトで成長。工房費用割引とOT破損率軽減を得る。"
+  },
+  {
+    id: "expedition_lore",
+    name: "探索・踏破学",
+    category: "adventure",
+    unlock_conditions: null,
+    trigger_tags_all: [],
+    trigger_tags_any: ["adventure:explore", "adventure:dungeon"],
+    stat_per_rank: {},
+    passive_bonus_per_rank: { hidden_spot_rate: 0.4, chain_continue_pct: 0.5, dungeon_potion_bonus: 0.25 },
+    passive_caps: { hidden_spot_rate: 10, chain_continue_pct: 10, dungeon_potion_bonus: 3 },
+    description: "道中探索・ダンジョン踏破・泉や仕掛け扉で成長。隠し発見率・連鎖継続率・ダンジョン初期ポーション数を底上げする。"
+  },
+  {
+    id: "indomitable_spirit",
+    name: "不屈・逆境学",
+    category: "adventure",
+    unlock_conditions: null,
+    trigger_tags_all: [],
+    trigger_tags_any: ["action:defeat", "action:trap_hit", "action:low_hp"],
+    stat_per_rank: {},
+    passive_bonus_per_rank: { defeat_exp_pct: 4, low_hp_dmg_cut_pct: 1.0 },
+    passive_caps: { defeat_exp_pct: 80, low_hp_dmg_cut_pct: 20 },
+    description: "敗北・罠被弾・瀕死時の行動で成長。敗戦時の獲得EXPと、HP35%以下での被ダメージ軽減率を高める。"
   }
 ];
 

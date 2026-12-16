@@ -3,7 +3,7 @@
  */
 
 import { getJobById } from "../data/jobs.js";
-import { getMasteryById } from "../data/masteries.js";
+import { getMasteryById, computeMasteryPassiveValue } from "../data/masteries.js";
 import { getSkillById } from "../data/skills.js";
 import { getItemById, RARITY_META } from "../data/items.js";
 import { REGIONS } from "../data/regions.js";
@@ -449,33 +449,7 @@ export function calculateCharacterStats(character) {
     equipPctMap[key] = 0;
     passivePctMap[key] = 0;
   }
-  let masteryDropBonus = 0;
-  let masteryRareMatBonus = 0;
-  let masteryRarityUpBonus = 0;
 
-  for (const [masteryId, entry] of Object.entries(character.masteries || {})) {
-    const masteryDef = getMasteryById(masteryId);
-    if (!masteryDef) continue;
-    const rank = entry?.rank || 0;
-    if (rank <= 0) continue;
-
-    for (const [statKey, perRank] of Object.entries(masteryDef.stat_per_rank || {})) {
-      if (masteryBonus[statKey] !== undefined) {
-        const gain = perRank * rank;
-        masteryBonus[statKey] += gain;
-        if (gain > 0) {
-          masterySources[statKey].push({ name: masteryDef.name, rank, value: gain });
-        }
-      }
-    }
-    if (masteryDef.passive_bonus_per_rank) {
-      masteryDropBonus += (masteryDef.passive_bonus_per_rank.drop_rate_pct || 0) * rank;
-      masteryRareMatBonus += (masteryDef.passive_bonus_per_rank.rare_material_rate || 0) * rank;
-      masteryRarityUpBonus += (masteryDef.passive_bonus_per_rank.rarity_up_pct || 0) * rank;
-    }
-  }
-
-  // 2. 装備固定値および装備モディファイアを合算
   const mods = {
     hp_pct: 0,
     atk_pct: 0,
@@ -486,9 +460,9 @@ export function calculateCharacterStats(character) {
     crit_rate_pct: 0,
     crit_dmg_pct: 0,
     status_chance_pct: 0,
-    drop_rate_pct: masteryDropBonus,
-    rarity_up_pct: masteryRarityUpBonus,
-    rare_material_rate: masteryRareMatBonus,
+    drop_rate_pct: 0,
+    rarity_up_pct: 0,
+    rare_material_rate: 0,
     follow_up_pct: 0,
     on_kill_heal_pct: 0,
     reaction_dmg_pct: 0,
@@ -514,6 +488,34 @@ export function calculateCharacterStats(character) {
     holy_dmg_pct: 0,
     dark_dmg_pct: 0
   };
+  const masteryPassives = {};
+
+  for (const [masteryId, entry] of Object.entries(character.masteries || {})) {
+    const masteryDef = getMasteryById(masteryId);
+    if (!masteryDef) continue;
+    const rank = entry?.rank || 0;
+    if (rank <= 0) continue;
+
+    for (const [statKey, perRank] of Object.entries(masteryDef.stat_per_rank || {})) {
+      if (masteryBonus[statKey] !== undefined) {
+        const gain = perRank * rank;
+        masteryBonus[statKey] += gain;
+        if (gain > 0) {
+          masterySources[statKey].push({ name: masteryDef.name, rank, value: gain });
+        }
+      }
+    }
+    for (const pKey of Object.keys(masteryDef.passive_bonus_per_rank || {})) {
+      const pVal = computeMasteryPassiveValue(masteryDef, pKey, rank);
+      if (pVal <= 0) continue;
+      masteryPassives[pKey] = (masteryPassives[pKey] || 0) + pVal;
+      if (mods[pKey] !== undefined) {
+        mods[pKey] += pVal;
+      }
+    }
+  }
+
+  // 2. 装備固定値および装備モディファイアを合算
 
   for (const rawEquip of Object.values(character.equipment || {})) {
     if (!rawEquip) continue;
@@ -642,6 +644,9 @@ export function calculateCharacterStats(character) {
   finalStats.healPowerPct = Math.round(mods.heal_power_pct || 0);
   finalStats.expGainPct = Math.min(100, Math.round(mods.exp_gain_pct || 0));
   finalStats.goldGainPct = Math.min(100, Math.round(mods.gold_gain_pct || 0));
+  finalStats.defendMpBonus = Math.floor(masteryPassives.defend_mp_flat || 0);
+  finalStats.defeatExpPct = Math.round(masteryPassives.defeat_exp_pct || 0);
+  finalStats.lowHpDmgCutPct = Math.min(30, Math.round(masteryPassives.low_hp_dmg_cut_pct || 0));
   finalStats.elementDmgPct = {
     fire: mods.fire_dmg_pct || 0,
     thunder: mods.thunder_dmg_pct || 0,

@@ -127,7 +127,9 @@ export function processActionTags(state, character, tags, expGain = 5, options =
 
       appendBattleLog(
         state,
-        `★ ${character.name} の【${masteryDef.name}】が Rank ${entry.rank} に上がった！（${bonusSummary || "熟練度上昇"}）`,
+        `★ ${character.name} の【${masteryDef.name}】が Rank ${entry.rank} に上がった！（${
+          bonusSummary || (masteryDef.passive_bonus_per_rank ? "パッシブ効果強化" : "熟練度上昇")
+        }）`,
         "levelup"
       );
     }

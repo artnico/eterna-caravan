@@ -6,6 +6,7 @@
 import { getRegionById, getSpotById } from "../../data/regions.js";
 import { getEnemyById } from "../../data/enemies.js";
 import { getMaterialById } from "../../data/items.js";
+import { getMasteryById, computeMasteryPassiveValue } from "../../data/masteries.js";
 import {
   calculateCharacterStats,
   appendBattleLog,
@@ -97,7 +98,15 @@ export class DungeonEngine {
     this.spot = spot;
     this.currentStep = 1;
     this.totalSteps = spot.steps || 5;
-    this.potions = 3;
+    const expLoreDef = getMasteryById("expedition_lore");
+    const maxExpLoreRank = Math.max(
+      0,
+      ...(this.state.party || []).map((c) => c.masteries?.expedition_lore?.rank || 0)
+    );
+    const extraPotions = expLoreDef
+      ? computeMasteryPassiveValue(expLoreDef, "dungeon_potion_bonus", maxExpLoreRank)
+      : 0;
+    this.potions = 3 + extraPotions;
     this.lastEventText = `『${spot.name}』へ足を踏み入れた！（探索中はHP/MPを引き継ぎます）`;
     this.runSummary = {
       gainedGold: 0,
@@ -224,6 +233,7 @@ export class DungeonEngine {
         if (!res) continue;
         res.hp = Math.min(res.maxHp, res.hp + Math.round(res.maxHp * 0.5));
         res.mp = Math.min(res.maxMp, res.mp + Math.round(res.maxMp * 0.5));
+        processActionTags(this.state, char, ["adventure:explore"], 4);
       }
       this.lastEventText = "休息の泉で喉を潤し、全員のHP/MPが50%回復した！";
       appendBattleLog(this.state, this.lastEventText, "heal");
@@ -242,15 +252,15 @@ export class DungeonEngine {
       this.lastEventText = `採掘ポイントから【${mat ? mat.name : matId} ×${qty}】を採取した！`;
       appendBattleLog(this.state, this.lastEventText, "loot");
     } else if (node.type === "treasure") {
-      const maxGatherRank = Math.max(
+      const maxLockpickRank = Math.max(
         1,
-        ...this.state.party.map((c) => c.masteries?.gathering_excavation?.rank || 1)
+        ...this.state.party.map((c) => c.masteries?.lockpick_trap?.rank || 1)
       );
       const maxLuk = Math.max(
         10,
         ...this.state.party.map((c) => calculateCharacterStats(c).LUK || 10)
       );
-      const trapAvoidChance = Math.min(0.95, 0.55 + maxGatherRank * 0.04 + maxLuk * 0.002);
+      const trapAvoidChance = Math.min(0.95, 0.55 + maxLockpickRank * 0.04 + maxLuk * 0.002);
       const goldFound = 35 + Math.floor(Math.random() * 35);
       this.state.gold += goldFound;
       this.runSummary.gainedGold += goldFound;
@@ -280,6 +290,7 @@ export class DungeonEngine {
           if (res) {
             res.hp = Math.max(1, res.hp - Math.round(res.maxHp * 0.12));
           }
+          processActionTags(this.state, char, ["adventure:lockpick", "action:trap_hit"], 3);
         }
         this.lastEventText = `宝箱の毒針に少し掠めたが（HP-12%）、${goldFound} G と${
           dropped ? `『${dropped.name}』` : "お宝"
@@ -297,6 +308,9 @@ export class DungeonEngine {
         const bonusGold = 45;
         this.state.gold += bonusGold;
         this.runSummary.gainedGold += bonusGold;
+        for (const char of this.state.party) {
+          processActionTags(this.state, char, ["adventure:explore", "adventure:lockpick"], 5);
+        }
         this.lastEventText = `熟練の技で仕掛け扉を無傷で解除！隠し部屋から ${bonusGold} G を見つけた！`;
         appendBattleLog(this.state, this.lastEventText, "loot");
       } else {
@@ -305,6 +319,7 @@ export class DungeonEngine {
           if (res) {
             res.hp = Math.max(1, res.hp - Math.round(res.maxHp * 0.1));
           }
+          processActionTags(this.state, char, ["adventure:explore", "action:trap_hit"], 4);
         }
         this.lastEventText = "強引に仕掛け扉を押し開けた（全員HP-10%）。先へ進もう。";
         appendBattleLog(this.state, this.lastEventText, "system");
@@ -444,6 +459,9 @@ export class DungeonEngine {
   _completeDungeon() {
     this.phase = "cleared";
     const spot = this.spot;
+    for (const char of this.state.party || []) {
+      processActionTags(this.state, char, ["adventure:dungeon", "adventure:explore"], 12);
+    }
     const firstTime = !(this.state.clearedDungeons || []).includes(spot.id);
 
     if (firstTime) {

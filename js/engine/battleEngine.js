@@ -7,7 +7,7 @@ import { getRegionById, getSpotById } from "../../data/regions.js";
 import { getEnemyById } from "../../data/enemies.js";
 import { getJobById } from "../../data/jobs.js";
 import { AFFIXES, RARITY_META, getMaterialById } from "../../data/items.js";
-import { getMasteryById } from "../../data/masteries.js";
+import { getMasteryById, computeMasteryPassiveValue } from "../../data/masteries.js";
 import { getSkillById, getStatusMeta, matchReaction, ELEMENT_LABELS } from "../../data/skills.js";
 import {
   ADVENTURE_EXPLORE_EVENTS,
@@ -764,6 +764,9 @@ export class BattleEngine {
     if (this.exploreStep === 1) {
       const scenery = getRegionScenery(regionId);
       text = `${scenery.icon} ${scenery.text.replace("{spot}", spotName)}`;
+      for (const char of this.state.party || []) {
+        processActionTags(this.state, char, ["adventure:explore"], 1, { silentGainLog: true });
+      }
       appendBattleLog(this.state, text, "explore");
     } else if (this.exploreStep === 2) {
       text = this._runAdventureExploreEvent(region, spot);
@@ -843,8 +846,16 @@ export class BattleEngine {
       : 0;
     const perRankBonus = step.continueBonusPerRank ?? event.continueBonusPerRank ?? 0.015;
     const masteryBonus = Math.min(0.25, maxRank * perRankBonus);
+    const expLoreDef = getMasteryById("expedition_lore");
+    const maxExpLoreRank = Math.max(
+      0,
+      ...party.map((c) => c.masteries?.expedition_lore?.rank || 0)
+    );
+    const expLoreBonus = expLoreDef
+      ? computeMasteryPassiveValue(expLoreDef, "chain_continue_pct", maxExpLoreRank) / 100
+      : 0;
     const baseChance = step.continueChance ?? 0.65;
-    const effectiveChance = Math.min(0.95, baseChance + masteryBonus);
+    const effectiveChance = Math.min(0.95, baseChance + masteryBonus + expLoreBonus);
     const roll = Math.random();
     const continues = hasNext && (forceComplete || roll < effectiveChance);
     const savedByMastery = continues && !forceComplete && roll >= baseChance;
@@ -1529,19 +1540,22 @@ export class BattleEngine {
       if (!charModel) return baseTags;
       const wTags = charModel.equipment?.main_weapon?.tags || [];
       const sTags = charModel.equipment?.sub_weapon?.tags || [];
-      return Array.from(new Set([...baseTags, ...wTags, ...sTags]));
+      const lowHpTags =
+        actor.hp > 0 && actor.hp <= actor.maxHp * 0.35 ? ["action:low_hp"] : [];
+      return Array.from(new Set([...baseTags, ...wTags, ...sTags, ...lowHpTags]));
     };
 
     // 防御スキルの処理
     if (skill.is_defend) {
       actor.defending = true;
-      actor.mp = Math.min(actor.maxMp, actor.mp + (skill.mp_recover || 4));
+      const defendMpGain = (skill.mp_recover || 4) + (actor.stats?.defendMpBonus || 0);
+      actor.mp = Math.min(actor.maxMp, actor.mp + defendMpGain);
       if (charModel) {
         processActionTags(this.state, charModel, combineCharTags(skill.tags || []), 1);
       }
       appendBattleLog(
         this.state,
-        `🛡 ${actor.name} は身を固めて防御した！（被ダメ半減・MP+${skill.mp_recover || 4}）`,
+        `🛡 ${actor.name} は身を固めて防御した！（被ダメ半減・MP+${defendMpGain}）`,
         "heal"
       );
       this._tickDownStatuses(actor);
@@ -1632,6 +1646,9 @@ export class BattleEngine {
       const critText = result.isCrit ? "【会心!】" : "";
 
       if (reaction) {
+        if (charModel) {
+          processActionTags(this.state, charModel, ["action:reaction"], 3);
+        }
         if (reaction.consume_status && reaction.required_status) {
           target.statuses = (target.statuses || []).filter(
             (s) => s.id !== reaction.required_status
@@ -1640,6 +1657,9 @@ export class BattleEngine {
         if (reaction.cancel_boss_charge && target.charging) {
           target.charging = false;
           target.chargeTurnCount = 0;
+          if (charModel) {
+            processActionTags(this.state, charModel, ["action:break"], 6);
+          }
           appendBattleLog(
             this.state,
             `${reaction.icon || "⚡"}【ブレイク成功！】${reaction.name} で ${target.name} の大技チャージを強制キャンセルした！`,
@@ -1890,7 +1910,10 @@ export class BattleEngine {
       if (actor.hp <= 0) break;
       const result = this._calculateDamage(actor, target, skill, null);
       const defendMult = target.defending ? 0.5 : 1.0;
-      const dmgCutMult = 1 - Math.min(55, target.stats?.dmgCutPct || 0) / 100;
+      const lowHpCut =
+        target.hp <= target.maxHp * 0.35 ? target.stats?.lowHpDmgCutPct || 0 : 0;
+      const dmgCutMult =
+        1 - Math.min(65, (target.stats?.dmgCutPct || 0) + lowHpCut) / 100;
       const finalDmg = Math.max(1, Math.round(result.damage * defendMult * dmgCutMult));
       target.hp = Math.max(0, target.hp - finalDmg);
 
@@ -1903,6 +1926,14 @@ export class BattleEngine {
       );
       this._tryApplyStatus(actor, target, skill);
 
+      const targetModel = this.state.party.find((c) => c.id === target.id);
+      if (targetModel) {
+        processActionTags(this.state, targetModel, ["action:damaged"], 1, {
+          silentGainLog: true
+        });
+        target.stats = calculateCharacterStats(targetModel);
+      }
+
       // 反撃OP判定（味方・敵双方生存かつ非スタン時、1回反撃）
       const counterRate = Math.min(60, target.stats?.counterPct || 0);
       if (
@@ -1912,6 +1943,10 @@ export class BattleEngine {
         !(target.statuses || []).some((s) => s.id === "stun") &&
         Math.random() * 100 < counterRate
       ) {
+        if (targetModel) {
+          processActionTags(this.state, targetModel, ["action:counter"], 2);
+          target.stats = calculateCharacterStats(targetModel);
+        }
         const baseAttack = getSkillById("skill_basic_attack") || {
           id: "skill_basic_attack",
           name: "通常攻撃",
@@ -2339,8 +2374,19 @@ export class BattleEngine {
       const maxRank = bonusMasteryId
         ? Math.max(0, ...this.state.party.map((c) => c.masteries?.[bonusMasteryId]?.rank || 0))
         : 0;
+      const expLoreDef = getMasteryById("expedition_lore");
+      const maxExpLoreRank = Math.max(
+        0,
+        ...(this.state.party || []).map((c) => c.masteries?.expedition_lore?.rank || 0)
+      );
+      const expLoreSpotBonus = expLoreDef
+        ? computeMasteryPassiveValue(expLoreDef, "hidden_spot_rate", maxExpLoreRank) / 100
+        : 0;
       const lensBonus = isRelicActive(this.state, "relic_discovery_lens") ? 0.025 : 0;
-      const chance = Math.min(0.2, (drop.base_chance || 0.015) + maxRank * 0.002 + lensBonus);
+      const chance = Math.min(
+        0.25,
+        (drop.base_chance || 0.015) + maxRank * 0.002 + expLoreSpotBonus + lensBonus
+      );
       if (Math.random() < chance) {
         this.unlockHiddenSpot(drop.target_spot_id, drop.message);
         break;
@@ -2381,19 +2427,31 @@ export class BattleEngine {
       this.state.gold += partialGold;
 
       for (let i = 0; i < this.state.party.length; i++) {
-        const granted = this._grantCharacterBattleExp(this.state.party[i], partialExp, avgEnemyLv);
+        const char = this.state.party[i];
+        const defeatBonusMult = 1 + (calculateCharacterStats(char).defeatExpPct || 0) / 100;
+        const granted = this._grantCharacterBattleExp(
+          char,
+          Math.round(partialExp * defeatBonusMult),
+          avgEnemyLv
+        );
         if (i === 0) heroGrantedExp = granted;
       }
     } else if (this.mode === "field") {
       const consolationExp = Math.max(4, Math.round(avgEnemyLv * 3));
       for (let i = 0; i < this.state.party.length; i++) {
+        const char = this.state.party[i];
+        const defeatBonusMult = 1 + (calculateCharacterStats(char).defeatExpPct || 0) / 100;
         const granted = this._grantCharacterBattleExp(
-          this.state.party[i],
-          consolationExp,
+          char,
+          Math.round(consolationExp * defeatBonusMult),
           avgEnemyLv
         );
         if (i === 0) heroGrantedExp = granted;
       }
+    }
+
+    for (const char of this.state.party || []) {
+      processActionTags(this.state, char, ["action:defeat"], 6);
     }
 
     if (this.mode === "dungeon") {

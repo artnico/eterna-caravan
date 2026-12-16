@@ -3,7 +3,12 @@
  */
 
 import { JOBS, getJobById } from "../../data/jobs.js";
-import { MASTERIES, getMasteryById } from "../../data/masteries.js";
+import {
+  MASTERIES,
+  MASTERY_PASSIVE_META,
+  computeMasteryPassiveValue,
+  getMasteryById
+} from "../../data/masteries.js";
 import { getSkillById, REACTIONS } from "../../data/skills.js";
 import {
   getRequiredJobExp,
@@ -155,9 +160,16 @@ export function renderJobView(container, state, handlers = {}) {
       const reqExp = getRequiredMasteryExp(Math.max(1, progress.rank));
       const expPct = unlocked ? Math.min(100, Math.floor((progress.exp / reqExp) * 100)) : 0;
 
-      const bonusText = Object.entries(m.stat_per_rank || {})
-        .map(([k, v]) => `${k}+${v * progress.rank}`)
-        .join(" / ");
+      const statParts = Object.entries(m.stat_per_rank || {}).map(
+        ([k, v]) => `${k}+${v * progress.rank}`
+      );
+      const passiveParts = Object.entries(m.passive_bonus_per_rank || {}).map(([pKey]) => {
+        const meta = MASTERY_PASSIVE_META[pKey];
+        const val = computeMasteryPassiveValue(m, pKey, progress.rank);
+        if (!meta) return `${pKey}+${val}`;
+        return `${meta.label} ${meta.sign}${val}${meta.unit}`;
+      });
+      const bonusText = [...statParts, ...passiveParts].join(" / ");
 
       let unlockHtml = "";
       if (!unlocked && m.unlock_conditions?.masteries) {

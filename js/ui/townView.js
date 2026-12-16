@@ -27,6 +27,7 @@ import {
 import { getRequiredContribExp, getQuestProgress } from "../engine/questEngine.js";
 import {
   findEquipmentRef,
+  getPartySmithingBonuses,
   getMultiEnhancePlan,
   getReforgeCost,
   getShardImprintInfo,
@@ -356,8 +357,8 @@ function renderForgeSubTab(state, region) {
         </div>
       `;
     } else {
-      const fullCost = getReforgeCost(item, "full", region.id);
-      const polishCost = getReforgeCost(item, "polish", region.id);
+      const fullCost = getReforgeCost(item, "full", region.id, state);
+      const polishCost = getReforgeCost(item, "polish", region.id, state);
       const primaryMat = getMaterialById(polishCost.materialId);
       const matName = primaryMat ? primaryMat.name : polishCost.materialId;
       const ownedMat = state.inventory?.materials?.[polishCost.materialId] || 0;
@@ -463,6 +464,12 @@ function renderForgeSubTab(state, region) {
     `;
   }
 
+  const smithBonus = getPartySmithingBonuses(state);
+  const smithBonusBanner =
+    smithBonus.rank > 0
+      ? `<p class="hint-text" style="margin:2px 0 6px;">🔨 鍛冶・錬成学 Rank ${smithBonus.rank} 補正（強化・再鍛費用 -${smithBonus.discountPct}% / OT破損率 -${smithBonus.breakCutPct}%）</p>`
+      : "";
+
   return `
     <section class="card">
       <div class="section-header-row">
@@ -472,6 +479,7 @@ function renderForgeSubTab(state, region) {
           <button type="button" class="btn btn-mini ${forgeSourceFilter === "inventory" ? "btn-primary" : ""}" data-forge-filter="inventory">所持品 (${inventory.length})</button>
         </div>
       </div>
+      ${smithBonusBanner}
       <div class="forge-target-list">${listHtml}</div>
     </section>
     ${detailHtml}
