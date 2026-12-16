@@ -63,6 +63,7 @@ export function createInitialState() {
     totalKills: 0,
     battleCount: 0,
     unreadLootCount: 0,
+    exploreBlessing: null,
     unlockedRegions: ["arcadia"],
     unlockedSpots: ["arcadia_highway_1", "arcadia_old_ruins", "arcadia_checkpoint_beluga"],
     newUnlockedSpots: [],
@@ -187,6 +188,10 @@ function migrateState(state) {
     ...state,
     version: 8,
     unreadLootCount: state.unreadLootCount || 0,
+    exploreBlessing:
+      state.exploreBlessing && state.exploreBlessing.remainingBattles > 0
+        ? { ...state.exploreBlessing }
+        : null,
     unlockedRegions: Array.from(unlockedRegionSet),
     unlockedSpots: Array.from(unlockedSet),
     newUnlockedSpots: Array.isArray(state.newUnlockedSpots) ? state.newUnlockedSpots : [],

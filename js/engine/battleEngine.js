@@ -7,6 +7,7 @@ import { getRegionById, getSpotById } from "../../data/regions.js";
 import { getEnemyById } from "../../data/enemies.js";
 import { getJobById } from "../../data/jobs.js";
 import { AFFIXES, RARITY_META, getMaterialById } from "../../data/items.js";
+import { getMasteryById } from "../../data/masteries.js";
 import { getSkillById, getStatusMeta, matchReaction, ELEMENT_LABELS } from "../../data/skills.js";
 import {
   ADVENTURE_EXPLORE_EVENTS,
@@ -15,6 +16,7 @@ import {
   CHAIN_EXPLORE_EVENTS,
   STRAY_MONSTER_PATTERNS,
   getRegionScenery,
+  getExploreBlessingById,
   pickTierForRank
 } from "../../data/exploreEvents.js";
 import {
@@ -64,6 +66,9 @@ export class BattleEngine {
     this.activeChain = null;
     this.pendingStray = null;
     this.forcedRareEnemyId = null;
+    this.pendingTrialReward = null;
+    this.activeTrialReward = null;
+    this.lastDebugChainId = null;
     this.debugForceExploreEvent = null;
     this.allies = [];
     this.enemies = [];
@@ -471,6 +476,9 @@ export class BattleEngine {
     this.activeChain = null;
     this.pendingStray = null;
     this.forcedRareEnemyId = null;
+    this.pendingTrialReward = null;
+    this.activeTrialReward = null;
+    this.lastDebugChainId = null;
     this.debugForceExploreEvent = null;
     this.allies = [];
     this.enemies = [];
@@ -517,12 +525,132 @@ export class BattleEngine {
       this.activeChain = null;
       this.pendingStray = null;
       this.forcedRareEnemyId = null;
+      this.pendingTrialReward = null;
       if (this.phase !== "exploring") {
         this.startExploring();
       } else {
         this._advanceExploreStep();
       }
     }
+  }
+
+  /**
+   * 有効な探索祝福バフの効果オブジェクトを返す
+   * @returns {object}
+   */
+  _getActiveBlessingEffects() {
+    if (this.state?.exploreBlessing && this.state.exploreBlessing.remainingBattles > 0) {
+      return this.state.exploreBlessing.effects || {};
+    }
+    return {};
+  }
+
+  /**
+   * 探索祝福バフを付与する
+   * @param {string} blessingId
+   * @returns {string|null}
+   */
+  _applyExploreBlessing(blessingId) {
+    const def = getExploreBlessingById(blessingId);
+    if (!def) return null;
+    this.state.exploreBlessing = {
+      id: def.id,
+      name: def.name,
+      icon: def.icon,
+      summary: def.summary,
+      remainingBattles: def.battles,
+      effects: { ...def.effects }
+    };
+    return `✨祝福【${def.name}】(${def.battles}戦)`;
+  }
+
+  /**
+   * 勝利時に探索祝福バフの残り戦闘回数を1消費する
+   */
+  _consumeExploreBlessingBattle() {
+    const blessing = this.state?.exploreBlessing;
+    if (!blessing || blessing.remainingBattles <= 0) return;
+    blessing.remainingBattles -= 1;
+    if (blessing.remainingBattles <= 0) {
+      const finishedName = blessing.name;
+      this.state.exploreBlessing = null;
+      appendBattleLog(
+        this.state,
+        `⏳ 祝福【${finishedName}】の効果が終了した。`,
+        "system"
+      );
+    }
+  }
+
+  /**
+   * 連鎖イベント・試練戦闘の報酬をまとめて付与し、ログ用の獲得表記リストを返す
+   * @param {object} rw
+   * @param {object|undefined} region
+   * @param {object|undefined} spot
+   * @returns {Array<string>}
+   */
+  _grantChainOrTrialReward(rw, region, spot) {
+    if (!rw) return [];
+    const rewardNotes = [];
+    if (!this.state.inventory) {
+      this.state.inventory = { equipment: [], materials: {}, affixShards: {}, keyItems: [] };
+    }
+    if (!this.state.inventory.materials) this.state.inventory.materials = {};
+    if (!this.state.inventory.affixShards) this.state.inventory.affixShards = {};
+
+    if (rw.contribGain && region?.id) {
+      addRegionContrib(this.state, region.id, rw.contribGain);
+      rewardNotes.push(`貢献度+${rw.contribGain}`);
+    }
+
+    if (rw.minRarity) {
+      const dropped = rollEquipmentDrop(region?.id || "arcadia", spot?.recommended_lv || 5, {
+        rarityBonusPct: rw.rarityBonusPct || 120,
+        guaranteeMinRarity: rw.minRarity,
+        slotFilter: rw.slotFilter || null
+      });
+      if (dropped) {
+        this.state.inventory.equipment.push(dropped);
+        this.state.unreadLootCount = (this.state.unreadLootCount || 0) + 1;
+        const rLabel = RARITY_META[dropped.rarity]?.label || dropped.rarity;
+        rewardNotes.push(`${rLabel}『${dropped.name}』`);
+      }
+    }
+
+    if (rw.protectStoneChance && Math.random() < rw.protectStoneChance) {
+      this.state.inventory.materials.mat_protect_stone =
+        (this.state.inventory.materials.mat_protect_stone || 0) + 1;
+      rewardNotes.push("🛡星護の保護石×1");
+    }
+
+    if (rw.shardCount > 0 && AFFIXES.length > 0) {
+      const af = AFFIXES[Math.floor(Math.random() * AFFIXES.length)];
+      this.state.inventory.affixShards[af.id] =
+        (this.state.inventory.affixShards[af.id] || 0) + rw.shardCount;
+      rewardNotes.push(`💠${af.name}の欠片×${rw.shardCount}`);
+    }
+
+    if (rw.materialCount > 0) {
+      const matPool = region?.gather_materials || ["mat_ancient_shard"];
+      const matId = matPool[Math.floor(Math.random() * matPool.length)];
+      this.state.inventory.materials[matId] =
+        (this.state.inventory.materials[matId] || 0) + rw.materialCount;
+      const matDef = getMaterialById(matId);
+      rewardNotes.push(`${matDef ? matDef.name : matId}×${rw.materialCount}`);
+    }
+
+    if (rw.goldMult) {
+      const gold = Math.max(15, Math.round((spot?.recommended_lv || 1) * 8 * rw.goldMult));
+      this.state.gold += gold;
+      rewardNotes.push(`+${gold} G`);
+    }
+
+    if (rw.blessingId) {
+      const bNote = this._applyExploreBlessing(rw.blessingId);
+      if (bNote) rewardNotes.push(bNote);
+    }
+
+    return rewardNotes;
   }
 
   /**
@@ -589,7 +717,12 @@ export class BattleEngine {
       const chainPool = eligibleChains.length > 0 ? eligibleChains : CHAIN_EXPLORE_EVENTS;
       let triggeredChain = null;
       if (forced === "chain") {
-        triggeredChain = chainPool[Math.floor(Math.random() * chainPool.length)];
+        const filteredPool =
+          chainPool.length > 1 && this.lastDebugChainId
+            ? chainPool.filter((c) => c.id !== this.lastDebugChainId)
+            : chainPool;
+        triggeredChain = filteredPool[Math.floor(Math.random() * filteredPool.length)];
+        this.lastDebugChainId = triggeredChain ? triggeredChain.id : null;
       } else {
         for (const c of eligibleChains) {
           if (Math.random() < (c.triggerChance || 0.01)) {
@@ -679,65 +812,55 @@ export class BattleEngine {
       }
     }
 
+    const baseText = step.text.replace("{name}", leadChar ? leadChar.name : "アレン");
+    const gainSuffix = this._formatMasteryGainSuffix(gainedAll);
+
+    // 案B：最終段階が試練の幻影レア敵との戦闘になる分岐
+    if (step.battleTrigger) {
+      this.forcedRareEnemyId = step.battleTrigger.enemyId;
+      this.pendingTrialReward = {
+        chainName: event.name,
+        ...(step.battleTrigger.victoryReward || {})
+      };
+      this.activeChain = null;
+      this.exploreStep = this.exploreTotalSteps;
+      const msg = `${step.icon} ${baseText}${gainSuffix}`;
+      appendBattleLog(this.state, msg, "warning");
+      return msg;
+    }
+
     if (step.contribGain && region?.id) {
       addRegionContrib(this.state, region.id, step.contribGain);
     }
 
-    const rewardNotes = [];
-    if (step.reward) {
-      const rw = step.reward;
-      if (rw.minRarity) {
-        const dropped = rollEquipmentDrop(region?.id || "arcadia", spot?.recommended_lv || 5, {
-          rarityBonusPct: rw.rarityBonusPct || 120,
-          guaranteeMinRarity: rw.minRarity
-        });
-        if (dropped) {
-          if (!this.state.inventory) {
-            this.state.inventory = { equipment: [], materials: {}, affixShards: {}, keyItems: [] };
-          }
-          this.state.inventory.equipment.push(dropped);
-          this.state.unreadLootCount = (this.state.unreadLootCount || 0) + 1;
-          const rLabel = RARITY_META[dropped.rarity]?.label || dropped.rarity;
-          rewardNotes.push(`${rLabel}『${dropped.name}』`);
-        }
-      }
-      if (rw.protectStoneChance && Math.random() < rw.protectStoneChance) {
-        this.state.inventory.materials.mat_protect_stone =
-          (this.state.inventory.materials.mat_protect_stone || 0) + 1;
-        rewardNotes.push("🛡星護の保護石×1");
-      }
-      if (rw.shardCount > 0 && AFFIXES.length > 0) {
-        const af = AFFIXES[Math.floor(Math.random() * AFFIXES.length)];
-        if (!this.state.inventory.affixShards) this.state.inventory.affixShards = {};
-        this.state.inventory.affixShards[af.id] =
-          (this.state.inventory.affixShards[af.id] || 0) + rw.shardCount;
-        rewardNotes.push(`💠${af.name}の欠片×${rw.shardCount}`);
-      }
-      if (rw.materialCount > 0) {
-        const matPool = region?.gather_materials || ["mat_ancient_shard"];
-        const matId = matPool[Math.floor(Math.random() * matPool.length)];
-        this.state.inventory.materials[matId] =
-          (this.state.inventory.materials[matId] || 0) + rw.materialCount;
-        const matDef = getMaterialById(matId);
-        rewardNotes.push(`${matDef ? matDef.name : matId}×${rw.materialCount}`);
-      }
-      if (rw.goldMult) {
-        const gold = Math.max(15, Math.round((spot?.recommended_lv || 1) * 8 * rw.goldMult));
-        this.state.gold += gold;
-        rewardNotes.push(`+${gold} G`);
-      }
-    }
-
-    const baseText = step.text.replace("{name}", leadChar ? leadChar.name : "アレン");
+    const rewardNotes = this._grantChainOrTrialReward(step.reward, region, spot);
     const rwStr = rewardNotes.length > 0 ? `（獲得：${rewardNotes.join(" / ")}）` : "";
-    const gainSuffix = this._formatMasteryGainSuffix(gainedAll);
+
     const hasNext = stepIndex + 1 < event.steps.length;
-    const continues =
-      hasNext && (forceComplete || Math.random() < (step.continueChance ?? 0.65));
+    const masteryId = step.continueMasteryId || event.continueMasteryId;
+    const maxRank = masteryId
+      ? Math.max(0, ...party.map((c) => c.masteries?.[masteryId]?.rank || 0))
+      : 0;
+    const perRankBonus = step.continueBonusPerRank ?? event.continueBonusPerRank ?? 0.015;
+    const masteryBonus = Math.min(0.25, maxRank * perRankBonus);
+    const baseChance = step.continueChance ?? 0.65;
+    const effectiveChance = Math.min(0.95, baseChance + masteryBonus);
+    const roll = Math.random();
+    const continues = hasNext && (forceComplete || roll < effectiveChance);
+    const savedByMastery = continues && !forceComplete && roll >= baseChance;
 
     let msg = `${step.icon} ${baseText}${rwStr}${gainSuffix}`;
     if (continues) {
       chain.stepIndex += 1;
+      if (savedByMastery && masteryId) {
+        const masteryDef = getMasteryById(masteryId);
+        if (masteryDef) {
+          msg += `（${masteryDef.name}の勘が冴えた！）`;
+        }
+      }
+      if (step.continueText) {
+        msg += ` ${step.continueText}`;
+      }
     } else {
       this.activeChain = null;
       if (hasNext && step.endText) {
@@ -923,6 +1046,8 @@ export class BattleEngine {
     const spot = getSpotById(this.state.currentSpotId);
     const rareId = options.forcedRareEnemyId || this.forcedRareEnemyId;
     this.forcedRareEnemyId = null;
+    this.activeTrialReward = this.pendingTrialReward || null;
+    this.pendingTrialReward = null;
 
     const templates = [];
     if (rareId) {
@@ -950,6 +1075,7 @@ export class BattleEngine {
     this.selectedTargetId = this.enemies[0]?.id || null;
 
     const isRareBattle = this.enemies.some((e) => e.isRare);
+    const isTrialBattle = Boolean(this.activeTrialReward);
     let enemySummary = "";
     if (this.enemies.length === 1) {
       enemySummary = `${this.enemies[0].name}(Lv.${this.enemies[0].level})`;
@@ -965,7 +1091,9 @@ export class BattleEngine {
 
     appendBattleLog(
       this.state,
-      isRareBattle
+      isTrialBattle
+        ? `⚔️── 試練の幻影【${enemySummary}】が現れた！ ──⚔️`
+        : isRareBattle
         ? `✨── レア敵【${enemySummary}】が現れた！ ──✨`
         : `── ${enemySummary} が現れた！ ──`,
       isRareBattle ? "special" : "system"
@@ -2016,7 +2144,9 @@ export class BattleEngine {
     }
 
     const charStats = calculateCharacterStats(char);
-    const expGainMult = 1 + Math.min(100, charStats.expGainPct || 0) / 100;
+    const blessingExpPct = this._getActiveBlessingEffects().expGainPct || 0;
+    const expGainMult =
+      1 + Math.min(100, charStats.expGainPct || 0) / 100 + blessingExpPct / 100;
     const finalExp = Math.max(1, Math.round(rawExp * partyExpMult * lvDiffMult * expGainMult));
     char.exp += finalExp;
 
@@ -2056,18 +2186,21 @@ export class BattleEngine {
     }
     const avgEnemyLv = this.enemies.length > 0 ? lvSum / this.enemies.length : 1;
 
+    const blessing = this._getActiveBlessingEffects();
     const partyGoldGainPct = Math.min(
       100,
       this.state.party.reduce((sum, c) => sum + (calculateCharacterStats(c).goldGainPct || 0), 0)
     );
-    gainedGold = Math.round(gainedGold * (1 + partyGoldGainPct / 100));
+    gainedGold = Math.round(
+      gainedGold * (1 + (partyGoldGainPct + (blessing.goldGainPct || 0)) / 100)
+    );
 
     this.state.totalKills += this.enemies.length;
     this.state.gold += gainedGold;
 
-    let totalDropBonus = 0;
-    let totalRareMatBonus = 0;
-    let totalRarityUp = 0;
+    let totalDropBonus = blessing.dropRatePct || 0;
+    let totalRareMatBonus = blessing.rareMaterialPct || 0;
+    let totalRarityUp = blessing.rarityUpPct || 0;
     let heroExp = gainedExp;
     for (let i = 0; i < this.state.party.length; i++) {
       const char = this.state.party[i];
@@ -2098,44 +2231,77 @@ export class BattleEngine {
       rarityUpPct: totalRarityUp
     });
 
-    // レア敵（はぐれモンスター）撃破時の確定レア装備＆保護石＆熟練度ボーナス
-    const rareEnemies = this.enemies.filter((e) => e.isRare);
-    if (rareEnemies.length > 0) {
+    // 連鎖イベントの試練戦闘勝利報酬 or 通常レア敵（はぐれモンスター）報酬
+    const trialReward = this.activeTrialReward;
+    this.activeTrialReward = null;
+    if (trialReward) {
       const regionId = this.state.currentRegionId || "arcadia";
-      for (const rEnemy of rareEnemies) {
-        const bonusDrop = rollEquipmentDrop(regionId, rEnemy.level || 1, {
-          rarityBonusPct: totalRarityUp + 150,
-          guaranteeMinRarity: "rare"
-        });
-        if (bonusDrop) {
-          this.state.inventory.equipment.push(bonusDrop);
-          this.state.unreadLootCount = (this.state.unreadLootCount || 0) + 1;
-          const rLabel = RARITY_META[bonusDrop.rarity]?.label || bonusDrop.rarity;
-          appendBattleLog(
+      const region = getRegionById(regionId);
+      const trialNotes = this._grantChainOrTrialReward(trialReward, region, spot);
+      const gainedTrialMasteries = [];
+      if (Array.isArray(trialReward.masteryTags) && trialReward.masteryTags.length > 0) {
+        for (const char of this.state.party || []) {
+          const res = processActionTags(
             this.state,
-            `✨【レア敵報酬】${rLabel}『${bonusDrop.name}』を獲得した！`,
-            "loot"
+            char,
+            trialReward.masteryTags,
+            trialReward.masteryExp || 16,
+            { silentGainLog: true }
           );
+          gainedTrialMasteries.push(...res);
         }
-        const stoneChance =
-          rEnemy.templateId === "rare_astral_spirit" || rEnemy.templateId === "rare_crystal_wolf"
-            ? 0.55
-            : 0.35;
-        if (Math.random() < stoneChance) {
-          this.state.inventory.materials.mat_protect_stone =
-            (this.state.inventory.materials.mat_protect_stone || 0) + 1;
-          appendBattleLog(
-            this.state,
-            `🛡【レア敵報酬】希少アイテム【星護の保護石】を手に入れた！`,
-            "loot"
-          );
-        }
-        if (rEnemy.templateId === "rare_mirage_phoenix") {
-          for (const char of this.state.party || []) {
-            processActionTags(this.state, char, ["adventure:appraise", "adventure:gather"], 12);
+      }
+      const gainSuffix = this._formatMasteryGainSuffix(gainedTrialMasteries);
+      const rwText = trialNotes.length > 0 ? trialNotes.join(" / ") : "試練の証";
+      appendBattleLog(
+        this.state,
+        `⚔️【試練達成：${trialReward.chainName}】${rwText} を獲得した！${gainSuffix}`,
+        "special"
+      );
+    } else {
+      const rareEnemies = this.enemies.filter((e) => e.isRare);
+      if (rareEnemies.length > 0) {
+        const regionId = this.state.currentRegionId || "arcadia";
+        for (const rEnemy of rareEnemies) {
+          const bonusDrop = rollEquipmentDrop(regionId, rEnemy.level || 1, {
+            rarityBonusPct: totalRarityUp + 150,
+            guaranteeMinRarity: "rare"
+          });
+          if (bonusDrop) {
+            this.state.inventory.equipment.push(bonusDrop);
+            this.state.unreadLootCount = (this.state.unreadLootCount || 0) + 1;
+            const rLabel = RARITY_META[bonusDrop.rarity]?.label || bonusDrop.rarity;
+            appendBattleLog(
+              this.state,
+              `✨【レア敵報酬】${rLabel}『${bonusDrop.name}』を獲得した！`,
+              "loot"
+            );
+          }
+          const stoneChance =
+            rEnemy.templateId === "rare_astral_spirit" || rEnemy.templateId === "rare_crystal_wolf"
+              ? 0.55
+              : 0.35;
+          if (Math.random() < stoneChance) {
+            this.state.inventory.materials.mat_protect_stone =
+              (this.state.inventory.materials.mat_protect_stone || 0) + 1;
+            appendBattleLog(
+              this.state,
+              `🛡【レア敵報酬】希少アイテム【星護の保護石】を手に入れた！`,
+              "loot"
+            );
+          }
+          if (rEnemy.templateId === "rare_mirage_phoenix") {
+            for (const char of this.state.party || []) {
+              processActionTags(this.state, char, ["adventure:appraise", "adventure:gather"], 12);
+            }
           }
         }
       }
+    }
+
+    // 勝利ごとに探索祝福バフの残り戦数を1消費（新規付与があった試練達成後でも、今回付与分は次戦からカウントする）
+    if (!trialReward?.blessingId) {
+      this._consumeExploreBlessingBattle();
     }
 
     if (this.mode === "field") {
@@ -2188,6 +2354,7 @@ export class BattleEngine {
   _handleDefeat() {
     this.phase = "defeat_wait";
     this.pendingActorId = null;
+    this.activeTrialReward = null;
 
     const defeated = this.enemies.filter((e) => e.hp <= 0);
     const avgEnemyLv =
@@ -2351,6 +2518,11 @@ export class BattleEngine {
       exploreStep: this.exploreStep,
       exploreTotalSteps: this.exploreTotalSteps,
       exploreSpecial: Boolean(this.activeChain || this.pendingStray),
+      activeChainTitle: this.activeChain ? this.activeChain.event.name : null,
+      exploreBlessing:
+        this.state?.exploreBlessing && this.state.exploreBlessing.remainingBattles > 0
+          ? { ...this.state.exploreBlessing }
+          : null,
       lastExploreText: this.lastExploreText,
       potionsRemaining: this.dungeonContext?.potionsRef?.count ?? 0,
       dungeonSpot: this.dungeonContext?.spot || null,

@@ -346,7 +346,71 @@ export const ENCOUNTER_PRELUDES = [
 ];
 
 /**
- * 特別なエリア（または対応地域）で超低確率発生する多段階連鎖イベント（全4系統）
+ * 連鎖イベント等で付与される一時的な探索祝福バフ（数戦継続）
+ */
+export const EXPLORE_BLESSINGS = [
+  {
+    id: "blessing_starfall",
+    name: "流星群の奇跡",
+    icon: "🌠",
+    battles: 5,
+    summary: "レア度+150%・獲得G+100%",
+    effects: { rarityUpPct: 150, goldGainPct: 100 }
+  },
+  {
+    id: "blessing_aurora",
+    name: "極光の加護",
+    icon: "🌌",
+    battles: 5,
+    summary: "獲得熟練度2倍・レア度+100%",
+    effects: { masteryExpMult: 2.0, rarityUpPct: 100 }
+  },
+  {
+    id: "blessing_spirit",
+    name: "精霊の祝福",
+    icon: "🧚",
+    battles: 5,
+    summary: "獲得EXP+50%・ドロップ率+40%",
+    effects: { expGainPct: 50, dropRatePct: 40 }
+  },
+  {
+    id: "blessing_trade",
+    name: "幻商の幸運",
+    icon: "🐪",
+    battles: 5,
+    summary: "獲得G+100%・レア素材+50%",
+    effects: { goldGainPct: 100, rareMaterialPct: 50 }
+  },
+  {
+    id: "blessing_knight",
+    name: "古騎士の闘志",
+    icon: "⚔️",
+    battles: 5,
+    summary: "獲得熟練度1.6倍・獲得EXP+40%",
+    effects: { masteryExpMult: 1.6, expGainPct: 40 }
+  },
+  {
+    id: "blessing_aeterna",
+    name: "星辰の啓示",
+    icon: "✨",
+    battles: 6,
+    summary: "熟練度2倍・レア度+140%・ドロップ+35%",
+    effects: { masteryExpMult: 2.0, rarityUpPct: 140, dropRatePct: 35 }
+  }
+];
+
+/**
+ * IDから探索祝福バフ定義を取得する
+ * @param {string} blessingId
+ * @returns {object|undefined}
+ */
+export function getExploreBlessingById(blessingId) {
+  return EXPLORE_BLESSINGS.find((b) => b.id === blessingId);
+}
+
+/**
+ * 特別なエリア・国別固有で超低確率発生する多段階連鎖イベント（全10系統）
+ * continueMasteryId のパーティ内最大ランクに応じて継続確率が上昇し、4段階目の大当たりや試練戦闘へ発展する
  */
 export const CHAIN_EXPLORE_EVENTS = [
   {
@@ -355,6 +419,8 @@ export const CHAIN_EXPLORE_EVENTS = [
     regionIds: ["aeterna", "nornheim", "zahar"],
     spotIds: ["arcadia_old_ruins"],
     triggerChance: 0.012,
+    continueMasteryId: "appraisal_treasure",
+    continueBonusPerRank: 0.015,
     steps: [
       {
         icon: "🌌",
@@ -380,11 +446,27 @@ export const CHAIN_EXPLORE_EVENTS = [
         tags: ["adventure:gather", "adventure:appraise"],
         exp: 10,
         allParty: true,
+        continueChance: 0.22,
+        continueText: "──さらに夜空一面が白銀に輝き、大流星群の予兆が満ちていく…！",
         reward: {
           minRarity: "epic",
           rarityBonusPct: 160,
           protectStoneChance: 0.5,
           goldMult: 6
+        }
+      },
+      {
+        icon: "💫",
+        text: "夜空を覆う『大流星群』が降り注ぎ、星辰の遺産と奇跡の加護がキャラバンへ降り立った！",
+        tags: ["adventure:gather", "adventure:appraise", "element:holy"],
+        exp: 18,
+        allParty: true,
+        reward: {
+          minRarity: "legendary",
+          rarityBonusPct: 240,
+          protectStoneChance: 1.0,
+          goldMult: 10,
+          blessingId: "blessing_starfall"
         }
       }
     ]
@@ -395,6 +477,8 @@ export const CHAIN_EXPLORE_EVENTS = [
     regionIds: [],
     spotIds: ["arcadia_old_ruins", "zahar_pyramid_2", "aeterna_corridor_1", "aeterna_core_2"],
     triggerChance: 0.012,
+    continueMasteryId: "gathering_excavation",
+    continueBonusPerRank: 0.015,
     steps: [
       {
         icon: "🪨",
@@ -435,6 +519,8 @@ export const CHAIN_EXPLORE_EVENTS = [
     regionIds: ["beluga", "gearheim", "zahar"],
     spotIds: [],
     triggerChance: 0.011,
+    continueMasteryId: "trade_negotiation",
+    continueBonusPerRank: 0.015,
     steps: [
       {
         icon: "🔔",
@@ -457,7 +543,7 @@ export const CHAIN_EXPLORE_EVENTS = [
       },
       {
         icon: "💎",
-        text: "旅商人は笑みを浮かべ、別れ際に秘蔵の銘品と旅の支援物資を託してくれた！",
+        text: "旅商人は笑みを浮かべ、別れ際に秘蔵の銘品と旅の支援物資、幸運の護符を託してくれた！",
         tags: ["adventure:trade", "adventure:appraise"],
         exp: 8,
         allParty: true,
@@ -465,7 +551,8 @@ export const CHAIN_EXPLORE_EVENTS = [
           minRarity: "epic",
           rarityBonusPct: 130,
           materialCount: 3,
-          protectStoneChance: 0.35
+          protectStoneChance: 0.35,
+          blessingId: "blessing_trade"
         }
       }
     ]
@@ -476,6 +563,8 @@ export const CHAIN_EXPLORE_EVENTS = [
     regionIds: ["nornheim", "arcadia"],
     spotIds: [],
     triggerChance: 0.012,
+    continueMasteryId: "alchemy_potion",
+    continueBonusPerRank: 0.015,
     steps: [
       {
         icon: "🧚",
@@ -504,7 +593,367 @@ export const CHAIN_EXPLORE_EVENTS = [
         reward: {
           minRarity: "rare",
           rarityBonusPct: 140,
+          goldMult: 4,
+          blessingId: "blessing_spirit"
+        }
+      }
+    ]
+  },
+  // === 国別固有の連鎖イベント（全6か国） ===
+  {
+    id: "chain_arcadia_knight_mound",
+    name: "古騎士の風見塚",
+    regionIds: ["arcadia"],
+    spotIds: [],
+    triggerChance: 0.012,
+    continueMasteryId: "appraisal_treasure",
+    continueBonusPerRank: 0.015,
+    steps: [
+      {
+        icon: "🗡️",
+        text: "{name} は草原の小高い丘で、風化した古い騎士剣の道標を見つけた…",
+        tags: ["adventure:appraise"],
+        exp: 4,
+        allParty: false,
+        continueChance: 0.72,
+        endText: "古騎士たちの旅路に思いを馳せながら先を急いだ。"
+      },
+      {
+        icon: "🍃",
+        text: "吹き抜ける緑風とともに古騎士団の鍛錬の軌跡が脳裏へ蘇り、太刀筋が研ぎ澄まされた！",
+        tags: ["weapon:sword", "weapon:shield"],
+        exp: 7,
+        allParty: true,
+        continueChance: 0.6,
+        endText: "剣と盾の理を感じ取り、仲間の練度が一段と上がった。"
+      },
+      {
+        icon: "🪙",
+        text: "塚の根元に隠されていた古騎士の宝箱を発掘した！",
+        tags: ["adventure:lockpick", "adventure:gather"],
+        exp: 8,
+        allParty: true,
+        contribGain: 6,
+        continueChance: 0.42,
+        continueText: "──突如、風見塚から凛とした剣気が立ち昇り、古の試練が姿を現す…！",
+        reward: {
+          minRarity: "rare",
+          rarityBonusPct: 120,
+          shardCount: 1,
           goldMult: 4
+        }
+      },
+      {
+        icon: "⚔️",
+        text: "剣気の中から『古騎士の幻影』が姿を現し、一行の腕前を試すべく刃を構えた！",
+        tags: ["weapon:sword"],
+        exp: 6,
+        allParty: true,
+        battleTrigger: {
+          enemyId: "rare_phantom_knight",
+          victoryReward: {
+            minRarity: "rare",
+            rarityBonusPct: 160,
+            slotFilter: "main_weapon",
+            masteryTags: ["weapon:sword", "weapon:shield", "weapon:spear", "weapon:dagger"],
+            masteryExp: 16,
+            contribGain: 8,
+            blessingId: "blessing_knight"
+          }
+        }
+      }
+    ]
+  },
+  {
+    id: "chain_beluga_shipwreck",
+    name: "引き潮の沈没船",
+    regionIds: ["beluga"],
+    spotIds: [],
+    triggerChance: 0.012,
+    continueMasteryId: "lockpick_trap",
+    continueBonusPerRank: 0.015,
+    steps: [
+      {
+        icon: "⛵",
+        text: "{name} は引き潮の海面から、古びた帆船のマストが突き出しているのを発見した…",
+        tags: ["adventure:gather"],
+        exp: 4,
+        allParty: false,
+        continueChance: 0.7,
+        endText: "潮が満ち始める前に浜辺へ引き返した。"
+      },
+      {
+        icon: "📜",
+        text: "傾いた船長室へ踏み込み、塩害に耐えた航海日誌と封蝋の箱を見つけた！",
+        tags: ["adventure:lockpick", "adventure:appraise"],
+        exp: 6,
+        allParty: true,
+        continueChance: 0.58,
+        endText: "航海の記録を読み解き、海上の勘を養った。"
+      },
+      {
+        icon: "🗝️",
+        text: "錆びた錠前を器用に外し、海賊の金庫からご当地素材と金貨を回収した！",
+        tags: ["adventure:lockpick", "adventure:trade"],
+        exp: 9,
+        allParty: true,
+        continueChance: 0.25,
+        continueText: "──金庫の底にさらに精巧な二重底の仕掛けを見つけた！",
+        reward: {
+          minRarity: "rare",
+          rarityBonusPct: 140,
+          materialCount: 4,
+          goldMult: 8
+        }
+      },
+      {
+        icon: "👑",
+        text: "二重底の先に隠されていた『海賊王の秘蔵箱』を開放し、眩い秘宝を手に入れた！",
+        tags: ["adventure:lockpick", "adventure:appraise"],
+        exp: 14,
+        allParty: true,
+        reward: {
+          minRarity: "epic",
+          rarityBonusPct: 180,
+          shardCount: 2,
+          protectStoneChance: 0.45,
+          goldMult: 10
+        }
+      }
+    ]
+  },
+  {
+    id: "chain_gearheim_clockwork",
+    name: "止まったカラクリの調律",
+    regionIds: ["gearheim"],
+    spotIds: [],
+    triggerChance: 0.012,
+    continueMasteryId: "lockpick_trap",
+    continueBonusPerRank: 0.015,
+    steps: [
+      {
+        icon: "⚙️",
+        text: "{name} は鋳造街の路地裏で、駆動を止めた古い自動人形が座り込んでいるのを見つけた…",
+        tags: ["adventure:lockpick"],
+        exp: 4,
+        allParty: false,
+        continueChance: 0.7,
+        endText: "小さな部品だけ回収し、作業音の中を先へ進んだ。"
+      },
+      {
+        icon: "🔧",
+        text: "噛み合った歯車と蒸気圧を慎重に調律すると、自動人形がカチリと音を立てて再起動した！",
+        tags: ["adventure:lockpick", "adventure:gather"],
+        exp: 7,
+        allParty: true,
+        continueChance: 0.58,
+        endText: "精密な機構の構造を学び、手先の器用さが磨かれた。"
+      },
+      {
+        icon: "🔩",
+        text: "感謝した自動人形が隠し格納庫を開き、銘の欠片と希少な機工素材を差し出してくれた！",
+        tags: ["adventure:lockpick", "adventure:appraise"],
+        exp: 10,
+        allParty: true,
+        continueChance: 0.25,
+        continueText: "──自動人形の胸部コアが共鳴し、奥義整備コードが起動した！",
+        reward: {
+          shardCount: 3,
+          materialCount: 4,
+          goldMult: 5
+        }
+      },
+      {
+        icon: "🛠️",
+        text: "封印格納区画から、工房秘蔵の試作銘品と保護石がキャラバンへ託された！",
+        tags: ["adventure:lockpick", "adventure:trade"],
+        exp: 14,
+        allParty: true,
+        reward: {
+          minRarity: "epic",
+          rarityBonusPct: 180,
+          shardCount: 2,
+          protectStoneChance: 0.4
+        }
+      }
+    ]
+  },
+  {
+    id: "chain_zahar_sand_ruin",
+    name: "砂嵐あとの露出遺跡",
+    regionIds: ["zahar"],
+    spotIds: [],
+    triggerChance: 0.012,
+    continueMasteryId: "gathering_excavation",
+    continueBonusPerRank: 0.015,
+    steps: [
+      {
+        icon: "🏜️",
+        text: "{name} は砂嵐が過ぎたばかりの砂丘で、埋もれていた黄金の尖塔が顔を出しているのに気づいた…",
+        tags: ["adventure:gather"],
+        exp: 4,
+        allParty: false,
+        continueChance: 0.7,
+        endText: "風向きが変わる前に砂丘を降り、先へと向かった。"
+      },
+      {
+        icon: "🕯️",
+        text: "再び砂に飲まれる前に内部へ滑り込み、古代の太陽壁画を素早く解読した！",
+        tags: ["adventure:gather", "adventure:appraise"],
+        exp: 7,
+        allParty: true,
+        continueChance: 0.58,
+        endText: "砂漠の古代知識に触れ、発掘の勘がさらに研ぎ澄まされた。"
+      },
+      {
+        icon: "☀️",
+        text: "太陽琥珀の祭壇が起動し、王家の秘蔵品と護りの石が姿を現した！",
+        tags: ["adventure:gather", "adventure:appraise"],
+        exp: 10,
+        allParty: true,
+        continueChance: 0.24,
+        continueText: "──祭壇の奥から重厚な石扉が開き、太陽王の隠し宝物庫が現れた！",
+        reward: {
+          minRarity: "epic",
+          rarityBonusPct: 160,
+          materialCount: 3,
+          protectStoneChance: 0.65
+        }
+      },
+      {
+        icon: "🏺",
+        text: "砂漠の地下に眠っていた『太陽王の秘宝庫』から伝説級の遺物と保護石を掘り当てた！",
+        tags: ["adventure:gather", "adventure:lockpick", "adventure:appraise"],
+        exp: 16,
+        allParty: true,
+        reward: {
+          minRarity: "epic",
+          rarityBonusPct: 220,
+          protectStoneChance: 1.0,
+          goldMult: 9
+        }
+      }
+    ]
+  },
+  {
+    id: "chain_nornheim_aurora",
+    name: "極光の夜",
+    regionIds: ["nornheim"],
+    spotIds: [],
+    triggerChance: 0.012,
+    continueMasteryId: "appraisal_treasure",
+    continueBonusPerRank: 0.015,
+    steps: [
+      {
+        icon: "❄️",
+        text: "{name} が歩みを緩めた瞬間、吹雪がふっと止み、凍てつく空に淡い光の帯が揺らめき始めた…",
+        tags: ["adventure:appraise"],
+        exp: 4,
+        allParty: false,
+        continueChance: 0.72,
+        endText: "儚い光の帯を見送り、白銀の雪原を踏みしめた。"
+      },
+      {
+        icon: "🌌",
+        text: "空一面に壮大な極光（オーロラ）が広がり、氷晶が星のように舞って魔力が高まっていく！",
+        tags: ["element:ice", "element:holy", "action:magic"],
+        exp: 10,
+        allParty: true,
+        continueChance: 0.6,
+        endText: "極光の冷気に澄んだ魔力を感じ取り、魔法制御が向上した。"
+      },
+      {
+        icon: "💠",
+        text: "極光の真下に凍てつく星結晶が結晶化し、希少素材と極光の加護が一行へ宿った！",
+        tags: ["adventure:gather", "adventure:appraise", "element:ice"],
+        exp: 11,
+        allParty: true,
+        continueChance: 0.28,
+        continueText: "──極光のカーテンから蒼氷の戦乙女幻影が舞い降り、一行へ試練を告げた！",
+        reward: {
+          minRarity: "epic",
+          rarityBonusPct: 170,
+          materialCount: 4,
+          blessingId: "blessing_aurora"
+        }
+      },
+      {
+        icon: "🗡️",
+        text: "氷光を纏った『極光の戦乙女幻影』が立ち塞がり、真なる力を示すよう試練を課してきた！",
+        tags: ["element:ice", "action:magic"],
+        exp: 8,
+        allParty: true,
+        battleTrigger: {
+          enemyId: "rare_phantom_valkyrie",
+          victoryReward: {
+            minRarity: "epic",
+            rarityBonusPct: 190,
+            shardCount: 2,
+            masteryTags: ["element:ice", "element:holy", "action:magic"],
+            masteryExp: 20
+          }
+        }
+      }
+    ]
+  },
+  {
+    id: "chain_aeterna_echo",
+    name: "星辰の時空残響",
+    regionIds: ["aeterna"],
+    spotIds: [],
+    triggerChance: 0.012,
+    continueMasteryId: "appraisal_treasure",
+    continueBonusPerRank: 0.015,
+    steps: [
+      {
+        icon: "✨",
+        text: "{name} の周囲に、古代人たちの記憶を映した光の粒子が静かに浮かび上がった…",
+        tags: ["adventure:appraise"],
+        exp: 5,
+        allParty: false,
+        continueChance: 0.72,
+        endText: "淡い残響が雲海へ溶けて消えた。"
+      },
+      {
+        icon: "🔭",
+        text: "光の粒子が空中に巨大な星図を描き、失われた技と理の記憶が全員の脳裏へ流れ込んだ！",
+        tags: ["element:holy", "element:dark", "action:magic", "weapon:sword"],
+        exp: 12,
+        allParty: true,
+        continueChance: 0.6,
+        endText: "古代星図の片鱗を読み解き、一行の技量が研ぎ澄まされた。"
+      },
+      {
+        icon: "🌟",
+        text: "残響が収束し、古代文明の遺産と星辰の啓示が一行のもとへ実体化した！",
+        tags: ["adventure:appraise", "adventure:gather"],
+        exp: 14,
+        allParty: true,
+        continueChance: 0.28,
+        continueText: "──星図の中心から古代の守護記憶が具現化し、最後の試練が幕を開けた！",
+        reward: {
+          minRarity: "epic",
+          rarityBonusPct: 200,
+          protectStoneChance: 0.6,
+          shardCount: 2,
+          blessingId: "blessing_aeterna"
+        }
+      },
+      {
+        icon: "☄️",
+        text: "『星環の古代裁定者』が光の翼を広げ、終着点の旅人に相応しいか最終試練を挑んできた！",
+        tags: ["element:holy", "element:dark"],
+        exp: 10,
+        allParty: true,
+        battleTrigger: {
+          enemyId: "rare_astral_arbiter",
+          victoryReward: {
+            minRarity: "legendary",
+            rarityBonusPct: 240,
+            protectStoneChance: 1.0,
+            masteryTags: ["adventure:appraise", "adventure:gather", "element:holy", "element:dark"],
+            masteryExp: 22
+          }
         }
       }
     ]

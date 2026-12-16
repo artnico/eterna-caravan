@@ -87,6 +87,11 @@ export function processActionTags(state, character, tags, expGain = 5, options =
   }
 
   const tagSet = new Set(tags);
+  const blessingMult =
+    state?.exploreBlessing?.remainingBattles > 0 && state.exploreBlessing.effects?.masteryExpMult
+      ? state.exploreBlessing.effects.masteryExpMult
+      : 1;
+  const effectiveExp = Math.max(1, Math.round(expGain * blessingMult));
   const gained = [];
 
   for (const masteryDef of MASTERIES) {
@@ -108,7 +113,7 @@ export function processActionTags(state, character, tags, expGain = 5, options =
     if (!matchAll || !matchAny) continue;
 
     const entry = character.masteries[masteryDef.id];
-    entry.exp += expGain;
+    entry.exp += effectiveExp;
 
     let rankedUp = false;
     while (entry.exp >= getRequiredMasteryExp(entry.rank)) {
@@ -130,7 +135,7 @@ export function processActionTags(state, character, tags, expGain = 5, options =
     gained.push({
       id: masteryDef.id,
       name: masteryDef.name,
-      exp: expGain,
+      exp: effectiveExp,
       rank: entry.rank,
       rankedUp
     });

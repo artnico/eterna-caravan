@@ -80,6 +80,7 @@ export function createExploreView(container, handlers) {
           <span class="hint-text">ダンジョン手動戦闘中（HP/MP引き継ぎ）</span>
           <button type="button" class="btn btn-small btn-danger" id="btn-retreat-battle">撤退して帰還</button>
         </div>
+        <div class="blessing-bar" id="exp-blessing-bar" hidden></div>
       </section>
 
       <!-- 手動ダンジョン進行・分岐選択／踏破サマリーパネル -->
@@ -132,6 +133,7 @@ export function createExploreView(container, handlers) {
   const statusBadgeEl = container.querySelector("#exp-run-badge");
   const fieldControlsEl = container.querySelector("#exp-field-controls");
   const dungeonBattleControlsEl = container.querySelector("#exp-dungeon-battle-controls");
+  const blessingBarEl = container.querySelector("#exp-blessing-bar");
   const retreatBattleBtnEl = container.querySelector("#btn-retreat-battle");
 
   const toggleBtnEl = container.querySelector("#btn-toggle-battle");
@@ -636,6 +638,15 @@ export function createExploreView(container, handlers) {
       btn.classList.toggle("active", spd === snapshot.speed);
     }
 
+    if (snapshot.exploreBlessing && !inDungeonBattle) {
+      const b = snapshot.exploreBlessing;
+      blessingBarEl.hidden = false;
+      blessingBarEl.innerHTML = `${b.icon} <strong>${b.name}</strong>：${b.summary}（残り${b.remainingBattles}戦）`;
+    } else {
+      blessingBarEl.hidden = true;
+      blessingBarEl.innerHTML = "";
+    }
+
     // 道中探索中 vs 戦闘中のステージ表示切替
     const isExploringStage = Boolean(snapshot.exploring && !inDungeonBattle);
     if (isExploringStage) {
@@ -662,7 +673,11 @@ export function createExploreView(container, handlers) {
       if (cardEl) {
         cardEl.classList.toggle("explore-stage-special", isSpecial);
         cardEl.querySelector(".explore-stage-title").textContent = `🧭 探索中…（${spotTitle}）`;
-        cardEl.querySelector(".explore-special-badge").hidden = !isSpecial;
+        const badgeEl = cardEl.querySelector(".explore-special-badge");
+        badgeEl.hidden = !isSpecial;
+        badgeEl.textContent = snapshot.activeChainTitle
+          ? `✨ 連鎖：${snapshot.activeChainTitle}`
+          : "✨ 特別イベント";
         cardEl.querySelector(".explore-stage-text").textContent =
           snapshot.lastExploreText || "周囲の様子をうかがいながら進んでいる…";
       }

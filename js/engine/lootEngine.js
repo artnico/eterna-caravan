@@ -274,19 +274,21 @@ export function rollAffixesForRegion(rarity, regionId) {
  * 戦闘ドロップ用にランダム装備またはクレストを生成する
  * @param {string} regionId
  * @param {number} enemyLevel
- * @param {number|{ rarityBonusPct?: number, guaranteeMinRarity?: string|null }} [options=0]
+ * @param {number|{ rarityBonusPct?: number, guaranteeMinRarity?: string|null, slotFilter?: string|null }} [options=0]
  * @returns {object|null}
  */
 export function rollEquipmentDrop(regionId, enemyLevel, options = 0) {
   const opts =
     typeof options === "number" ? { rarityBonusPct: options } : options || {};
   const rarity = rollRarity(opts.rarityBonusPct || 0, opts.guaranteeMinRarity || null);
+  const slotFilter = opts.slotFilter || null;
 
-  // レジェンダリー、またはレア/エピック時の低確率（8%）でクレストを抽選
+  // レジェンダリー、またはレア/エピック時の低確率（8%）でクレストを抽選（スロット指定時は除く）
   const regionCrests = CRESTS.filter(
     (c) => !c.region_origin || c.region_origin === regionId
   );
   if (
+    !slotFilter &&
     regionCrests.length > 0 &&
     (rarity === "legendary" || ((rarity === "rare" || rarity === "epic") && Math.random() < 0.08))
   ) {
@@ -303,16 +305,21 @@ export function rollEquipmentDrop(regionId, enemyLevel, options = 0) {
 
   // 敵レベル帯（min_level）に応じた通常ドロップ装備プールを抽出（クラフト限定品は除外）
   const droppableBases = BASE_ITEMS.filter((item) => !item.craft_only);
+  const filteredBases = slotFilter
+    ? droppableBases.filter((item) => item.slot === slotFilter)
+    : droppableBases;
+  const sourceBases = filteredBases.length > 0 ? filteredBases : droppableBases;
+
   const maxEquipLv = enemyLevel + 3;
   const minEquipLv = Math.max(1, enemyLevel - 20);
-  let pool = droppableBases.filter((item) => {
+  let pool = sourceBases.filter((item) => {
     const lv = item.min_level || 1;
     return lv <= maxEquipLv && lv >= minEquipLv;
   });
   if (pool.length === 0) {
-    pool = droppableBases.filter((item) => (item.min_level || 1) <= maxEquipLv);
+    pool = sourceBases.filter((item) => (item.min_level || 1) <= maxEquipLv);
   }
-  const basePool = pool.length > 0 ? pool : droppableBases;
+  const basePool = pool.length > 0 ? pool : sourceBases;
   const pickedBase = basePool[Math.floor(Math.random() * basePool.length)];
 
   const { prefix, suffix, extraBonus } = rollAffixesForRegion(rarity, regionId);

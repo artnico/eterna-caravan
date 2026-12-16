@@ -775,6 +775,58 @@ export const ENEMIES = [
     equip_drop_rate: 1.0,
     material_drops: [{ material_id: "mat_astral_crystal", chance: 0.7 }],
     skills: ["skill_enemy_dark_bolt", "skill_enemy_wind_cutter"]
+  },
+  // === 連鎖イベント最終段階：試練の幻影レア敵 ===
+  {
+    id: "rare_phantom_knight",
+    name: "古騎士の幻影",
+    level: 1,
+    is_rare: true,
+    scale_to_spot: true,
+    element: "wind",
+    weaknesses: ["fire", "earth"],
+    resistances: ["wind", "holy"],
+    description: "風見塚の記憶から呼び覚まされた古騎士の試練幻影。打ち勝てば主武器と騎士の闘志を授かる。",
+    stats: { HP: 135, MP: 30, ATK: 30, DEF: 28, MATK: 20, MDEF: 24, SPD: 24, TEC: 22 },
+    exp: 75,
+    gold: 95,
+    equip_drop_rate: 1.0,
+    material_drops: [{ material_id: "mat_ancient_shard", chance: 1.0 }],
+    skills: ["skill_enemy_wind_cutter", "skill_enemy_tackle"]
+  },
+  {
+    id: "rare_phantom_valkyrie",
+    name: "極光の戦乙女幻影",
+    level: 1,
+    is_rare: true,
+    scale_to_spot: true,
+    element: "ice",
+    weaknesses: ["fire", "thunder"],
+    resistances: ["ice", "water"],
+    description: "極光のカーテンから舞い降りる氷の戦乙女幻影。見事打ち破れば高レア装備と欠片が授けられる。",
+    stats: { HP: 145, MP: 38, ATK: 32, DEF: 26, MATK: 34, MDEF: 30, SPD: 28, TEC: 24 },
+    exp: 90,
+    gold: 110,
+    equip_drop_rate: 1.0,
+    material_drops: [{ material_id: "mat_dragon_scale", chance: 0.9 }],
+    skills: ["skill_enemy_ice_shard", "skill_enemy_wind_cutter"]
+  },
+  {
+    id: "rare_astral_arbiter",
+    name: "星環の古代裁定者",
+    level: 1,
+    is_rare: true,
+    scale_to_spot: true,
+    element: "holy",
+    weaknesses: ["dark"],
+    resistances: ["holy", "wind", "thunder"],
+    description: "星辰の時空残響が具現化した古代の守護記憶。打ち勝てばレジェンダリー装備と保護石が約束される。",
+    stats: { HP: 165, MP: 48, ATK: 34, DEF: 32, MATK: 38, MDEF: 34, SPD: 29, TEC: 26 },
+    exp: 110,
+    gold: 145,
+    equip_drop_rate: 1.0,
+    material_drops: [{ material_id: "mat_astral_crystal", chance: 1.0 }],
+    skills: ["skill_enemy_dark_bolt", "skill_enemy_shock_sting"]
   }
 ];
 

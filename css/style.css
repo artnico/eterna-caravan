@@ -758,6 +758,20 @@ body {
   border-color: rgba(255, 213, 79, 0.55);
 }
 
+.blessing-bar {
+  margin-top: 6px;
+  padding: 4px 8px;
+  border-radius: 6px;
+  border: 1px solid rgba(255, 213, 79, 0.45);
+  background: linear-gradient(90deg, rgba(255, 213, 79, 0.14), rgba(140, 229, 207, 0.1));
+  color: #ffe8a3;
+  font-size: 11px;
+  line-height: 1.35;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
 .explore-stage-text {
   margin: 4px 0 0;
   font-size: 11px;
