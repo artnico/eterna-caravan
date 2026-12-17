@@ -21,6 +21,9 @@ let activeMemberId = null;
 let currentJobTierFilter = "all";
 let currentMasteryCategory = "combat";
 let lastJobFeedback = "";
+let currentJobDetailsExpanded = false;
+let jobTreeExpanded = false;
+let reactionsExpanded = false;
 
 const JOB_TIER_TABS = [
   { id: "all", label: "すべて" },
@@ -91,6 +94,10 @@ export function renderJobView(container, state, handlers = {}) {
   const multEntries = Object.entries(currentJob.stat_multipliers || {})
     .map(([k, v]) => `<span class="chip">${k} ×${v.toFixed(2)}</span>`)
     .join("");
+
+  const unlockedJobCount = JOBS.filter(
+    (j) => selectedChar.jobId === j.id || getJobUnlockStatus(selectedChar, j).unlocked
+  ).length;
 
   const filteredJobs =
     currentJobTierFilter === "all"
@@ -228,32 +235,52 @@ export function renderJobView(container, state, handlers = {}) {
       ${lastJobFeedback ? `<div class="feedback-banner">${lastJobFeedback}</div>` : ""}
 
       <section class="card">
-        <div class="section-header-row">
+        <button
+          type="button"
+          class="collapsible-header-btn"
+          id="btn-toggle-current-job"
+          aria-expanded="${currentJobDetailsExpanded}"
+        >
           <h2>現在のジョブ：${currentJob.name}（Lv.${currentJobProg.level}）</h2>
-          <span class="badge">Tier ${currentJob.tier}</span>
-        </div>
-        <p class="spot-desc">${currentJob.role} — ${currentJob.description}</p>
-        <div class="bar-wrap">
+          <span class="collapsible-header-meta">
+            <span class="badge">Tier ${currentJob.tier}</span>
+            <span class="collapsible-caret">${currentJobDetailsExpanded ? "▴ 閉じる" : "▾ 詳細"}</span>
+          </span>
+        </button>
+        <div class="bar-wrap" style="margin-top:8px;">
           <div class="bar-label">
             <span>ジョブEXP</span>
             <span>${currentJobProg.exp} / ${reqJobExp} (${jobExpPct}%)</span>
           </div>
           <div class="bar-track"><div class="bar-fill bar-ct" style="width:${jobExpPct}%"></div></div>
         </div>
-        <div class="chip-wrap">${multEntries}</div>
+        <div class="collapsible-body" ${currentJobDetailsExpanded ? "" : "hidden"}>
+          <p class="spot-desc">${currentJob.role} — ${currentJob.description}</p>
+          <div class="chip-wrap">${multEntries}</div>
 
-        <h3 class="sub-heading">ジョブ固定スキル（4枠）</h3>
-        <div class="skills-list">${skillRows}</div>
+          <h3 class="sub-heading">ジョブ固定スキル（4枠）</h3>
+          <div class="skills-list">${skillRows}</div>
+        </div>
       </section>
 
       <section class="card">
-        <div class="section-header-row">
+        <button
+          type="button"
+          class="collapsible-header-btn"
+          id="btn-toggle-job-tree"
+          aria-expanded="${jobTreeExpanded}"
+        >
           <h2>ジョブツリー＆転職（${selectedChar.name}）</h2>
-          <span class="badge badge-subtle">全${JOBS.length}職</span>
+          <span class="collapsible-header-meta">
+            <span class="badge badge-subtle">解放 ${unlockedJobCount}/${JOBS.length}</span>
+            <span class="collapsible-caret">${jobTreeExpanded ? "▴ 閉じる" : "▾ 開く"}</span>
+          </span>
+        </button>
+        <div class="collapsible-body" ${jobTreeExpanded ? "" : "hidden"}>
+          <p class="hint-text">転職しても各ジョブのレベルや熟練度ボーナスは引き継がれます。</p>
+          <div class="subtabs">${jobTierButtons}</div>
+          <div class="mastery-list">${jobTreeCards}</div>
         </div>
-        <p class="hint-text">転職しても各ジョブのレベルや熟練度ボーナスは引き継がれます。</p>
-        <div class="subtabs">${jobTierButtons}</div>
-        <div class="mastery-list">${jobTreeCards}</div>
       </section>
 
       <section class="card">
@@ -263,23 +290,33 @@ export function renderJobView(container, state, handlers = {}) {
       </section>
 
       <section class="card">
-        <div class="section-header-row">
+        <button
+          type="button"
+          class="collapsible-header-btn"
+          id="btn-toggle-reactions"
+          aria-expanded="${reactionsExpanded}"
+        >
           <h2>属性・状態異常連携一覧</h2>
-          <span class="badge badge-subtle">全${REACTIONS.length}種</span>
-        </div>
-        <p class="hint-text">起点となる状態異常に、対応する属性・タグの攻撃を当てると連携が発動します。</p>
-        <div class="mastery-list">
-          ${REACTIONS.map(
-            (r) => `
-              <div class="reaction-row">
-                <div class="section-header-row">
-                  <strong>${r.icon || "⚡"} ${r.name}</strong>
-                  <span class="badge badge-subtle">${r.combo_label}</span>
+          <span class="collapsible-header-meta">
+            <span class="badge badge-subtle">全${REACTIONS.length}種</span>
+            <span class="collapsible-caret">${reactionsExpanded ? "▴ 閉じる" : "▾ 開く"}</span>
+          </span>
+        </button>
+        <div class="collapsible-body" ${reactionsExpanded ? "" : "hidden"}>
+          <p class="hint-text">起点となる状態異常に、対応する属性・タグの攻撃を当てると連携が発動します。</p>
+          <div class="mastery-list">
+            ${REACTIONS.map(
+              (r) => `
+                <div class="reaction-row">
+                  <div class="section-header-row">
+                    <strong>${r.icon || "⚡"} ${r.name}</strong>
+                    <span class="badge badge-subtle">${r.combo_label}</span>
+                  </div>
+                  <p class="skill-desc">${r.summary}</p>
                 </div>
-                <p class="skill-desc">${r.summary}</p>
-              </div>
-            `
-          ).join("")}
+              `
+            ).join("")}
+          </div>
         </div>
       </section>
     </div>
@@ -313,6 +350,30 @@ export function renderJobView(container, state, handlers = {}) {
         const res = handlers.onChangeJob(selectedChar.id, btn.dataset.jobId);
         lastJobFeedback = res?.message || "";
       }
+    });
+  }
+
+  const toggleCurrentJobBtn = container.querySelector("#btn-toggle-current-job");
+  if (toggleCurrentJobBtn) {
+    toggleCurrentJobBtn.addEventListener("click", () => {
+      currentJobDetailsExpanded = !currentJobDetailsExpanded;
+      renderJobView(container, state, handlers);
+    });
+  }
+
+  const toggleJobTreeBtn = container.querySelector("#btn-toggle-job-tree");
+  if (toggleJobTreeBtn) {
+    toggleJobTreeBtn.addEventListener("click", () => {
+      jobTreeExpanded = !jobTreeExpanded;
+      renderJobView(container, state, handlers);
+    });
+  }
+
+  const toggleReactionsBtn = container.querySelector("#btn-toggle-reactions");
+  if (toggleReactionsBtn) {
+    toggleReactionsBtn.addEventListener("click", () => {
+      reactionsExpanded = !reactionsExpanded;
+      renderJobView(container, state, handlers);
     });
   }
 }
