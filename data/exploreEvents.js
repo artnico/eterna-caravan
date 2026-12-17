@@ -409,6 +409,14 @@ export function getExploreBlessingById(blessingId) {
 }
 
 /**
+ * 1回の道中探索あたりの特別イベント全体発生率
+ */
+export const SPECIAL_EXPLORE_RATES = {
+  chainPerExplore: 0.018, // 1道中探索あたり約1.8%（約55戦に1回）
+  strayPerExplore: 0.025 // 1道中探索あたり約2.5%（約40戦に1回）
+};
+
+/**
  * 特別なエリア・国別固有で超低確率発生する多段階連鎖イベント（全10系統）
  * continueMasteryId のパーティ内最大ランクに応じて継続確率が上昇し、4段階目の大当たりや試練戦闘へ発展する
  */
@@ -420,7 +428,7 @@ export const CHAIN_EXPLORE_EVENTS = [
     spotIds: ["arcadia_old_ruins"],
     triggerChance: 0.012,
     continueMasteryId: "appraisal_treasure",
-    continueBonusPerRank: 0.015,
+    continueBonusPerRank: 0.008,
     steps: [
       {
         icon: "🌌",
@@ -428,7 +436,7 @@ export const CHAIN_EXPLORE_EVENTS = [
         tags: ["adventure:appraise"],
         exp: 3,
         allParty: false,
-        continueChance: 0.72,
+        continueChance: 0.45,
         endText: "雲が流れ、静かな星空のもとで心身を休めて先へ進んだ。"
       },
       {
@@ -437,7 +445,7 @@ export const CHAIN_EXPLORE_EVENTS = [
         tags: ["adventure:appraise", "element:holy"],
         exp: 6,
         allParty: true,
-        continueChance: 0.58,
+        continueChance: 0.35,
         endText: "満天の星光に照らされながら、旅の感覚が研ぎ澄まされた。"
       },
       {
@@ -446,7 +454,7 @@ export const CHAIN_EXPLORE_EVENTS = [
         tags: ["adventure:gather", "adventure:appraise"],
         exp: 10,
         allParty: true,
-        continueChance: 0.22,
+        continueChance: 0.14,
         continueText: "──さらに夜空一面が白銀に輝き、大流星群の予兆が満ちていく…！",
         reward: {
           minRarity: "epic",
@@ -478,7 +486,7 @@ export const CHAIN_EXPLORE_EVENTS = [
     spotIds: ["arcadia_old_ruins", "zahar_pyramid_2", "aeterna_corridor_1", "aeterna_core_2"],
     triggerChance: 0.012,
     continueMasteryId: "gathering_excavation",
-    continueBonusPerRank: 0.015,
+    continueBonusPerRank: 0.008,
     steps: [
       {
         icon: "🪨",
@@ -486,7 +494,7 @@ export const CHAIN_EXPLORE_EVENTS = [
         tags: ["adventure:gather"],
         exp: 3,
         allParty: false,
-        continueChance: 0.68,
+        continueChance: 0.42,
         endText: "碑文の一部を読み解き、古代の知識に触れた。"
       },
       {
@@ -495,7 +503,7 @@ export const CHAIN_EXPLORE_EVENTS = [
         tags: ["adventure:appraise", "action:magic"],
         exp: 6,
         allParty: true,
-        continueChance: 0.55,
+        continueChance: 0.32,
         endText: "魔導陣から溢れた残滓魔力を浴び、一行の感応力が高まった。"
       },
       {
@@ -520,7 +528,7 @@ export const CHAIN_EXPLORE_EVENTS = [
     spotIds: [],
     triggerChance: 0.011,
     continueMasteryId: "trade_negotiation",
-    continueBonusPerRank: 0.015,
+    continueBonusPerRank: 0.008,
     steps: [
       {
         icon: "🔔",
@@ -528,7 +536,7 @@ export const CHAIN_EXPLORE_EVENTS = [
         tags: ["adventure:trade"],
         exp: 3,
         allParty: false,
-        continueChance: 0.68,
+        continueChance: 0.42,
         endText: "鈴の音はやがて風にかき消え、穏やかな気配だけが残った。"
       },
       {
@@ -538,7 +546,7 @@ export const CHAIN_EXPLORE_EVENTS = [
         exp: 6,
         allParty: true,
         contribGain: 5,
-        continueChance: 0.55,
+        continueChance: 0.32,
         endText: "幻商人の助言を受け、街道での商機を見極める目を養った。"
       },
       {
@@ -564,7 +572,7 @@ export const CHAIN_EXPLORE_EVENTS = [
     spotIds: [],
     triggerChance: 0.012,
     continueMasteryId: "alchemy_potion",
-    continueBonusPerRank: 0.015,
+    continueBonusPerRank: 0.008,
     steps: [
       {
         icon: "🧚",
@@ -572,7 +580,7 @@ export const CHAIN_EXPLORE_EVENTS = [
         tags: ["adventure:potion"],
         exp: 3,
         allParty: false,
-        continueChance: 0.68,
+        continueChance: 0.42,
         endText: "精霊の案内で清らかな湧き水を見つけ、喉を潤した。"
       },
       {
@@ -581,7 +589,7 @@ export const CHAIN_EXPLORE_EVENTS = [
         tags: ["adventure:potion", "element:holy"],
         exp: 6,
         allParty: true,
-        continueChance: 0.55,
+        continueChance: 0.32,
         endText: "澄んだ泉のほとりで英気を養い、次なる戦いに備えた。"
       },
       {
@@ -607,7 +615,7 @@ export const CHAIN_EXPLORE_EVENTS = [
     spotIds: [],
     triggerChance: 0.012,
     continueMasteryId: "appraisal_treasure",
-    continueBonusPerRank: 0.015,
+    continueBonusPerRank: 0.008,
     steps: [
       {
         icon: "🗡️",
@@ -615,7 +623,7 @@ export const CHAIN_EXPLORE_EVENTS = [
         tags: ["adventure:appraise"],
         exp: 4,
         allParty: false,
-        continueChance: 0.72,
+        continueChance: 0.45,
         endText: "古騎士たちの旅路に思いを馳せながら先を急いだ。"
       },
       {
@@ -624,7 +632,7 @@ export const CHAIN_EXPLORE_EVENTS = [
         tags: ["weapon:sword", "weapon:shield"],
         exp: 7,
         allParty: true,
-        continueChance: 0.6,
+        continueChance: 0.35,
         endText: "剣と盾の理を感じ取り、仲間の練度が一段と上がった。"
       },
       {
@@ -634,7 +642,7 @@ export const CHAIN_EXPLORE_EVENTS = [
         exp: 8,
         allParty: true,
         contribGain: 6,
-        continueChance: 0.42,
+        continueChance: 0.22,
         continueText: "──突如、風見塚から凛とした剣気が立ち昇り、古の試練が姿を現す…！",
         reward: {
           minRarity: "rare",
@@ -671,7 +679,7 @@ export const CHAIN_EXPLORE_EVENTS = [
     spotIds: [],
     triggerChance: 0.012,
     continueMasteryId: "lockpick_trap",
-    continueBonusPerRank: 0.015,
+    continueBonusPerRank: 0.008,
     steps: [
       {
         icon: "⛵",
@@ -679,7 +687,7 @@ export const CHAIN_EXPLORE_EVENTS = [
         tags: ["adventure:gather"],
         exp: 4,
         allParty: false,
-        continueChance: 0.7,
+        continueChance: 0.42,
         endText: "潮が満ち始める前に浜辺へ引き返した。"
       },
       {
@@ -688,7 +696,7 @@ export const CHAIN_EXPLORE_EVENTS = [
         tags: ["adventure:lockpick", "adventure:appraise"],
         exp: 6,
         allParty: true,
-        continueChance: 0.58,
+        continueChance: 0.32,
         endText: "航海の記録を読み解き、海上の勘を養った。"
       },
       {
@@ -697,7 +705,7 @@ export const CHAIN_EXPLORE_EVENTS = [
         tags: ["adventure:lockpick", "adventure:trade"],
         exp: 9,
         allParty: true,
-        continueChance: 0.25,
+        continueChance: 0.16,
         continueText: "──金庫の底にさらに精巧な二重底の仕掛けを見つけた！",
         reward: {
           minRarity: "rare",
@@ -729,7 +737,7 @@ export const CHAIN_EXPLORE_EVENTS = [
     spotIds: [],
     triggerChance: 0.012,
     continueMasteryId: "lockpick_trap",
-    continueBonusPerRank: 0.015,
+    continueBonusPerRank: 0.008,
     steps: [
       {
         icon: "⚙️",
@@ -737,7 +745,7 @@ export const CHAIN_EXPLORE_EVENTS = [
         tags: ["adventure:lockpick"],
         exp: 4,
         allParty: false,
-        continueChance: 0.7,
+        continueChance: 0.42,
         endText: "小さな部品だけ回収し、作業音の中を先へ進んだ。"
       },
       {
@@ -746,7 +754,7 @@ export const CHAIN_EXPLORE_EVENTS = [
         tags: ["adventure:lockpick", "adventure:gather"],
         exp: 7,
         allParty: true,
-        continueChance: 0.58,
+        continueChance: 0.32,
         endText: "精密な機構の構造を学び、手先の器用さが磨かれた。"
       },
       {
@@ -755,7 +763,7 @@ export const CHAIN_EXPLORE_EVENTS = [
         tags: ["adventure:lockpick", "adventure:appraise"],
         exp: 10,
         allParty: true,
-        continueChance: 0.25,
+        continueChance: 0.16,
         continueText: "──自動人形の胸部コアが共鳴し、奥義整備コードが起動した！",
         reward: {
           shardCount: 3,
@@ -785,7 +793,7 @@ export const CHAIN_EXPLORE_EVENTS = [
     spotIds: [],
     triggerChance: 0.012,
     continueMasteryId: "gathering_excavation",
-    continueBonusPerRank: 0.015,
+    continueBonusPerRank: 0.008,
     steps: [
       {
         icon: "🏜️",
@@ -793,7 +801,7 @@ export const CHAIN_EXPLORE_EVENTS = [
         tags: ["adventure:gather"],
         exp: 4,
         allParty: false,
-        continueChance: 0.7,
+        continueChance: 0.42,
         endText: "風向きが変わる前に砂丘を降り、先へと向かった。"
       },
       {
@@ -802,7 +810,7 @@ export const CHAIN_EXPLORE_EVENTS = [
         tags: ["adventure:gather", "adventure:appraise"],
         exp: 7,
         allParty: true,
-        continueChance: 0.58,
+        continueChance: 0.32,
         endText: "砂漠の古代知識に触れ、発掘の勘がさらに研ぎ澄まされた。"
       },
       {
@@ -811,7 +819,7 @@ export const CHAIN_EXPLORE_EVENTS = [
         tags: ["adventure:gather", "adventure:appraise"],
         exp: 10,
         allParty: true,
-        continueChance: 0.24,
+        continueChance: 0.15,
         continueText: "──祭壇の奥から重厚な石扉が開き、太陽王の隠し宝物庫が現れた！",
         reward: {
           minRarity: "epic",
@@ -842,7 +850,7 @@ export const CHAIN_EXPLORE_EVENTS = [
     spotIds: [],
     triggerChance: 0.012,
     continueMasteryId: "appraisal_treasure",
-    continueBonusPerRank: 0.015,
+    continueBonusPerRank: 0.008,
     steps: [
       {
         icon: "❄️",
@@ -850,7 +858,7 @@ export const CHAIN_EXPLORE_EVENTS = [
         tags: ["adventure:appraise"],
         exp: 4,
         allParty: false,
-        continueChance: 0.72,
+        continueChance: 0.45,
         endText: "儚い光の帯を見送り、白銀の雪原を踏みしめた。"
       },
       {
@@ -859,7 +867,7 @@ export const CHAIN_EXPLORE_EVENTS = [
         tags: ["element:ice", "element:holy", "action:magic"],
         exp: 10,
         allParty: true,
-        continueChance: 0.6,
+        continueChance: 0.35,
         endText: "極光の冷気に澄んだ魔力を感じ取り、魔法制御が向上した。"
       },
       {
@@ -868,7 +876,7 @@ export const CHAIN_EXPLORE_EVENTS = [
         tags: ["adventure:gather", "adventure:appraise", "element:ice"],
         exp: 11,
         allParty: true,
-        continueChance: 0.28,
+        continueChance: 0.18,
         continueText: "──極光のカーテンから蒼氷の戦乙女幻影が舞い降り、一行へ試練を告げた！",
         reward: {
           minRarity: "epic",
@@ -903,7 +911,7 @@ export const CHAIN_EXPLORE_EVENTS = [
     spotIds: [],
     triggerChance: 0.012,
     continueMasteryId: "appraisal_treasure",
-    continueBonusPerRank: 0.015,
+    continueBonusPerRank: 0.008,
     steps: [
       {
         icon: "✨",
@@ -911,7 +919,7 @@ export const CHAIN_EXPLORE_EVENTS = [
         tags: ["adventure:appraise"],
         exp: 5,
         allParty: false,
-        continueChance: 0.72,
+        continueChance: 0.45,
         endText: "淡い残響が雲海へ溶けて消えた。"
       },
       {
@@ -920,7 +928,7 @@ export const CHAIN_EXPLORE_EVENTS = [
         tags: ["element:holy", "element:dark", "action:magic", "weapon:sword"],
         exp: 12,
         allParty: true,
-        continueChance: 0.6,
+        continueChance: 0.35,
         endText: "古代星図の片鱗を読み解き、一行の技量が研ぎ澄まされた。"
       },
       {
@@ -929,7 +937,7 @@ export const CHAIN_EXPLORE_EVENTS = [
         tags: ["adventure:appraise", "adventure:gather"],
         exp: 14,
         allParty: true,
-        continueChance: 0.28,
+        continueChance: 0.18,
         continueText: "──星図の中心から古代の守護記憶が具現化し、最後の試練が幕を開けた！",
         reward: {
           minRarity: "epic",

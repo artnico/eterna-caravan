@@ -326,8 +326,8 @@ export const MASTERIES = [
     trigger_tags_all: [],
     trigger_tags_any: ["adventure:explore", "adventure:dungeon"],
     stat_per_rank: {},
-    passive_bonus_per_rank: { hidden_spot_rate: 0.4, chain_continue_pct: 0.5, dungeon_potion_bonus: 0.25 },
-    passive_caps: { hidden_spot_rate: 10, chain_continue_pct: 10, dungeon_potion_bonus: 3 },
+    passive_bonus_per_rank: { hidden_spot_rate: 0.4, chain_continue_pct: 0.3, dungeon_potion_bonus: 0.25 },
+    passive_caps: { hidden_spot_rate: 10, chain_continue_pct: 6, dungeon_potion_bonus: 3 },
     description: "道中探索・ダンジョン踏破・泉や仕掛け扉で成長。隠し発見率・連鎖継続率・ダンジョン初期ポーション数を底上げする。"
   },
   {

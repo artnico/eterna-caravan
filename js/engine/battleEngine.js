@@ -13,6 +13,7 @@ import {
   ADVENTURE_EXPLORE_EVENTS,
   COMBAT_TRAINING_EVENTS,
   ENCOUNTER_PRELUDES,
+  SPECIAL_EXPLORE_RATES,
   CHAIN_EXPLORE_EVENTS,
   STRAY_MONSTER_PATTERNS,
   getRegionScenery,
@@ -65,6 +66,7 @@ export class BattleEngine {
     this.lastExploreText = "";
     this.lastExploreWasSpecial = false;
     this.lastExploreSpecialTitle = null;
+    this.specialExploreRolled = false;
     this.activeChain = null;
     this.pendingStray = null;
     this.forcedRareEnemyId = null;
@@ -477,6 +479,7 @@ export class BattleEngine {
     this.lastExploreText = "";
     this.lastExploreWasSpecial = false;
     this.lastExploreSpecialTitle = null;
+    this.specialExploreRolled = false;
     this.activeChain = null;
     this.pendingStray = null;
     this.forcedRareEnemyId = null;
@@ -505,6 +508,7 @@ export class BattleEngine {
     this.exploreStep = 0;
     this.lastExploreWasSpecial = false;
     this.lastExploreSpecialTitle = null;
+    this.specialExploreRolled = false;
     this.activeChain = null;
     this.pendingStray = null;
     this.forcedRareEnemyId = null;
@@ -710,48 +714,66 @@ export class BattleEngine {
 
     this.exploreStep += 1;
 
-    // 3. デバッグ誘発または超低確率の特別イベント（連鎖 / はぐれモンスター）抽選
+    // 3. デバッグ誘発または1道中1回限定の特別イベント（連鎖 / はぐれモンスター）抽選
     const forced = this.debugForceExploreEvent;
     this.debugForceExploreEvent = null;
+    const canRollSpecial =
+      !forced &&
+      !this.specialExploreRolled &&
+      this.exploreStep >= Math.min(2, this.exploreTotalSteps);
+    if (canRollSpecial) {
+      this.specialExploreRolled = true;
+    }
 
-    if (forced === "chain" || (!forced && this.exploreStep >= 2)) {
-      const eligibleChains = CHAIN_EXPLORE_EVENTS.filter((c) => {
-        const matchSpot = Array.isArray(c.spotIds) && c.spotIds.includes(spot?.id);
-        const matchRegion = Array.isArray(c.regionIds) && c.regionIds.includes(regionId);
-        return matchSpot || matchRegion;
-      });
+    const eligibleChains = CHAIN_EXPLORE_EVENTS.filter((c) => {
+      const matchSpot = Array.isArray(c.spotIds) && c.spotIds.includes(spot?.id);
+      const matchRegion = Array.isArray(c.regionIds) && c.regionIds.includes(regionId);
+      return matchSpot || matchRegion;
+    });
+
+    let triggeredChain = null;
+    if (forced === "chain") {
       const chainPool = eligibleChains.length > 0 ? eligibleChains : CHAIN_EXPLORE_EVENTS;
-      let triggeredChain = null;
-      if (forced === "chain") {
-        const filteredPool =
-          chainPool.length > 1 && this.lastDebugChainId
-            ? chainPool.filter((c) => c.id !== this.lastDebugChainId)
-            : chainPool;
-        triggeredChain = filteredPool[Math.floor(Math.random() * filteredPool.length)];
-        this.lastDebugChainId = triggeredChain ? triggeredChain.id : null;
-      } else {
-        for (const c of eligibleChains) {
-          if (Math.random() < (c.triggerChance || 0.01)) {
-            triggeredChain = c;
-            break;
-          }
+      const filteredPool =
+        chainPool.length > 1 && this.lastDebugChainId
+          ? chainPool.filter((c) => c.id !== this.lastDebugChainId)
+          : chainPool;
+      triggeredChain = filteredPool[Math.floor(Math.random() * filteredPool.length)];
+      this.lastDebugChainId = triggeredChain ? triggeredChain.id : null;
+    } else if (
+      canRollSpecial &&
+      eligibleChains.length > 0 &&
+      Math.random() < (SPECIAL_EXPLORE_RATES.chainPerExplore || 0.018)
+    ) {
+      const totalWeight = eligibleChains.reduce((sum, c) => sum + (c.triggerChance || 0.01), 0);
+      let roll = Math.random() * totalWeight;
+      triggeredChain = eligibleChains[0];
+      for (const c of eligibleChains) {
+        roll -= c.triggerChance || 0.01;
+        if (roll <= 0) {
+          triggeredChain = c;
+          break;
         }
-      }
-      if (triggeredChain) {
-        this.activeChain = {
-          event: triggeredChain,
-          stepIndex: 0,
-          forceComplete: forced === "chain"
-        };
-        text = this._advanceChainStep(region, spot);
-        this.lastExploreText = text;
-        saveState(this.state);
-        this._emit();
-        return;
       }
     }
 
-    if (forced === "stray" || (!forced && this.exploreStep >= 2 && Math.random() < 0.03)) {
+    if (triggeredChain) {
+      this.activeChain = {
+        event: triggeredChain,
+        stepIndex: 0,
+        forceComplete: forced === "chain"
+      };
+      text = this._advanceChainStep(region, spot);
+      this.lastExploreText = text;
+      saveState(this.state);
+      this._emit();
+      return;
+    }
+
+    if (
+      forced === "stray" ||
+      (canRollSpecial && Math.random() < (SPECIAL_EXPLORE_RATES.strayPerExplore || 0.025))
+    ) {
       const eligibleStrays = STRAY_MONSTER_PATTERNS.filter(
         (s) => !s.regionIds || s.regionIds.length === 0 || s.regionIds.includes(regionId)
       );
@@ -856,8 +878,8 @@ export class BattleEngine {
     const maxRank = masteryId
       ? Math.max(0, ...party.map((c) => c.masteries?.[masteryId]?.rank || 0))
       : 0;
-    const perRankBonus = step.continueBonusPerRank ?? event.continueBonusPerRank ?? 0.015;
-    const masteryBonus = Math.min(0.25, maxRank * perRankBonus);
+    const perRankBonus = step.continueBonusPerRank ?? event.continueBonusPerRank ?? 0.008;
+    const masteryBonus = Math.min(0.12, maxRank * perRankBonus);
     const expLoreDef = getMasteryById("expedition_lore");
     const maxExpLoreRank = Math.max(
       0,
@@ -866,8 +888,8 @@ export class BattleEngine {
     const expLoreBonus = expLoreDef
       ? computeMasteryPassiveValue(expLoreDef, "chain_continue_pct", maxExpLoreRank) / 100
       : 0;
-    const baseChance = step.continueChance ?? 0.65;
-    const effectiveChance = Math.min(0.95, baseChance + masteryBonus + expLoreBonus);
+    const baseChance = step.continueChance ?? 0.42;
+    const effectiveChance = Math.min(0.85, baseChance + masteryBonus + expLoreBonus);
     const roll = Math.random();
     const continues = hasNext && (forceComplete || roll < effectiveChance);
     const savedByMastery = continues && !forceComplete && roll >= baseChance;
