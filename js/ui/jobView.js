@@ -2,17 +2,26 @@
  * ジョブ・熟練度タブのUIビュー（メンバー切替・ジョブツリー・転職・熟練度3サブタブ）
  */
 
-import { JOBS, getJobById } from "../../data/jobs.js";
+import { JOBS, getJobById, getJobLearnedSkillIds } from "../../data/jobs.js";
 import {
   MASTERIES,
   MASTERY_PASSIVE_META,
   computeMasteryPassiveValue,
   getMasteryById
 } from "../../data/masteries.js";
-import { getSkillById, REACTIONS } from "../../data/skills.js";
+import { getSkillById, REACTIONS, SKILL_GROWTH_CONFIG } from "../../data/skills.js";
+import {
+  getCharacterJobSkillLoadout,
+  getCharacterInheritedSkills,
+  getEquippedSkillIds,
+  getSkillLevelInfo,
+  getSkillMpReduction
+} from "../state.js";
 import {
   getRequiredJobExp,
   getRequiredMasteryExp,
+  getRequiredSkillExp,
+  getInheritableSkills,
   getJobUnlockStatus,
   isMasteryUnlocked
 } from "../engine/growthEngine.js";
@@ -74,22 +83,183 @@ export function renderJobView(container, state, handlers = {}) {
   const reqJobExp = getRequiredJobExp(currentJobProg.level);
   const jobExpPct = Math.min(100, Math.floor((currentJobProg.exp / reqJobExp) * 100));
 
-  const skillRows = (currentJob.fixed_skills || [])
-    .map((skillId) => {
+  const learnedSkillIds = getJobLearnedSkillIds(currentJob, currentJobProg.level);
+  const jobLoadout = getCharacterJobSkillLoadout(selectedChar, currentJob.id);
+
+  const buildSkillGrowthDetailsHtml = (skill, growthScale) => {
+    if (!skill) return "";
+    if (growthScale <= 0) {
+      return `<p class="skill-desc">${skill.description || ""}</p>`;
+    }
+    const lvInfo = getSkillLevelInfo(selectedChar, skill.id);
+    const maxLv = SKILL_GROWTH_CONFIG.maxLevel;
+    const isMax = lvInfo.level >= maxLv;
+    const reqSkillExp = isMax ? 1 : getRequiredSkillExp(lvInfo.level);
+    const skillExpPct = isMax ? 100 : Math.min(100, Math.floor((lvInfo.exp / reqSkillExp) * 100));
+
+    const bonusRate =
+      skill.type === "passive"
+        ? SKILL_GROWTH_CONFIG.passiveScalePerLv
+        : SKILL_GROWTH_CONFIG.activePowerPctPerLv;
+    const bonusPct = Math.round((lvInfo.level - 1) * bonusRate * growthScale * 100);
+    const mpRed = skill.type === "passive" ? 0 : getSkillMpReduction(lvInfo.level, growthScale);
+    const bonusParts = [];
+    if (bonusPct > 0) {
+      bonusParts.push(`${skill.type === "passive" ? "効果" : "威力"}+${bonusPct}%`);
+    }
+    if (mpRed > 0) {
+      bonusParts.push(`MP-${mpRed}`);
+    }
+    const bonusLabel = bonusParts.length > 0 ? bonusParts.join("・") : "使い込みで成長";
+
+    return `
+      <p class="skill-desc">${skill.description || ""}</p>
+      <div class="bar-wrap bar-compact" style="margin-top:4px;">
+        <div class="bar-label">
+          <span>成長補正：${bonusLabel}</span>
+          <span>${isMax ? "MAX" : `${lvInfo.exp}/${reqSkillExp}`}</span>
+        </div>
+        <div class="bar-track bar-track-sm"><div class="bar-fill bar-exp" style="width:${skillExpPct}%"></div></div>
+      </div>
+    `;
+  };
+
+  const skillRows = jobLoadout
+    .map((skillId, idx) => {
       const skill = getSkillById(skillId);
       if (!skill) return "";
-      const typeLabel = skill.type === "passive" ? "パッシブ" : `MP:${skill.mp_cost}`;
+      const lvInfo = getSkillLevelInfo(selectedChar, skillId);
+      const mpRed = skill.type === "passive" ? 0 : getSkillMpReduction(lvInfo.level, 1.0);
+      const effectiveCost =
+        skill.type === "passive"
+          ? "パッシブ"
+          : skill.mp_cost > 0
+          ? `MP:${Math.max(1, skill.mp_cost - mpRed)}`
+          : "MP:0";
+      const optionsHtml = learnedSkillIds
+        .map((candId) => {
+          const cand = getSkillById(candId);
+          if (!cand) return "";
+          const candLv = getSkillLevelInfo(selectedChar, candId).level;
+          const tag = cand.type === "passive" ? "[P]" : "";
+          return `<option value="${candId}" ${candId === skillId ? "selected" : ""}>${tag}${cand.name} (Lv.${candLv})</option>`;
+        })
+        .join("");
+
       return `
         <div class="skill-row">
           <div class="skill-row-top">
-            <strong>${skill.name}</strong>
-            <span class="badge badge-subtle">${typeLabel}</span>
+            <select class="skill-slot-select" data-slot-index="${idx}" aria-label="ジョブスキル枠${idx + 1}">
+              ${optionsHtml}
+            </select>
+            <span class="collapsible-header-meta">
+              <span class="badge skill-lv-badge">Lv.${lvInfo.level}</span>
+              <span class="badge badge-subtle">${effectiveCost}</span>
+            </span>
           </div>
-          <p class="skill-desc">${skill.description || ""}</p>
+          ${buildSkillGrowthDetailsHtml(skill, 1.0)}
         </div>
       `;
     })
     .join("");
+
+  const upcomingLearnable = (currentJob.learnable_skills || []).filter(
+    (e) => e.level > currentJobProg.level
+  );
+  const learnablePreviewHtml =
+    upcomingLearnable.length > 0
+      ? `<div class="learnable-preview">今後の習得予定：${upcomingLearnable
+          .map((e) => {
+            const s = getSkillById(e.skillId);
+            return `Lv.${e.level} ${s ? s.name : e.skillId}`;
+          })
+          .join(" / ")}</div>`
+      : "";
+
+  const inheritedSlots = getCharacterInheritedSkills(selectedChar);
+  const inheritableList = getInheritableSkills(selectedChar).filter(
+    (e) => !jobLoadout.includes(e.skillId)
+  );
+  const inheritRows = inheritedSlots
+    .map((skillId, idx) => {
+      const skill = skillId ? getSkillById(skillId) : null;
+      const lvInfo = skill ? getSkillLevelInfo(selectedChar, skillId) : null;
+      const growthScale = SKILL_GROWTH_CONFIG.inheritedGrowthScale;
+      const mpRed =
+        skill && skill.type !== "passive" ? getSkillMpReduction(lvInfo.level, growthScale) : 0;
+      const typeLabel = !skill
+        ? "未設定"
+        : skill.type === "passive"
+        ? "パッシブ"
+        : skill.mp_cost > 0
+        ? `MP:${Math.max(1, skill.mp_cost - mpRed)}`
+        : "MP:0";
+
+      const optionsHtml = [
+        `<option value="">-- なし（継承しない） --</option>`,
+        ...inheritableList.map((entry) => {
+          const cLv = getSkillLevelInfo(selectedChar, entry.skillId).level;
+          const tag = entry.skill.type === "passive" ? "[P]" : "";
+          return `<option value="${entry.skillId}" ${
+            entry.skillId === skillId ? "selected" : ""
+          }>【${entry.jobName}】${tag}${entry.skill.name} (Lv.${cLv})</option>`;
+        })
+      ].join("");
+
+      return `
+        <div class="skill-row">
+          <div class="skill-row-top">
+            <select class="inherit-slot-select" data-slot-index="${idx}" aria-label="継承スキル枠${idx + 1}">
+              ${optionsHtml}
+            </select>
+            <span class="collapsible-header-meta">
+              ${
+                skill
+                  ? `<span class="badge skill-inherit-badge">Lv.${lvInfo.level} 継承50%</span>`
+                  : ""
+              }
+              <span class="badge badge-subtle">${typeLabel}</span>
+            </span>
+          </div>
+          ${skill ? buildSkillGrowthDetailsHtml(skill, growthScale) : ""}
+        </div>
+      `;
+    })
+    .join("");
+
+  const inheritHintHtml =
+    inheritableList.length === 0 && inheritedSlots.every((id) => !id)
+      ? `<p class="hint-text" style="margin:4px 0 0;">他ジョブを Lv.${SKILL_GROWTH_CONFIG.inheritMinJobLevel} 以上に育てると、習得済みスキルを最大2枠まで継承できます（成長効果50%反映）。</p>`
+      : "";
+
+  const equippedUniqueIds = Array.from(new Set(getEquippedSkillIds(selectedChar)));
+  const uniqueSkillHtml =
+    equippedUniqueIds.length > 0
+      ? `
+        <h3 class="sub-heading">装備固有スキル（一点物・成長不可）</h3>
+        <div class="skills-list">
+          ${equippedUniqueIds
+            .map((skillId) => {
+              const skill = getSkillById(skillId);
+              if (!skill) return "";
+              const typeLabel = skill.type === "passive" ? "パッシブ" : `MP:${skill.mp_cost}`;
+              return `
+                <div class="skill-row">
+                  <div class="skill-row-top">
+                    <strong>${skill.name}</strong>
+                    <span class="collapsible-header-meta">
+                      <span class="badge skill-unique-badge">固有・成長不可</span>
+                      <span class="badge badge-subtle">${typeLabel}</span>
+                    </span>
+                  </div>
+                  ${buildSkillGrowthDetailsHtml(skill, 0)}
+                </div>
+              `;
+            })
+            .join("")}
+        </div>
+      `
+      : "";
 
   const multEntries = Object.entries(currentJob.stat_multipliers || {})
     .map(([k, v]) => `<span class="chip">${k} ×${v.toFixed(2)}</span>`)
@@ -258,8 +428,15 @@ export function renderJobView(container, state, handlers = {}) {
           <p class="spot-desc">${currentJob.role} — ${currentJob.description}</p>
           <div class="chip-wrap">${multEntries}</div>
 
-          <h3 class="sub-heading">ジョブ固定スキル（4枠）</h3>
+          <h3 class="sub-heading">ジョブスキル（4枠・付け替え可）</h3>
           <div class="skills-list">${skillRows}</div>
+          ${learnablePreviewHtml}
+
+          <h3 class="sub-heading">継承スキル（2枠・成長反映50%）</h3>
+          <div class="skills-list">${inheritRows}</div>
+          ${inheritHintHtml}
+
+          ${uniqueSkillHtml}
         </div>
       </section>
 
@@ -374,6 +551,34 @@ export function renderJobView(container, state, handlers = {}) {
     toggleReactionsBtn.addEventListener("click", () => {
       reactionsExpanded = !reactionsExpanded;
       renderJobView(container, state, handlers);
+    });
+  }
+
+  for (const sel of container.querySelectorAll(".skill-slot-select")) {
+    sel.addEventListener("change", () => {
+      if (handlers.onSetJobSkillSlot) {
+        const res = handlers.onSetJobSkillSlot(
+          selectedChar.id,
+          Number(sel.dataset.slotIndex),
+          sel.value
+        );
+        lastJobFeedback = res?.message || "";
+        renderJobView(container, state, handlers);
+      }
+    });
+  }
+
+  for (const sel of container.querySelectorAll(".inherit-slot-select")) {
+    sel.addEventListener("change", () => {
+      if (handlers.onSetInheritedSkillSlot) {
+        const res = handlers.onSetInheritedSkillSlot(
+          selectedChar.id,
+          Number(sel.dataset.slotIndex),
+          sel.value || null
+        );
+        lastJobFeedback = res?.message || "";
+        renderJobView(container, state, handlers);
+      }
     });
   }
 }

@@ -8,7 +8,13 @@ import { getEnemyById } from "../../data/enemies.js";
 import { getJobById } from "../../data/jobs.js";
 import { AFFIXES, RARITY_META, getMaterialById } from "../../data/items.js";
 import { getMasteryById, computeMasteryPassiveValue } from "../../data/masteries.js";
-import { getSkillById, getStatusMeta, matchReaction, ELEMENT_LABELS } from "../../data/skills.js";
+import {
+  getSkillById,
+  getStatusMeta,
+  matchReaction,
+  ELEMENT_LABELS,
+  SKILL_GROWTH_CONFIG
+} from "../../data/skills.js";
 import {
   ADVENTURE_EXPLORE_EVENTS,
   COMBAT_TRAINING_EVENTS,
@@ -23,6 +29,9 @@ import {
 import {
   calculateCharacterStats,
   getEquippedSkillIds,
+  getCharacterCombatSkillEntries,
+  getCharacterActivePassiveSpecs,
+  getSkillLevelInfo,
   getEffectiveMpCost,
   getRequiredExp,
   getUnlockedSpeeds,
@@ -32,7 +41,7 @@ import {
   appendBattleLog,
   saveState
 } from "../state.js";
-import { processActionTags, grantJobExp } from "./growthEngine.js";
+import { processActionTags, grantJobExp, grantSkillExp } from "./growthEngine.js";
 import { processBattleLoot, rollEquipmentDrop } from "./lootEngine.js";
 import { addRegionContrib } from "./questEngine.js";
 
@@ -297,7 +306,7 @@ export class BattleEngine {
       const existing = this.allies.find((a) => a.id === char.id);
       const stats = calculateCharacterStats(char);
       const job = getJobById(char.jobId);
-      const skills = [...(job ? job.fixed_skills : []), ...getEquippedSkillIds(char)];
+      const { skills, skillMetaMap } = this._buildAllySkillState(char);
 
       if (existing) {
         const hpRatio = existing.maxHp > 0 ? existing.hp / existing.maxHp : 1;
@@ -312,6 +321,7 @@ export class BattleEngine {
         existing.maxMp = stats.MP;
         existing.mp = Math.min(stats.MP, Math.round(stats.MP * mpRatio));
         existing.skills = skills;
+        existing.skillMetaMap = skillMetaMap;
         updatedAllies.push(existing);
       } else {
         // 新加入メンバーを即座に戦闘へ合流させる
@@ -1243,6 +1253,64 @@ export class BattleEngine {
   }
 
   /**
+   * キャラクターから戦闘用スキル配列とスキル成長メタマップを構築する
+   * @param {object} char
+   * @returns {{ skills: Array<string>, skillMetaMap: Record<string, object> }}
+   */
+  _buildAllySkillState(char) {
+    const entries = getCharacterCombatSkillEntries(char);
+    const skillMetaMap = {};
+    for (const e of entries) {
+      skillMetaMap[e.skillId] = {
+        source: e.source,
+        level: e.level,
+        growthScale: e.growthScale
+      };
+    }
+    return {
+      skills: entries.map((e) => e.skillId),
+      skillMetaMap
+    };
+  }
+
+  /**
+   * スキル成長Lvと継承倍率に基づく威力・異常付与率ボーナスを算出する
+   * @param {object} actor
+   * @param {object} skill
+   * @returns {{ powerMult: number, statusBonusPct: number }}
+   */
+  _getSkillGrowthMults(actor, skill) {
+    if (!actor || actor.side !== "ally" || !skill) {
+      return { powerMult: 1, statusBonusPct: 0 };
+    }
+    const meta = actor.skillMetaMap?.[skill.id];
+    if (!meta || !meta.growthScale || meta.growthScale <= 0) {
+      return { powerMult: 1, statusBonusPct: 0 };
+    }
+    const lvDelta = Math.max(0, (meta.level || 1) - 1);
+    return {
+      powerMult: 1 + lvDelta * SKILL_GROWTH_CONFIG.activePowerPctPerLv * meta.growthScale,
+      statusBonusPct: lvDelta * SKILL_GROWTH_CONFIG.activeStatusPctPerLv * meta.growthScale
+    };
+  }
+
+  /**
+   * 使用したアクティブスキルの使い込みEXPを加算し、ランタイムのスキルLvを同期する
+   * @param {object} actor
+   * @param {object|undefined} charModel
+   * @param {object|undefined} skill
+   */
+  _grantUsedSkillExp(actor, charModel, skill) {
+    if (!charModel || !skill) return;
+    const meta = actor?.skillMetaMap?.[skill.id];
+    const source = meta ? meta.source : "job";
+    grantSkillExp(this.state, charModel, skill.id, 3, source);
+    if (meta && source !== "unique") {
+      meta.level = getSkillLevelInfo(charModel, skill.id).level;
+    }
+  }
+
+  /**
    * 味方ランタイムユニットを生成する
    * @param {object} char
    * @returns {object}
@@ -1250,6 +1318,7 @@ export class BattleEngine {
   _createAllyRuntime(char) {
     const stats = calculateCharacterStats(char);
     const job = getJobById(char.jobId);
+    const { skills, skillMetaMap } = this._buildAllySkillState(char);
     return {
       id: char.id,
       name: char.name,
@@ -1266,7 +1335,8 @@ export class BattleEngine {
       ct: Math.min(80, Math.max(0, stats.initCtPct || 0)),
       statuses: [],
       defending: false,
-      skills: [...(job ? job.fixed_skills : []), ...getEquippedSkillIds(char)]
+      skills,
+      skillMetaMap
     };
   }
 
@@ -1523,7 +1593,8 @@ export class BattleEngine {
       actor.stats?.statusChanceBonusPct !== undefined
         ? actor.stats.statusChanceBonusPct
         : Math.min(20, Math.max(0, ((actor.stats?.TEC || 10) - 10) * 0.5));
-    let finalChance = Math.min(0.98, chance + Math.max(0, bonusPct / 100));
+    const { statusBonusPct } = this._getSkillGrowthMults(actor, skill);
+    let finalChance = Math.min(0.98, chance + Math.max(0, (bonusPct + statusBonusPct) / 100));
     if (target.side === "ally" && (target.stats?.statusResistPct || 0) > 0) {
       finalChance *= 1 - Math.min(85, target.stats.statusResistPct) / 100;
     }
@@ -1613,13 +1684,15 @@ export class BattleEngine {
 
       let totalActual = 0;
       const healPowerMult = 1 + (actor.stats?.healPowerPct || 0) / 100;
+      const { powerMult: healGrowthMult } = this._getSkillGrowthMults(actor, skill);
       for (const hTarget of healTargets) {
         const healAmount = Math.max(
           1,
           Math.round(
             (actor.stats.MATK * (skill.heal_rate || 1.0) +
               hTarget.maxHp * (skill.hp_pct_heal || 0)) *
-              healPowerMult
+              healPowerMult *
+              healGrowthMult
           )
         );
         const beforeHp = hTarget.hp;
@@ -1632,6 +1705,7 @@ export class BattleEngine {
       }
       if (charModel) {
         processActionTags(this.state, charModel, combineCharTags(skill.tags || []), 2);
+        this._grantUsedSkillExp(actor, charModel, skill);
       }
 
       if (healTargets.length > 1) {
@@ -1660,9 +1734,10 @@ export class BattleEngine {
     const mpGain = (skill.mp_recover || 0) + 1;
     actor.mp = Math.min(actor.maxMp, actor.mp + mpGain);
 
-    // 行動タグ＋装備武器/盾タグで熟練度EXPを加算
+    // 行動タグ＋装備武器/盾タグで熟練度EXPを加算＆スキル使い込み成長
     if (charModel) {
       processActionTags(this.state, charModel, combineCharTags(skill.tags || []), 2);
+      this._grantUsedSkillExp(actor, charModel, skill);
       actor.stats = calculateCharacterStats(charModel);
     }
 
@@ -2162,9 +2237,14 @@ export class BattleEngine {
     const effectiveDef = rawDef * armorBreakMult * (1 - defIgnoreRate);
 
     const rowMult = !isMagic && attacker.side === "ally" && attacker.row === "front" ? 1.05 : 1.0;
+    const { powerMult: skillGrowthMult } = this._getSkillGrowthMults(attacker, skill);
 
     const baseDamage =
-      attackStat * (skill.power_rate || 1.0) * rowMult * (100 / (100 + effectiveDef));
+      attackStat *
+      (skill.power_rate || 1.0) *
+      skillGrowthMult *
+      rowMult *
+      (100 / (100 + effectiveDef));
 
     let elementMult = 1.0;
     if (skill.element && skill.element !== "none") {
@@ -2279,6 +2359,10 @@ export class BattleEngine {
       const char = this.state.party[i];
       const granted = this._grantCharacterBattleExp(char, gainedExp, avgEnemyLv);
       if (i === 0) heroExp = granted;
+
+      for (const spec of getCharacterActivePassiveSpecs(char)) {
+        grantSkillExp(this.state, char, spec.skill.id, 2, spec.source);
+      }
 
       const derived = calculateCharacterStats(char);
       totalDropBonus += derived.dropRatePct || 0;

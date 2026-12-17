@@ -39,6 +39,11 @@ export const JOBS = [
       "skill_guard_stance",
       "skill_heavy_cleave",
       "passive_iron_body"
+    ],
+    learnable_skills: [
+      { level: 4, skillId: "skill_war_whirlwind" },
+      { level: 7, skillId: "passive_war_counter" },
+      { level: 10, skillId: "skill_war_earth_shatter" }
     ]
   },
   {
@@ -76,6 +81,11 @@ export const JOBS = [
       "skill_thunder_shot",
       "skill_frost_bolt",
       "passive_arcane_mind"
+    ],
+    learnable_skills: [
+      { level: 4, skillId: "skill_mage_aqua_wave" },
+      { level: 7, skillId: "passive_mage_mana_flow" },
+      { level: 10, skillId: "skill_mage_meteor_spark" }
     ]
   },
   {
@@ -113,6 +123,11 @@ export const JOBS = [
       "skill_gale_edge",
       "skill_assassin_rush",
       "passive_treasure_hunter"
+    ],
+    learnable_skills: [
+      { level: 4, skillId: "skill_thief_quick_step" },
+      { level: 7, skillId: "passive_thief_follow_up" },
+      { level: 10, skillId: "skill_thief_shadow_fang" }
     ]
   },
   {
@@ -150,6 +165,11 @@ export const JOBS = [
       "skill_holy_light",
       "skill_meditate",
       "passive_holy_grace"
+    ],
+    learnable_skills: [
+      { level: 4, skillId: "skill_cleric_group_heal" },
+      { level: 7, skillId: "passive_cleric_sanctuary" },
+      { level: 10, skillId: "skill_cleric_star_judgment" }
     ]
   },
   {
@@ -187,6 +207,11 @@ export const JOBS = [
       "skill_flare_cannon",
       "skill_armor_piercer",
       "passive_mechanic_eye"
+    ],
+    learnable_skills: [
+      { level: 4, skillId: "skill_eng_frost_shot" },
+      { level: 7, skillId: "passive_eng_pierce_sight" },
+      { level: 10, skillId: "skill_eng_rail_barrage" }
     ]
   },
 
@@ -842,4 +867,21 @@ export const JOBS = [
  */
 export function getJobById(jobId) {
   return JOBS.find((job) => job.id === jobId);
+}
+
+/**
+ * 指定ジョブとジョブLvで習得済みのスキルID一覧（固定＋段階習得）を重複除去で返す
+ * @param {object|undefined} jobDef
+ * @param {number} [jobLevel=1]
+ * @returns {Array<string>}
+ */
+export function getJobLearnedSkillIds(jobDef, jobLevel = 1) {
+  if (!jobDef) return [];
+  const ids = [...(jobDef.fixed_skills || [])];
+  for (const entry of jobDef.learnable_skills || []) {
+    if ((jobLevel || 1) >= (entry.level || 1) && entry.skillId && !ids.includes(entry.skillId)) {
+      ids.push(entry.skillId);
+    }
+  }
+  return ids;
 }

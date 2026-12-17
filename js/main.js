@@ -19,6 +19,8 @@ import { BattleEngine } from "./engine/battleEngine.js";
 import { DungeonEngine } from "./engine/dungeonEngine.js";
 import {
   changeCharacterJob,
+  setJobSkillSlot,
+  setInheritedSkillSlot,
   getRequiredMasteryExp,
   checkAndUnlockMasteries
 } from "./engine/growthEngine.js";
@@ -168,6 +170,26 @@ const jobHandlers = {
     const char = state.party.find((c) => c.id === charId);
     if (!char) return { ok: false, message: "キャラクターが見つかりません。" };
     const res = changeCharacterJob(state, char, newJobId);
+    if (res.ok && battleEngine) {
+      battleEngine.syncParty();
+    }
+    renderCurrentTab(battleEngine.getSnapshot());
+    return res;
+  },
+  onSetJobSkillSlot: (charId, slotIndex, skillId) => {
+    const char = state.party.find((c) => c.id === charId);
+    if (!char) return { ok: false, message: "キャラクターが見つかりません。" };
+    const res = setJobSkillSlot(state, char, slotIndex, skillId);
+    if (res.ok && battleEngine) {
+      battleEngine.syncParty();
+    }
+    renderCurrentTab(battleEngine.getSnapshot());
+    return res;
+  },
+  onSetInheritedSkillSlot: (charId, slotIndex, skillId) => {
+    const char = state.party.find((c) => c.id === charId);
+    if (!char) return { ok: false, message: "キャラクターが見つかりません。" };
+    const res = setInheritedSkillSlot(state, char, slotIndex, skillId);
     if (res.ok && battleEngine) {
       battleEngine.syncParty();
     }

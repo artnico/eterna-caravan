@@ -1768,6 +1768,48 @@ body {
   margin-top: 8px;
 }
 
+.skill-slot-select,
+.inherit-slot-select {
+  flex: 1 1 auto;
+  min-width: 0;
+  padding: 4px 6px;
+  border-radius: 6px;
+  border: 1px solid var(--border-color);
+  background-color: var(--bg-app);
+  color: var(--text-main);
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.skill-lv-badge {
+  background-color: rgba(82, 165, 245, 0.18);
+  border-color: rgba(82, 165, 245, 0.55);
+  color: #a9d5ff;
+}
+
+.skill-inherit-badge {
+  background-color: rgba(181, 137, 245, 0.2);
+  border-color: rgba(181, 137, 245, 0.6);
+  color: #dfc9ff;
+}
+
+.skill-unique-badge {
+  background-color: rgba(228, 184, 87, 0.2);
+  border-color: rgba(228, 184, 87, 0.65);
+  color: #ffe394;
+}
+
+.learnable-preview {
+  margin-top: 6px;
+  padding: 5px 8px;
+  border-radius: 6px;
+  background-color: rgba(255, 255, 255, 0.03);
+  border: 1px dashed var(--border-color);
+  font-size: 11px;
+  color: var(--text-muted);
+  line-height: 1.4;
+}
+
 .map-locked {
   opacity: 0.7;
   font-size: 12px;

@@ -3,8 +3,14 @@
  */
 
 import { MASTERIES, getMasteryById } from "../../data/masteries.js";
-import { getJobById } from "../../data/jobs.js";
-import { appendBattleLog, saveState } from "../state.js";
+import { JOBS, getJobById, getJobLearnedSkillIds } from "../../data/jobs.js";
+import { SKILL_GROWTH_CONFIG, getSkillById } from "../../data/skills.js";
+import {
+  appendBattleLog,
+  getCharacterJobSkillLoadout,
+  getCharacterInheritedSkills,
+  saveState
+} from "../state.js";
 
 /**
  * 熟練度ランクアップに必要な経験値
@@ -22,6 +28,180 @@ export function getRequiredMasteryExp(rank) {
  */
 export function getRequiredJobExp(jobLevel) {
   return Math.floor(120 * Math.pow(jobLevel, 1.65));
+}
+
+/**
+ * スキルレベルアップに必要な熟練EXP
+ * @param {number} level
+ * @returns {number}
+ */
+export function getRequiredSkillExp(level) {
+  return Math.floor(20 + Math.pow(level, 1.5) * 18);
+}
+
+/**
+ * 戦闘での使い込み・装備勝利によりスキルEXPを加算し、レベルアップを判定する（ユニークスキルは成長不可）
+ * @param {object} state
+ * @param {object} character
+ * @param {string} skillId
+ * @param {number} [expGain=2]
+ * @param {"job"|"inherited"|"unique"} [source="job"]
+ */
+export function grantSkillExp(state, character, skillId, expGain = 2, source = "job") {
+  if (!character || !skillId || source === "unique") return;
+  if (skillId === "skill_basic_attack" || skillId === "skill_defend") return;
+  const skillDef = getSkillById(skillId);
+  if (!skillDef) return;
+
+  if (!character.skillProgress) {
+    character.skillProgress = {};
+  }
+  if (!character.skillProgress[skillId]) {
+    character.skillProgress[skillId] = { level: 1, exp: 0 };
+  }
+  const entry = character.skillProgress[skillId];
+  if (entry.level >= SKILL_GROWTH_CONFIG.maxLevel) return;
+
+  entry.exp += Math.max(1, expGain);
+  while (
+    entry.level < SKILL_GROWTH_CONFIG.maxLevel &&
+    entry.exp >= getRequiredSkillExp(entry.level)
+  ) {
+    entry.exp -= getRequiredSkillExp(entry.level);
+    entry.level += 1;
+    appendBattleLog(
+      state,
+      `★ ${character.name} のスキル【${skillDef.name}】が Lv.${entry.level} に成長した！`,
+      "levelup"
+    );
+  }
+  if (entry.level >= SKILL_GROWTH_CONFIG.maxLevel) {
+    entry.exp = 0;
+  }
+}
+
+/**
+ * 他ジョブで継承条件（ジョブLv.5以上）を満たした習得済みスキル一覧を返す
+ * @param {object} character
+ * @returns {Array<{ skillId: string, skill: object, jobId: string, jobName: string, jobLevel: number }>}
+ */
+export function getInheritableSkills(character) {
+  if (!character) return [];
+  const minLv = SKILL_GROWTH_CONFIG.inheritMinJobLevel || 5;
+  const bestBySkill = new Map();
+
+  for (const job of JOBS) {
+    if (job.id === character.jobId) continue;
+    const jLv = character.jobLevels?.[job.id]?.level || 0;
+    if (jLv < minLv) continue;
+    for (const skillId of getJobLearnedSkillIds(job, jLv)) {
+      const skill = getSkillById(skillId);
+      if (!skill) continue;
+      const prev = bestBySkill.get(skillId);
+      if (!prev || jLv > prev.jobLevel) {
+        bestBySkill.set(skillId, {
+          skillId,
+          skill,
+          jobId: job.id,
+          jobName: job.name,
+          jobLevel: jLv
+        });
+      }
+    }
+  }
+  return Array.from(bestBySkill.values());
+}
+
+/**
+ * 現在ジョブの指定スロット（0〜3）へ習得済みスキルをセットする（同一スキルがあれば入れ替え）
+ * @param {object} state
+ * @param {object} character
+ * @param {number} slotIndex
+ * @param {string} skillId
+ * @returns {{ ok: boolean, message: string }}
+ */
+export function setJobSkillSlot(state, character, slotIndex, skillId) {
+  if (!character || slotIndex < 0 || slotIndex > 3) {
+    return { ok: false, message: "スキル枠の指定が不正です。" };
+  }
+  const job = getJobById(character.jobId);
+  const jobLv = character.jobLevels?.[character.jobId]?.level || 1;
+  const learned = getJobLearnedSkillIds(job, jobLv);
+  if (!learned.includes(skillId)) {
+    return { ok: false, message: "まだ習得していないスキルです。" };
+  }
+  const skill = getSkillById(skillId);
+  if (!skill) {
+    return { ok: false, message: "スキルデータが見つかりません。" };
+  }
+
+  if (!character.jobSkillLoadouts) {
+    character.jobSkillLoadouts = {};
+  }
+  const loadout = [...getCharacterJobSkillLoadout(character, character.jobId)];
+  const existingIdx = loadout.indexOf(skillId);
+  if (existingIdx !== -1 && existingIdx !== slotIndex) {
+    loadout[existingIdx] = loadout[slotIndex];
+  }
+  loadout[slotIndex] = skillId;
+  character.jobSkillLoadouts[character.jobId] = loadout;
+
+  // 現在ジョブのスキルと重複した継承枠があれば整理
+  const inherited = [...getCharacterInheritedSkills(character)];
+  character.inheritedSkills = inherited.map((id) => (loadout.includes(id) ? null : id));
+
+  saveState(state);
+  return {
+    ok: true,
+    message: `${character.name} のジョブ枠${slotIndex + 1}に【${skill.name}】をセットしました。`
+  };
+}
+
+/**
+ * 継承スキル枠（0〜1）へ他職の習得済みスキルをセット（またはnullで解除）する
+ * @param {object} state
+ * @param {object} character
+ * @param {number} slotIndex
+ * @param {string|null} skillId
+ * @returns {{ ok: boolean, message: string }}
+ */
+export function setInheritedSkillSlot(state, character, slotIndex, skillId) {
+  if (!character || slotIndex < 0 || slotIndex > 1) {
+    return { ok: false, message: "継承スキル枠の指定が不正です。" };
+  }
+  const slots = [...getCharacterInheritedSkills(character)];
+  if (!skillId) {
+    slots[slotIndex] = null;
+    character.inheritedSkills = slots;
+    saveState(state);
+    return {
+      ok: true,
+      message: `${character.name} の継承枠${slotIndex + 1}を外しました。`
+    };
+  }
+
+  const currentLoadout = getCharacterJobSkillLoadout(character, character.jobId);
+  if (currentLoadout.includes(skillId)) {
+    return { ok: false, message: "現在のジョブ枠にセット中のスキルは継承できません。" };
+  }
+  const inheritable = getInheritableSkills(character);
+  const found = inheritable.find((e) => e.skillId === skillId);
+  if (!found) {
+    return { ok: false, message: "まだ継承条件（他職Lv.5以上）を満たしていません。" };
+  }
+
+  const otherIdx = 1 - slotIndex;
+  if (slots[otherIdx] === skillId) {
+    slots[otherIdx] = slots[slotIndex] || null;
+  }
+  slots[slotIndex] = skillId;
+  character.inheritedSkills = slots;
+
+  saveState(state);
+  return {
+    ok: true,
+    message: `${character.name} の継承枠${slotIndex + 1}に【${found.skill.name}】をセットしました（成長反映50%）。`
+  };
 }
 
 /**
@@ -185,6 +365,18 @@ export function grantJobExp(state, character, expAmount) {
       `✦ ${character.name} のジョブ【${jobDef ? jobDef.name : jobId}】が Lv.${progress.level} になった！`,
       "levelup"
     );
+    for (const entry of jobDef?.learnable_skills || []) {
+      if (entry.level === progress.level) {
+        const learnedSkill = getSkillById(entry.skillId);
+        if (learnedSkill) {
+          appendBattleLog(
+            state,
+            `★ ${character.name} は新スキル【${learnedSkill.name}】を習得した！（ジョブLv.${progress.level}）`,
+            "levelup"
+          );
+        }
+      }
+    }
   }
 }
 
@@ -256,6 +448,11 @@ export function changeCharacterJob(state, character, newJobId) {
   if (!character.jobLevels[newJobId]) {
     character.jobLevels[newJobId] = { level: 1, exp: 0 };
   }
+  const newLoadout = getCharacterJobSkillLoadout(character, newJobId);
+  const prevInherited = getCharacterInheritedSkills(character);
+  character.inheritedSkills = prevInherited.map((id) =>
+    id && newLoadout.includes(id) ? null : id
+  );
 
   // 新ジョブが装備できないメイン武器は外してインベントリへ退避（ロストなし）
   const mainWeapon = character.equipment?.main_weapon;

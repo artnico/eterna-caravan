@@ -2,6 +2,19 @@
  * スキル・行動タグ・状態異常・状態異常リアクション（全9種）のマスターデータ
  */
 
+/**
+ * スキル成長・継承の共通定数
+ */
+export const SKILL_GROWTH_CONFIG = {
+  maxLevel: 10,
+  inheritedGrowthScale: 0.5, // 継承枠は成長ボーナス50%反映（後から1箇所で変更可能）
+  inheritMinJobLevel: 5, // 他職Lv.5以上で習得済みスキルが継承候補に解放
+  activePowerPctPerLv: 0.05, // アクティブ威力・回復力 +5%/Lv
+  activeStatusPctPerLv: 1.5, // 状態異常付与率 +1.5%/Lv
+  passiveScalePerLv: 0.1, // パッシブ効果値 +10%/Lv
+  mpReduceLevels: [5, 10] // 本職Lv.5/Lv.10で消費MP-1ずつ（継承はLv.10で-1）
+};
+
 export const ELEMENT_LABELS = {
   none: "無",
   fire: "火",
@@ -1056,6 +1069,188 @@ export const SKILLS = [
     tags: ["element:holy", "action:magic"],
     apply_status: { id: "slow", chance: 0.55, duration: 2 },
     description: "星々の軌道を歪めて放つ古神の終極奥義。"
+  },
+
+  // --- 基本5職：ジョブLv習得スキル（Lv.4 / Lv.7パッシブ / Lv.10） ---
+  // 戦士
+  {
+    id: "skill_war_whirlwind",
+    name: "旋風斬り",
+    type: "active",
+    target: "all",
+    mp_cost: 9,
+    power_rate: 1.05,
+    stat_type: "ATK",
+    element: "wind",
+    tags: ["weapon:sword", "action:melee"],
+    apply_status: null,
+    description: "剣風を巻き起こして敵全体を薙ぎ払う戦士の範囲斬撃。"
+  },
+  {
+    id: "passive_war_counter",
+    name: "反撃の構え",
+    type: "passive",
+    modifiers: { counter_pct: 10, dmg_cut_pct: 4 },
+    tags: [],
+    description: "パッシブ：反撃率+10%、被ダメージ軽減+4%。"
+  },
+  {
+    id: "skill_war_earth_shatter",
+    name: "大地割り",
+    type: "active",
+    target: "single",
+    mp_cost: 15,
+    power_rate: 1.75,
+    def_ignore_rate: 0.25,
+    stat_type: "ATK",
+    element: "earth",
+    tags: ["weapon:sword", "element:earth", "action:melee", "trigger:heavy_impact"],
+    apply_status: { id: "armor_break", chance: 0.55, duration: 3 },
+    description: "地面ごと敵の装甲を砕く重撃奥義。高確率で『装甲破壊』を付与し連携起点になる。"
+  },
+  // 魔術師
+  {
+    id: "skill_mage_aqua_wave",
+    name: "アクアウェーブ",
+    type: "active",
+    target: "all",
+    mp_cost: 11,
+    power_rate: 1.05,
+    stat_type: "MATK",
+    element: "water",
+    tags: ["element:water", "action:magic"],
+    apply_status: { id: "wet", chance: 0.5, duration: 3 },
+    description: "渦巻く水波で敵全体を攻撃し、『湿潤』状態にして感電・凍結連携の下地を作る。"
+  },
+  {
+    id: "passive_mage_mana_flow",
+    name: "魔力循環",
+    type: "passive",
+    modifiers: { mp_cost_cut_pct: 10, reaction_dmg_pct: 10 },
+    tags: [],
+    description: "パッシブ：スキル消費MP-10%、状態異常リアクション威力+10%。"
+  },
+  {
+    id: "skill_mage_meteor_spark",
+    name: "爆雷フレア",
+    type: "active",
+    target: "all",
+    mp_cost: 18,
+    power_rate: 1.55,
+    stat_type: "MATK",
+    element: "fire",
+    tags: ["element:fire", "action:magic"],
+    apply_status: { id: "burn", chance: 0.55, duration: 3 },
+    description: "敵全体に灼熱の爆炎を降り注がせ、『炎上』を付与する魔術師の上位魔法。"
+  },
+  // 盗賊
+  {
+    id: "skill_thief_quick_step",
+    name: "迅雷エッジ",
+    type: "active",
+    target: "single",
+    mp_cost: 8,
+    power_rate: 1.25,
+    stat_type: "ATK",
+    element: "thunder",
+    tags: ["weapon:dagger", "element:thunder", "action:melee"],
+    apply_status: { id: "shock", chance: 0.55, duration: 3 },
+    description: "電光を纏った刃で素早く斬りつけ、『感電』状態を付与する。"
+  },
+  {
+    id: "passive_thief_follow_up",
+    name: "連撃の極意",
+    type: "passive",
+    modifiers: { follow_up_pct: 12, init_ct_pct: 12 },
+    tags: [],
+    description: "パッシブ：追撃発生率+12%、開幕CT+12%。"
+  },
+  {
+    id: "skill_thief_shadow_fang",
+    name: "影牙の連殺",
+    type: "active",
+    target: "single",
+    mp_cost: 14,
+    power_rate: 1.65,
+    stat_type: "ATK",
+    element: "dark",
+    tags: ["weapon:dagger", "element:dark", "action:melee", "trigger:assassin"],
+    apply_status: { id: "poison", chance: 0.65, duration: 3 },
+    description: "闇の双牙で急所を突き、『毒』付与と『急所連撃』の起爆を兼ねる。"
+  },
+  // 聖職者
+  {
+    id: "skill_cleric_group_heal",
+    name: "ヒールサークル",
+    type: "active",
+    target: "all_allies",
+    is_heal: true,
+    mp_cost: 12,
+    heal_rate: 1.05,
+    hp_pct_heal: 0.16,
+    stat_type: "MATK",
+    element: "holy",
+    tags: ["element:holy", "action:heal"],
+    apply_status: null,
+    description: "聖なる光の輪を展開し、味方全員のHPを同時に大きく回復する。"
+  },
+  {
+    id: "passive_cleric_sanctuary",
+    name: "聖域の祈り",
+    type: "passive",
+    modifiers: { heal_power_pct: 14, status_resist_pct: 14 },
+    tags: [],
+    description: "パッシブ：回復効果+14%、状態異常耐性+14%。"
+  },
+  {
+    id: "skill_cleric_star_judgment",
+    name: "星光の審判",
+    type: "active",
+    target: "all",
+    mp_cost: 16,
+    power_rate: 1.45,
+    stat_type: "MATK",
+    element: "holy",
+    tags: ["element:holy", "action:magic"],
+    apply_status: { id: "armor_break", chance: 0.45, duration: 2 },
+    description: "聖光の裁きで敵全体を焼き払い、『装甲破壊』を付与することがある。"
+  },
+  // 機工士
+  {
+    id: "skill_eng_frost_shot",
+    name: "冷凍徹甲弾",
+    type: "active",
+    target: "single",
+    mp_cost: 9,
+    power_rate: 1.25,
+    def_ignore_rate: 0.15,
+    stat_type: "ATK",
+    element: "ice",
+    tags: ["weapon:gun", "element:ice", "action:ranged"],
+    apply_status: { id: "freeze", chance: 0.55, duration: 2 },
+    description: "冷却弾頭で防御を15%貫通し、『凍結』状態を付与する。"
+  },
+  {
+    id: "passive_eng_pierce_sight",
+    name: "精密照準",
+    type: "passive",
+    modifiers: { def_pen_pct: 10, crit_rate_pct: 6 },
+    tags: [],
+    description: "パッシブ：防御貫通+10%、会心率+6%。"
+  },
+  {
+    id: "skill_eng_rail_barrage",
+    name: "電磁斉射",
+    type: "active",
+    target: "all",
+    mp_cost: 16,
+    power_rate: 1.45,
+    def_ignore_rate: 0.2,
+    stat_type: "ATK",
+    element: "thunder",
+    tags: ["weapon:gun", "element:thunder", "action:ranged", "trigger:heavy_impact"],
+    apply_status: { id: "shock", chance: 0.5, duration: 3 },
+    description: "敵全体へ高圧電磁弾を一斉掃射し、『感電』付与と『超電導ブレイク』の両方を狙う。"
   }
 ];
 

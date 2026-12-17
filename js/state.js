@@ -2,9 +2,9 @@
  * ゲーム状態の初期化・localStorage保存/読込・ステータス計算モジュール
  */
 
-import { getJobById } from "../data/jobs.js";
+import { getJobById, getJobLearnedSkillIds } from "../data/jobs.js";
 import { getMasteryById, computeMasteryPassiveValue } from "../data/masteries.js";
-import { getSkillById } from "../data/skills.js";
+import { getSkillById, SKILL_GROWTH_CONFIG } from "../data/skills.js";
 import { getItemById, RARITY_META } from "../data/items.js";
 import { REGIONS } from "../data/regions.js";
 import { RELICS } from "../data/relics.js";
@@ -107,6 +107,9 @@ export function createInitialState() {
         jobLevels: {
           warrior: { level: 1, exp: 0 }
         },
+        jobSkillLoadouts: {},
+        inheritedSkills: [null, null],
+        skillProgress: {},
         baseStats: {
           HP: 80,
           MP: 20,
@@ -256,10 +259,16 @@ function migrateState(state) {
           : Math.max(0, (char.level || 1) - 1)
     };
 
+    const rawInherited = Array.isArray(char.inheritedSkills) ? char.inheritedSkills : [];
+    const inheritedSkills = [rawInherited[0] || null, rawInherited[1] || null];
+
     return {
       ...char,
       jobId,
       jobLevels,
+      jobSkillLoadouts: char.jobSkillLoadouts ? { ...char.jobSkillLoadouts } : {},
+      inheritedSkills,
+      skillProgress: char.skillProgress ? { ...char.skillProgress } : {},
       baseStats,
       levelGrowth,
       masteries: { ...(char.masteries || {}) },
@@ -416,7 +425,158 @@ export function getEquippedSkillIds(character) {
 }
 
 /**
- * MP消費軽減OPを加味した実消費MPを返す（元コスト1以上なら最低1）
+ * キャラの指定スキルのレベルとEXPを返す
+ * @param {object} character
+ * @param {string} skillId
+ * @returns {{ level: number, exp: number }}
+ */
+export function getSkillLevelInfo(character, skillId) {
+  const entry = character?.skillProgress?.[skillId];
+  return {
+    level: Math.min(SKILL_GROWTH_CONFIG.maxLevel, Math.max(1, entry?.level || 1)),
+    exp: Math.max(0, entry?.exp || 0)
+  };
+}
+
+/**
+ * 指定ジョブで現在装備している4枠のジョブスキルID配列を返す（未設定時はfixed_skillsで補完）
+ * @param {object} character
+ * @param {string} [jobId]
+ * @returns {Array<string>}
+ */
+export function getCharacterJobSkillLoadout(character, jobId = character?.jobId) {
+  const job = getJobById(jobId);
+  if (!job) return [];
+  const jobLv = character?.jobLevels?.[jobId]?.level || 1;
+  const learned = getJobLearnedSkillIds(job, jobLv);
+  const fixed = job.fixed_skills || [];
+  const saved = Array.isArray(character?.jobSkillLoadouts?.[jobId])
+    ? character.jobSkillLoadouts[jobId]
+    : null;
+
+  const result = [];
+  for (let i = 0; i < 4; i++) {
+    const candidate = saved?.[i];
+    if (candidate && learned.includes(candidate) && !result.includes(candidate)) {
+      result.push(candidate);
+    } else {
+      const fallback =
+        fixed.find((id) => !result.includes(id)) ||
+        learned.find((id) => !result.includes(id)) ||
+        fixed[i] ||
+        learned[0];
+      if (fallback) result.push(fallback);
+    }
+  }
+  return result;
+}
+
+/**
+ * キャラの継承スキル2枠配列（長さ2）を返す
+ * @param {object} character
+ * @returns {Array<string|null>}
+ */
+export function getCharacterInheritedSkills(character) {
+  const raw = Array.isArray(character?.inheritedSkills) ? character.inheritedSkills : [];
+  return [raw[0] || null, raw[1] || null];
+}
+
+/**
+ * キャラに現在適用されるパッシブスキル仕様（ジョブ枠100%・継承枠50%）を返す
+ * @param {object} character
+ * @returns {Array<{ skill: object, source: "job"|"inherited", level: number, growthScale: number }>}
+ */
+export function getCharacterActivePassiveSpecs(character) {
+  if (!character) return [];
+  const specs = [];
+  const seen = new Set();
+
+  for (const skillId of getCharacterJobSkillLoadout(character, character.jobId)) {
+    const skill = getSkillById(skillId);
+    if (!skill || skill.type !== "passive" || seen.has(skillId)) continue;
+    seen.add(skillId);
+    const { level } = getSkillLevelInfo(character, skillId);
+    specs.push({ skill, source: "job", level, growthScale: 1.0 });
+  }
+
+  for (const skillId of getCharacterInheritedSkills(character)) {
+    if (!skillId || seen.has(skillId)) continue;
+    const skill = getSkillById(skillId);
+    if (!skill || skill.type !== "passive") continue;
+    seen.add(skillId);
+    const { level } = getSkillLevelInfo(character, skillId);
+    specs.push({
+      skill,
+      source: "inherited",
+      level,
+      growthScale: SKILL_GROWTH_CONFIG.inheritedGrowthScale
+    });
+  }
+
+  return specs;
+}
+
+/**
+ * 戦闘ユニットへ登録する全スキルエントリ（ジョブ4枠＋継承2枠＋装備固有）を返す
+ * @param {object} character
+ * @returns {Array<{ skillId: string, source: "job"|"inherited"|"unique", level: number, growthScale: number }>}
+ */
+export function getCharacterCombatSkillEntries(character) {
+  if (!character) return [];
+  const entries = [];
+  const seen = new Set();
+
+  for (const skillId of getCharacterJobSkillLoadout(character, character.jobId)) {
+    if (!skillId || seen.has(skillId)) continue;
+    seen.add(skillId);
+    entries.push({
+      skillId,
+      source: "job",
+      level: getSkillLevelInfo(character, skillId).level,
+      growthScale: 1.0
+    });
+  }
+
+  for (const skillId of getCharacterInheritedSkills(character)) {
+    if (!skillId || seen.has(skillId)) continue;
+    seen.add(skillId);
+    entries.push({
+      skillId,
+      source: "inherited",
+      level: getSkillLevelInfo(character, skillId).level,
+      growthScale: SKILL_GROWTH_CONFIG.inheritedGrowthScale
+    });
+  }
+
+  for (const skillId of getEquippedSkillIds(character)) {
+    if (!skillId || seen.has(skillId)) continue;
+    seen.add(skillId);
+    entries.push({
+      skillId,
+      source: "unique",
+      level: 1,
+      growthScale: 0
+    });
+  }
+
+  return entries;
+}
+
+/**
+ * スキルLvと成長反映倍率に応じた消費MP減少値を返す
+ * @param {number} level
+ * @param {number} [growthScale=1.0]
+ * @returns {number}
+ */
+export function getSkillMpReduction(level, growthScale = 1.0) {
+  if (!growthScale || growthScale <= 0) return 0;
+  const lv = level || 1;
+  const reached = (SKILL_GROWTH_CONFIG.mpReduceLevels || []).filter((req) => lv >= req).length;
+  return growthScale >= 1 ? reached : Math.floor(reached * growthScale);
+}
+
+/**
+ * MP消費軽減OP・スキル成長を加味した実消費MPを返す（元コスト1以上なら最低1）
  * @param {object} actor
  * @param {object} skill
  * @returns {number}
@@ -424,8 +584,11 @@ export function getEquippedSkillIds(character) {
 export function getEffectiveMpCost(actor, skill) {
   const raw = skill?.mp_cost || 0;
   if (raw <= 0) return 0;
+  const meta = actor?.skillMetaMap?.[skill.id];
+  const mpRed = meta ? getSkillMpReduction(meta.level, meta.growthScale) : 0;
+  const baseCost = Math.max(1, raw - mpRed);
   const cutPct = Math.min(60, Math.max(0, actor?.stats?.mpCostCutPct || 0));
-  return Math.max(1, Math.round(raw * (1 - cutPct / 100)));
+  return Math.max(1, Math.round(baseCost * (1 - cutPct / 100)));
 }
 
 /**
@@ -562,18 +725,23 @@ export function calculateCharacterStats(character) {
     LUK: mods.luk_pct / 100
   };
 
-  if (job && Array.isArray(job.fixed_skills)) {
-    for (const skillId of job.fixed_skills) {
-      const skill = getSkillById(skillId);
-      if (!skill || skill.type !== "passive") continue;
-      for (const [statKey, pct] of Object.entries(skill.stat_pct_bonus || {})) {
-        if (pctBonus[statKey] !== undefined) {
-          pctBonus[statKey] += pct;
-          passivePctMap[statKey] += Math.round(pct * 1000) / 10;
-        }
+  for (const spec of getCharacterActivePassiveSpecs(character)) {
+    const { skill, level, growthScale } = spec;
+    const passiveMult =
+      1 + Math.max(0, level - 1) * SKILL_GROWTH_CONFIG.passiveScalePerLv * growthScale;
+    for (const [statKey, pct] of Object.entries(skill.stat_pct_bonus || {})) {
+      if (pctBonus[statKey] !== undefined) {
+        const scaledPct = pct * passiveMult;
+        pctBonus[statKey] += scaledPct;
+        passivePctMap[statKey] += Math.round(scaledPct * 1000) / 10;
       }
-      if (skill.drop_rate_pct) {
-        mods.drop_rate_pct += skill.drop_rate_pct;
+    }
+    if (skill.drop_rate_pct) {
+      mods.drop_rate_pct += Math.round(skill.drop_rate_pct * passiveMult * 10) / 10;
+    }
+    for (const [mKey, mVal] of Object.entries(skill.modifiers || {})) {
+      if (mods[mKey] !== undefined) {
+        mods[mKey] += Math.round((Number(mVal) || 0) * passiveMult * 10) / 10;
       }
     }
   }
