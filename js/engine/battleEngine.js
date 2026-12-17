@@ -63,6 +63,8 @@ export class BattleEngine {
     this.exploreStep = 0;
     this.exploreTotalSteps = 3;
     this.lastExploreText = "";
+    this.lastExploreWasSpecial = false;
+    this.lastExploreSpecialTitle = null;
     this.activeChain = null;
     this.pendingStray = null;
     this.forcedRareEnemyId = null;
@@ -473,6 +475,8 @@ export class BattleEngine {
     this.exploreStep = 0;
     this.exploreTotalSteps = 3;
     this.lastExploreText = "";
+    this.lastExploreWasSpecial = false;
+    this.lastExploreSpecialTitle = null;
     this.activeChain = null;
     this.pendingStray = null;
     this.forcedRareEnemyId = null;
@@ -499,6 +503,8 @@ export class BattleEngine {
     this.pendingActorId = null;
     this.selectedTargetId = null;
     this.exploreStep = 0;
+    this.lastExploreWasSpecial = false;
+    this.lastExploreSpecialTitle = null;
     this.activeChain = null;
     this.pendingStray = null;
     this.forcedRareEnemyId = null;
@@ -752,6 +758,8 @@ export class BattleEngine {
       const pool = eligibleStrays.length > 0 ? eligibleStrays : STRAY_MONSTER_PATTERNS;
       const pattern = pool[Math.floor(Math.random() * pool.length)];
       this.pendingStray = { pattern };
+      this.lastExploreWasSpecial = true;
+      this.lastExploreSpecialTitle = "✨ はぐれ魔物";
       text = `${pattern.icon} ${pattern.discoverText}`;
       appendBattleLog(this.state, text, "special");
       this.lastExploreText = text;
@@ -761,6 +769,8 @@ export class BattleEngine {
     }
 
     // 4. 通常道中ステップ
+    this.lastExploreWasSpecial = false;
+    this.lastExploreSpecialTitle = null;
     if (this.exploreStep === 1) {
       const scenery = getRegionScenery(regionId);
       text = `${scenery.icon} ${scenery.text.replace("{spot}", spotName)}`;
@@ -801,6 +811,8 @@ export class BattleEngine {
     if (!chain) return "";
     const { event, stepIndex, forceComplete } = chain;
     const step = event.steps[stepIndex];
+    this.lastExploreWasSpecial = true;
+    this.lastExploreSpecialTitle = `✨ 連鎖：${event.name}`;
     const party = this.state.party || [];
     const leadChar = party[Math.floor(Math.random() * party.length)];
 
@@ -894,6 +906,8 @@ export class BattleEngine {
     this.pendingStray = null;
     if (!pending) return "";
     const { pattern } = pending;
+    this.lastExploreWasSpecial = true;
+    this.lastExploreSpecialTitle = "✨ はぐれ魔物";
 
     const isFriendly = Math.random() < (pattern.friendlyRate ?? 0.4);
     if (isFriendly) {
@@ -2575,7 +2589,10 @@ export class BattleEngine {
       exploring: this.phase === "exploring",
       exploreStep: this.exploreStep,
       exploreTotalSteps: this.exploreTotalSteps,
-      exploreSpecial: Boolean(this.activeChain || this.pendingStray),
+      exploreSpecial: Boolean(
+        this.activeChain || this.pendingStray || this.lastExploreWasSpecial
+      ),
+      exploreSpecialTitle: this.lastExploreSpecialTitle,
       activeChainTitle: this.activeChain ? this.activeChain.event.name : null,
       exploreBlessing:
         this.state?.exploreBlessing && this.state.exploreBlessing.remainingBattles > 0

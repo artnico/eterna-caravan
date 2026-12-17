@@ -106,14 +106,14 @@ export function createExploreView(container, handlers) {
         <div class="cmd-grid" id="exp-manual-commands"></div>
       </section>
 
-      <!-- 戦闘ログ（折りたたみ式） -->
+      <!-- 戦闘ログ（折りたたみ式・初期展開） -->
       <section class="card log-card">
-        <button type="button" class="log-toggle-btn" id="btn-toggle-battle-log" aria-expanded="false">
-          <span class="log-toggle-title">📜 戦闘ログ（直近30行） <span class="log-caret" id="exp-log-caret">▾ 開く</span></span>
+        <button type="button" class="log-toggle-btn" id="btn-toggle-battle-log" aria-expanded="true">
+          <span class="log-toggle-title">📜 戦闘ログ（直近30行） <span class="log-caret" id="exp-log-caret">▴ 閉じる</span></span>
           <span class="log-meta" id="exp-battle-meta">討伐 0</span>
         </button>
-        <div class="log-latest-preview" id="exp-log-preview">探索の準備をしています…</div>
-        <div class="battle-log-list" id="exp-battle-logs" hidden></div>
+        <div class="log-latest-preview" id="exp-log-preview" hidden>探索の準備をしています…</div>
+        <div class="battle-log-list" id="exp-battle-logs"></div>
       </section>
     </div>
   `;
@@ -154,7 +154,7 @@ export function createExploreView(container, handlers) {
   const battleMetaEl = container.querySelector("#exp-battle-meta");
   const logsEl = container.querySelector("#exp-battle-logs");
 
-  let logExpanded = false;
+  let logExpanded = true;
   toggleLogBtnEl.addEventListener("click", () => {
     logExpanded = !logExpanded;
     logsEl.hidden = !logExpanded;
@@ -675,9 +675,7 @@ export function createExploreView(container, handlers) {
         cardEl.querySelector(".explore-stage-title").textContent = `🧭 探索中…（${spotTitle}）`;
         const badgeEl = cardEl.querySelector(".explore-special-badge");
         badgeEl.hidden = !isSpecial;
-        badgeEl.textContent = snapshot.activeChainTitle
-          ? `✨ 連鎖：${snapshot.activeChainTitle}`
-          : "✨ 特別イベント";
+        badgeEl.textContent = snapshot.exploreSpecialTitle || "✨ 特別イベント";
         cardEl.querySelector(".explore-stage-text").textContent =
           snapshot.lastExploreText || "周囲の様子をうかがいながら進んでいる…";
       }
