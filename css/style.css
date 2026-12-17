@@ -751,7 +751,7 @@ body {
   align-items: center;
   justify-content: space-between;
   gap: 8px;
-  margin-bottom: 4px;
+  margin-bottom: 0;
   font-size: 12px;
   color: #b7f5e6;
 }
@@ -777,7 +777,7 @@ body {
 }
 
 .explore-stage-text {
-  margin: 4px 0 0;
+  margin: 5px 0 0;
   font-size: 11px;
   line-height: 1.4;
   color: var(--text-main);

@@ -659,7 +659,7 @@ export function createExploreView(container, handlers) {
               <strong class="explore-stage-title"></strong>
               <span class="badge explore-special-badge" hidden>✨ 特別イベント</span>
             </div>
-            <p class="explore-stage-text"></p>
+            <p class="explore-stage-text" hidden></p>
           </div>
         `;
       }
@@ -676,8 +676,9 @@ export function createExploreView(container, handlers) {
         const badgeEl = cardEl.querySelector(".explore-special-badge");
         badgeEl.hidden = !isSpecial;
         badgeEl.textContent = snapshot.exploreSpecialTitle || "✨ 特別イベント";
-        cardEl.querySelector(".explore-stage-text").textContent =
-          snapshot.lastExploreText || "周囲の様子をうかがいながら進んでいる…";
+        const textEl = cardEl.querySelector(".explore-stage-text");
+        textEl.hidden = !isSpecial;
+        textEl.textContent = isSpecial ? snapshot.lastExploreText || "" : "";
       }
     } else {
       if (lastStageMode !== "battle") {
