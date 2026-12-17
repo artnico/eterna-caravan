@@ -36,7 +36,7 @@ export function getRequiredJobExp(jobLevel) {
  * @returns {number}
  */
 export function getRequiredSkillExp(level) {
-  return Math.floor(20 + Math.pow(level, 1.5) * 18);
+  return Math.floor(40 + Math.pow(level, 1.85) * 45);
 }
 
 /**
@@ -44,10 +44,10 @@ export function getRequiredSkillExp(level) {
  * @param {object} state
  * @param {object} character
  * @param {string} skillId
- * @param {number} [expGain=2]
+ * @param {number} [expGain=1]
  * @param {"job"|"inherited"|"unique"} [source="job"]
  */
-export function grantSkillExp(state, character, skillId, expGain = 2, source = "job") {
+export function grantSkillExp(state, character, skillId, expGain = 1, source = "job") {
   if (!character || !skillId || source === "unique") return;
   if (skillId === "skill_basic_attack" || skillId === "skill_defend") return;
   const skillDef = getSkillById(skillId);

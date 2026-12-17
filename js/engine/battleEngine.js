@@ -1304,7 +1304,7 @@ export class BattleEngine {
     if (!charModel || !skill) return;
     const meta = actor?.skillMetaMap?.[skill.id];
     const source = meta ? meta.source : "job";
-    grantSkillExp(this.state, charModel, skill.id, 3, source);
+    grantSkillExp(this.state, charModel, skill.id, 1, source);
     if (meta && source !== "unique") {
       meta.level = getSkillLevelInfo(charModel, skill.id).level;
     }
@@ -2361,7 +2361,7 @@ export class BattleEngine {
       if (i === 0) heroExp = granted;
 
       for (const spec of getCharacterActivePassiveSpecs(char)) {
-        grantSkillExp(this.state, char, spec.skill.id, 2, spec.source);
+        grantSkillExp(this.state, char, spec.skill.id, 1, spec.source);
       }
 
       const derived = calculateCharacterStats(char);
