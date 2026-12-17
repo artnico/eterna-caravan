@@ -69,6 +69,7 @@ export function createInitialState() {
     newUnlockedSpots: [],
     clearedDungeons: [],
     completedQuests: [],
+    discoveredUniqueDrops: [],
     regionContrib: {
       arcadia: { rank: 1, exp: 0 },
       beluga: { rank: 1, exp: 0 }
@@ -197,6 +198,9 @@ function migrateState(state) {
     newUnlockedSpots: Array.isArray(state.newUnlockedSpots) ? state.newUnlockedSpots : [],
     clearedDungeons: Array.isArray(state.clearedDungeons) ? state.clearedDungeons : [],
     completedQuests: Array.isArray(state.completedQuests) ? state.completedQuests : [],
+    discoveredUniqueDrops: Array.isArray(state.discoveredUniqueDrops)
+      ? state.discoveredUniqueDrops
+      : [],
     regionContrib: {
       ...base.regionContrib,
       ...(state.regionContrib || {})

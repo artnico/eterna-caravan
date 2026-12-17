@@ -1234,6 +1234,8 @@ export class BattleEngine {
         equip_drop_rate: options.isBoss
           ? 1.0
           : (template.equip_drop_rate || 0.2) + (options.isElite ? 0.2 : 0),
+        preferred_drops: template.preferred_drops || null,
+        unique_drops: template.unique_drops || [],
         material_drops: template.material_drops || [],
         skills: template.skills || ["skill_enemy_tackle"]
       };

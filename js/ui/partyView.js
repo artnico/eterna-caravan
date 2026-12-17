@@ -315,6 +315,7 @@ export function renderPartyView(container, state, handlers = {}) {
             <span class="equip-item-name ${item ? "rarity-" + item.rarity : "empty-slot"}">
               ${item ? `[${rMeta.label}] ${formatEquipmentName(item)}` : "未装備"}
             </span>
+            ${item?.isUniqueDrop ? `<span class="badge badge-unique">★固有</span>` : ""}
             ${
               item
                 ? `<button type="button" class="btn btn-mini btn-unequip" data-char-id="${selectedChar.id}" data-slot-id="${slot.id}">外す</button>`
@@ -633,7 +634,10 @@ function renderInventorySection(state, selectedChar) {
                 <div class="inv-item-card">
                   <div class="inv-item-top">
                     <span class="equip-item-name rarity-${item.rarity}">[${rMeta.label}] ${formatEquipmentName(item)}</span>
-                    <span class="badge badge-subtle">${item.sub_category || "その他"}</span>
+                    <span>
+                      ${item.isUniqueDrop ? `<span class="badge badge-unique">★固有</span>` : ""}
+                      <span class="badge badge-subtle">${item.sub_category || "その他"}</span>
+                    </span>
                   </div>
                   ${detailText ? `<div class="equip-item-stats">${detailText}</div>` : ""}
                   ${

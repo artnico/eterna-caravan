@@ -9,6 +9,7 @@ import {
   getRegionById,
   getCompanionById
 } from "../../data/regions.js";
+import { getEnemyById } from "../../data/enemies.js";
 import {
   EQUIP_SLOTS,
   RARITY_META,
@@ -233,7 +234,10 @@ function renderForgeSubTab(state, region) {
               >
                 <div class="forge-target-top">
                   <span class="equip-item-name rarity-${item.rarity}">[${rMeta.label}] ${formatEquipmentName(item)}</span>
-                  <span class="badge badge-subtle">${label}</span>
+                  <span>
+                    ${item.isUniqueDrop ? `<span class="badge badge-unique">★固有</span>` : ""}
+                    <span class="badge badge-subtle">${label}</span>
+                  </span>
                 </div>
                 <div class="hint-text" style="margin:2px 0 0;">${formatStatsLine(item.stats)}</div>
               </button>
@@ -451,7 +455,10 @@ function renderForgeSubTab(state, region) {
       <section class="card">
         <div class="section-header-row">
           <span class="equip-item-name rarity-${item.rarity}">[${rMeta.label}] ${formatEquipmentName(item)}</span>
-          <span class="badge ${isOvertuneStage ? "badge-boom" : "badge-subtle"}">Lv.+${curLv}</span>
+          <span>
+            ${item.isUniqueDrop ? `<span class="badge badge-unique">★固有</span>` : ""}
+            <span class="badge ${isOvertuneStage ? "badge-boom" : "badge-subtle"}">Lv.+${curLv}</span>
+          </span>
         </div>
         <div class="equip-item-stats" style="margin-top:4px;">基礎：${formatStatsLine(item.stats)}</div>
         ${modsLine ? `<div class="equip-item-stats">OP：${modsLine}</div>` : ""}
@@ -896,6 +903,49 @@ export function renderTownView(container, state, handlers = {}) {
 }
 
 /**
+ * スポットの出現敵から狙い目傾向・固有レアドロップ図鑑HTMLを生成する
+ * @param {object} spot
+ * @param {object} state
+ * @returns {string}
+ */
+function buildSpotDropHintHtml(spot, state) {
+  const enemyIds = [...(spot.enemy_pool || []).map((e) => e.enemy_id)];
+  if (spot.boss_id) enemyIds.push(spot.boss_id);
+
+  const prefLabels = new Set();
+  const uniqueIds = new Set();
+  for (const eid of enemyIds) {
+    const enemy = getEnemyById(eid);
+    if (!enemy) continue;
+    if (enemy.preferred_drops?.label) {
+      prefLabels.add(enemy.preferred_drops.label);
+    }
+    for (const u of enemy.unique_drops || []) {
+      if (u.item_id) uniqueIds.add(u.item_id);
+    }
+  }
+
+  const discovered = new Set(state.discoveredUniqueDrops || []);
+  const prefHtml =
+    prefLabels.size > 0
+      ? `<div class="map-drop-hints">🎯 狙い目：${Array.from(prefLabels).join(" / ")}</div>`
+      : "";
+
+  const uniqueChips = Array.from(uniqueIds)
+    .map((itemId) => {
+      const found = discovered.has(itemId);
+      const itemDef = found ? getItemById(itemId) : null;
+      return `<span class="map-unique-chip ${found ? "map-unique-found" : ""}">${
+        found && itemDef ? `★ ${itemDef.name} ✓` : "★ ？？？"
+      }</span>`;
+    })
+    .join("");
+  const uniqueHtml = uniqueChips ? `<div class="map-unique-list">${uniqueChips}</div>` : "";
+
+  return `${prefHtml}${uniqueHtml}`;
+}
+
+/**
  * ワールドマップ画面を描画する（3階層ツリー表示・狩場移動・ダンジョン/関所突入）
  * @param {HTMLElement} container
  * @param {object} state
@@ -960,12 +1010,15 @@ export function renderWorldMapView(container, state, handlers = {}) {
           `;
         }
 
+        const dropHintHtml = buildSpotDropHintHtml(spot, state);
+
         return `
           <div class="map-spot ${isCurrent ? "map-current" : ""}">
             <div>
               <strong>${spot.name}</strong>
               ${isNew ? `<span class="badge badge-new">NEW!</span>` : ""}
               <div class="hint-text">${typeLabel}（推奨 Lv.${spot.recommended_lv}）</div>
+              ${dropHintHtml}
             </div>
             ${actionHtml}
           </div>
