@@ -14,7 +14,7 @@ import {
 } from "../../data/items.js";
 import { getSkillById, ELEMENT_LABELS } from "../../data/skills.js";
 import { STAT_KEYS, calculateCharacterStats, getRequiredExp } from "../state.js";
-import { canEquipWeapon } from "../engine/lootEngine.js";
+import { canEquipWeapon, getEquipmentBreakdown } from "../engine/lootEngine.js";
 
 const STAT_LABELS = {
   HP: "最大HP",
@@ -63,6 +63,7 @@ let activeEquipSlot = "main_weapon";
 let activeSubCategory = null;
 let selectedStatKey = null;
 let lastActionFeedback = "";
+const expandedEquipUids = new Set();
 
 /**
  * 選択されたステータスの内訳カードHTMLを生成する
@@ -251,6 +252,125 @@ function formatEquipDetails(item) {
 }
 
 /**
+ * ステータスとモディファイアオブジェクトを "ATK+5 / 会心率+3%" 形式へ整形する
+ * @param {Record<string, number>|null} statsObj
+ * @param {Record<string, number>|null} modsObj
+ * @returns {string}
+ */
+function formatStatModPairs(statsObj, modsObj) {
+  const parts = [];
+  for (const [k, v] of Object.entries(statsObj || {})) {
+    if (v) parts.push(`${k}+${v}`);
+  }
+  for (const [k, v] of Object.entries(modsObj || {})) {
+    if (v) parts.push(formatModifierLabelValue(k, v));
+  }
+  return parts.join(" / ");
+}
+
+/**
+ * 装備のステータス・OP表示（簡易1行 ⇔ 由来別詳細内訳）HTMLを生成する
+ * @param {object} item
+ * @param {boolean} isDetailed
+ * @param {{ interactive?: boolean, align?: "left"|"right" }} [options]
+ * @returns {string}
+ */
+export function renderEquipStatsBlock(item, isDetailed, options = {}) {
+  if (!item) return "";
+  const interactive = options.interactive !== false && Boolean(item.uid);
+  const alignClass = options.align === "right" ? "align-right" : "align-left";
+
+  if (!isDetailed) {
+    const summary = formatEquipDetails(item);
+    if (!summary) return "";
+    if (!interactive) {
+      return `<div class="equip-item-stats ${alignClass}">${summary}</div>`;
+    }
+    return `
+      <button type="button" class="equip-stats-toggle ${alignClass}" data-toggle-equip-uid="${item.uid}" title="タップして内訳を表示">
+        <span class="equip-item-stats">${summary}</span>
+        <span class="equip-toggle-caret">▾</span>
+      </button>
+    `;
+  }
+
+  const bd = getEquipmentBreakdown(item);
+  const rows = [];
+
+  const baseText = formatStatModPairs(bd.baseStats, bd.baseMods);
+  if (baseText) {
+    rows.push({ cls: "eq-tag-base", label: "基礎", text: baseText });
+  }
+
+  if ((item.enhanceLevel || 0) > 0) {
+    const enhText = formatStatModPairs(bd.enhanceDiffStats, null);
+    if (enhText) {
+      rows.push({ cls: "eq-tag-enh", label: `強化+${item.enhanceLevel}`, text: enhText });
+    }
+  }
+
+  if (bd.prefix) {
+    const pText = formatStatModPairs(bd.prefix.stats, bd.prefix.modifiers);
+    rows.push({
+      cls: "eq-tag-prefix",
+      label: `接頭・${bd.prefix.name}`,
+      text: pText || (!bd.hasExactSources ? "銘あり（数値は基礎へ合算）" : "補正なし")
+    });
+  }
+
+  if (bd.suffix) {
+    const sText = formatStatModPairs(bd.suffix.stats, bd.suffix.modifiers);
+    rows.push({
+      cls: "eq-tag-suffix",
+      label: `接尾・${bd.suffix.name}`,
+      text: sText || (!bd.hasExactSources ? "銘あり（数値は基礎へ合算）" : "補正なし")
+    });
+  }
+
+  if (bd.extraOps.length > 0) {
+    const extraText = bd.extraOps
+      .map((op) =>
+        op.type === "stat" ? `${op.key}+${op.value}` : formatModifierLabelValue(op.key, op.value)
+      )
+      .join(" / ");
+    rows.push({ cls: "eq-tag-extra", label: "ランダム", text: extraText });
+  }
+
+  if (item.grant_skill_id) {
+    const sk = getSkillById(item.grant_skill_id);
+    if (sk) {
+      rows.push({ cls: "eq-tag-unique", label: "固有技", text: sk.name });
+    }
+  }
+
+  if (rows.length === 0) return "";
+
+  const rowsHtml = rows
+    .map(
+      (r) => `
+        <div class="equip-breakdown-row">
+          <span class="eq-tag ${r.cls}">${r.label}</span>
+          <span class="eq-val">${r.text}</span>
+        </div>
+      `
+    )
+    .join("");
+
+  if (!interactive) {
+    return `<div class="equip-breakdown-list ${alignClass}">${rowsHtml}</div>`;
+  }
+
+  return `
+    <button type="button" class="equip-stats-toggle equip-stats-toggle-open ${alignClass}" data-toggle-equip-uid="${item.uid}" title="タップして簡易表示に戻す">
+      <div class="equip-breakdown-list">
+        ${rowsHtml}
+      </div>
+      <span class="equip-toggle-caret">▴</span>
+    </button>
+  `;
+}
+
+/**
  * パーティ・装備画面を描画する
  * @param {HTMLElement} container
  * @param {object} state
@@ -302,9 +422,17 @@ export function renderPartyView(container, state, handlers = {}) {
     `
   ).join("");
 
+  const globalDetailed = Boolean(state.settings?.showEquipDetailBreakdown);
+  const isItemDetailed = (item) =>
+    item?.uid
+      ? globalDetailed
+        ? !expandedEquipUids.has(item.uid)
+        : expandedEquipUids.has(item.uid)
+      : globalDetailed;
+
   const equipRows = EQUIP_SLOTS.map((slot) => {
     const item = selectedChar.equipment?.[slot.id] || null;
-    const itemSummary = item ? formatEquipDetails(item) : "";
+    const itemStatsHtml = item ? renderEquipStatsBlock(item, isItemDetailed(item), { align: "right" }) : "";
     const rMeta = item ? RARITY_META[item.rarity] || RARITY_META.common : null;
 
     return `
@@ -322,7 +450,7 @@ export function renderPartyView(container, state, handlers = {}) {
                 : ""
             }
           </div>
-          ${itemSummary ? `<span class="equip-item-stats">${itemSummary}</span>` : ""}
+          ${itemStatsHtml}
           ${
             item?.unique_effect?.description
               ? `<span class="equip-unique-desc">✦ ${item.unique_effect.description}</span>`
@@ -389,7 +517,12 @@ export function renderPartyView(container, state, handlers = {}) {
 
         <div class="sub-heading-row">
           <h3 class="sub-heading" style="margin:0;border:none;padding:0;">装備スロット（9枠）</h3>
-          <button type="button" class="btn btn-mini btn-recommend" id="btn-auto-equip" data-char-id="${selectedChar.id}">✨ おすすめ装備</button>
+          <div class="btn-group">
+            <button type="button" class="btn btn-mini btn-toggle-equip-detail ${globalDetailed ? "btn-primary" : ""}">
+              ${globalDetailed ? "📋 内訳: 詳細" : "📋 内訳: 簡易"}
+            </button>
+            <button type="button" class="btn btn-mini btn-recommend" id="btn-auto-equip" data-char-id="${selectedChar.id}">✨ おすすめ装備</button>
+          </div>
         </div>
         <div class="equip-list">${equipRows}</div>
       </section>
@@ -526,6 +659,30 @@ export function renderPartyView(container, state, handlers = {}) {
       }
     });
   }
+
+  // 装備内訳の全体ワンタップ切替（簡易 ⇔ 詳細）
+  for (const btn of container.querySelectorAll(".btn-toggle-equip-detail")) {
+    btn.addEventListener("click", () => {
+      expandedEquipUids.clear();
+      if (handlers.onToggleEquipDetail) {
+        handlers.onToggleEquipDetail();
+      }
+    });
+  }
+
+  // 個別装備の内訳タップ展開・折りたたみ
+  for (const btn of container.querySelectorAll(".equip-stats-toggle[data-toggle-equip-uid]")) {
+    btn.addEventListener("click", () => {
+      const uid = btn.dataset.toggleEquipUid;
+      if (!uid) return;
+      if (expandedEquipUids.has(uid)) {
+        expandedEquipUids.delete(uid);
+      } else {
+        expandedEquipUids.add(uid);
+      }
+      renderPartyView(container, state, handlers);
+    });
+  }
 }
 
 /**
@@ -621,6 +778,7 @@ function renderInventorySection(state, selectedChar) {
       return diff !== 0 ? diff : (b.sellPrice || 0) - (a.sellPrice || 0);
     });
 
+    const globalDetailed = Boolean(state.settings?.showEquipDetailBreakdown);
     const currentSlotMeta = EQUIP_SLOTS.find((s) => s.id === activeEquipSlot);
     const itemsHtml =
       sorted.length > 0
@@ -628,7 +786,12 @@ function renderInventorySection(state, selectedChar) {
             .map((item) => {
               const rMeta = RARITY_META[item.rarity] || RARITY_META.common;
               const equipable = canEquipWeapon(selectedChar, item);
-              const detailText = formatEquipDetails(item);
+              const itemDetailed = item?.uid
+                ? globalDetailed
+                  ? !expandedEquipUids.has(item.uid)
+                  : expandedEquipUids.has(item.uid)
+                : globalDetailed;
+              const detailHtml = renderEquipStatsBlock(item, itemDetailed, { align: "left" });
 
               return `
                 <div class="inv-item-card">
@@ -639,7 +802,7 @@ function renderInventorySection(state, selectedChar) {
                       <span class="badge badge-subtle">${item.sub_category || "その他"}</span>
                     </span>
                   </div>
-                  ${detailText ? `<div class="equip-item-stats">${detailText}</div>` : ""}
+                  ${detailHtml}
                   ${
                     item.unique_effect?.description
                       ? `<div class="equip-unique-desc">✦ ${item.unique_effect.description}</div>`
@@ -730,11 +893,22 @@ function renderInventorySection(state, selectedChar) {
         : `<p class="hint-text">貴重品はまだありません（冒険者登録証や秘宝がここに入ります）。</p>`;
   }
 
+  const globalDetailed = Boolean(state.settings?.showEquipDetailBreakdown);
+
   return `
     <section class="card">
       <div class="section-header-row">
         <h2>インベントリ</h2>
-        <span class="hint-text">装備 ${equipList.length}個</span>
+        <div class="btn-group">
+          ${
+            activeInventoryTab === "equipment"
+              ? `<button type="button" class="btn btn-mini btn-toggle-equip-detail ${
+                  globalDetailed ? "btn-primary" : ""
+                }">${globalDetailed ? "📋 内訳: 詳細" : "📋 内訳: 簡易"}</button>`
+              : ""
+          }
+          <span class="hint-text">装備 ${equipList.length}個</span>
+        </div>
       </div>
       <div class="subtabs">
         <button type="button" class="subtab-btn inv-tab-btn ${activeInventoryTab === "equipment" ? "active" : ""}" data-inv-tab="equipment">装備 (${equipList.length})</button>

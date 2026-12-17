@@ -7,6 +7,7 @@ import {
   BASE_ITEMS,
   CRESTS,
   AFFIXES,
+  AFFIX_ROLL_RATES,
   EXTRA_OP_POOL,
   EQUIP_SLOTS,
   RARITY_META,
@@ -119,47 +120,76 @@ export function createEquipmentInstance(baseId, options = {}) {
   const rarityMeta = RARITY_META[rarity] || RARITY_META.common;
   const noVariance = Boolean(options.noVariance);
 
+  const baseOnlyStats = {};
   const stats = {};
   for (const [k, v] of Object.entries(base.base_stats || {})) {
     const scaled = v * (isCrest ? 1.0 : rarityMeta.statMult);
     const variance = noVariance ? 1.0 : 0.85 + Math.random() * 0.3;
-    stats[k] = Math.max(1, Math.round(scaled * variance));
+    const val = Math.max(1, Math.round(scaled * variance));
+    baseOnlyStats[k] = val;
+    stats[k] = val;
   }
 
+  const baseOnlyMods = {};
   const modifiers = {};
   for (const [k, v] of Object.entries(base.modifiers || {})) {
-    modifiers[k] = rollRangeOrVariance(v, noVariance);
+    const val = rollRangeOrVariance(v, noVariance);
+    baseOnlyMods[k] = val;
+    modifiers[k] = val;
   }
 
   let prefixId = null;
   let suffixId = null;
+  let prefixSource = null;
+  let suffixSource = null;
+  const extraOps = [];
   let displayName = base.name;
 
   if (!isCrest) {
     if (options.prefix) {
       prefixId = options.prefix.id;
       displayName = `${options.prefix.name}${displayName}`;
+      const pStats = {};
+      const pMods = {};
       for (const [k, range] of Object.entries(options.prefix.flat_stats || {})) {
         const val = rollRangeOrVariance(range, noVariance);
+        pStats[k] = val;
         stats[k] = (stats[k] || 0) + val;
       }
       for (const [k, range] of Object.entries(options.prefix.modifiers || {})) {
         const val = rollRangeOrVariance(range, noVariance);
+        pMods[k] = val;
         modifiers[k] = (modifiers[k] || 0) + val;
       }
+      prefixSource = {
+        id: options.prefix.id,
+        name: options.prefix.name,
+        stats: pStats,
+        modifiers: pMods
+      };
     }
 
     if (options.suffix) {
       suffixId = options.suffix.id;
       displayName = `${displayName}${options.suffix.name}`;
+      const sStats = {};
+      const sMods = {};
       for (const [k, range] of Object.entries(options.suffix.flat_stats || {})) {
         const val = rollRangeOrVariance(range, noVariance);
+        sStats[k] = val;
         stats[k] = (stats[k] || 0) + val;
       }
       for (const [k, range] of Object.entries(options.suffix.modifiers || {})) {
         const val = rollRangeOrVariance(range, noVariance);
+        sMods[k] = val;
         modifiers[k] = (modifiers[k] || 0) + val;
       }
+      suffixSource = {
+        id: options.suffix.id,
+        name: options.suffix.name,
+        stats: sStats,
+        modifiers: sMods
+      };
     }
 
     // エピックは1〜2枠、レジェンダリーは2〜3枠の追加ランダムOPを付与
@@ -170,6 +200,7 @@ export function createEquipmentInstance(baseId, options = {}) {
       const pick = pickWeightedExtraOp();
       if (!pick) continue;
       const val = rollRangeOrVariance(pick.range, noVariance);
+      extraOps.push({ type: pick.type, key: pick.key, value: val });
       if (pick.type === "stat") {
         stats[pick.key] = (stats[pick.key] || 0) + val;
       } else {
@@ -195,6 +226,12 @@ export function createEquipmentInstance(baseId, options = {}) {
     suffixId,
     enhanceLevel: 0,
     baseRolledStats: { ...stats },
+    statSources: {
+      base: { stats: baseOnlyStats, modifiers: baseOnlyMods },
+      prefix: prefixSource,
+      suffix: suffixSource,
+      extra: extraOps
+    },
     stats,
     modifiers,
     tags: [...(base.tags || [])],
@@ -240,34 +277,45 @@ function rollRarity(rarityBonusPct = 0, minRarity = null) {
 }
 
 /**
- * レアリティと滞在地域重みに応じて接頭辞・接尾辞・追加OPフラグを抽選する
+ * レアリティと滞在地域重みに応じて接頭辞・接尾辞・追加OPフラグを抽選する（案C：確率付与型）
  * @param {string} rarity
  * @param {string} regionId
+ * @param {{ guaranteeAtLeastOne?: boolean }} [options]
  * @returns {{ prefix: object|null, suffix: object|null, extraBonus: boolean }}
  */
-export function rollAffixesForRegion(rarity, regionId) {
+export function rollAffixesForRegion(rarity, regionId, options = {}) {
   const prefixes = AFFIXES.filter((a) => a.type === "prefix");
   const suffixes = AFFIXES.filter((a) => a.type === "suffix");
+  const rates = AFFIX_ROLL_RATES[rarity] || AFFIX_ROLL_RATES.common;
+
+  const r = Math.random();
+  let affixCount = 0;
+  if (r < (rates.none || 0)) {
+    affixCount = 0;
+  } else if (r < (rates.none || 0) + (rates.one || 0)) {
+    affixCount = 1;
+  } else {
+    affixCount = 2;
+  }
+
+  if (options?.guaranteeAtLeastOne && affixCount === 0 && (rates.one > 0 || rates.two > 0)) {
+    affixCount = 1;
+  }
 
   let prefix = null;
   let suffix = null;
-  let extraBonus = false;
-
-  if (rarity === "magic") {
+  if (affixCount === 1) {
     if (Math.random() < 0.5) {
       prefix = pickWeightedByRegion(prefixes, regionId);
     } else {
       suffix = pickWeightedByRegion(suffixes, regionId);
     }
-  } else if (rarity === "rare") {
+  } else if (affixCount >= 2) {
     prefix = pickWeightedByRegion(prefixes, regionId);
     suffix = pickWeightedByRegion(suffixes, regionId);
-  } else if (rarity === "epic" || rarity === "legendary") {
-    prefix = pickWeightedByRegion(prefixes, regionId);
-    suffix = pickWeightedByRegion(suffixes, regionId);
-    extraBonus = true;
   }
 
+  const extraBonus = rarity === "epic" || rarity === "legendary";
   return { prefix, suffix, extraBonus };
 }
 
@@ -367,7 +415,7 @@ export function rollEquipmentDrop(regionId, enemyLevel, options = 0) {
  * @returns {object|null}
  */
 export function rollUniqueDropInstance(itemId, regionId, options = {}) {
-  const rarity = rollRarity(options.rarityBonusPct || 0, options.minRarity || "rare");
+  const rarity = rollRarity(options.rarityBonusPct || 0, options.minRarity || "magic");
   const { prefix, suffix, extraBonus } = rollAffixesForRegion(rarity, regionId);
   return createEquipmentInstance(itemId, {
     rarity,
@@ -468,9 +516,9 @@ export function processBattleLoot(state, defeatedEnemies, spot, partyBonus) {
       }
     }
 
-    // 3. 敵固有レアドロップ判定（通常ドロップとは独立・自動売却対象外）
+    // 3. 敵固有レアドロップ判定（通常ドロップとは独立・自動売却対象外・ドロップ率補正のみ乗算）
     for (const uDrop of enemy.unique_drops || []) {
-      const uChance = Math.min(0.85, (uDrop.chance || 0.01) * dropRateMult + rareMatBonus * 0.25);
+      const uChance = Math.min(0.5, (uDrop.chance || 0.004) * dropRateMult);
       if (Math.random() < uChance) {
         const uItem = rollUniqueDropInstance(uDrop.item_id, regionId, {
           rarityBonusPct: totalRarityUpPct,
@@ -771,4 +819,77 @@ export function getAffixSummary(item) {
     if (s) parts.push(`接尾:${s.name}`);
   }
   return parts.join(" / ");
+}
+
+/**
+ * 装備の由来別ステータス・OP内訳（基礎／強化／接頭辞／接尾辞／追加ランダムOP）を返す
+ * statSources が無い旧セーブ装備でも破綻しないようフォールバックする
+ * @param {object} item
+ * @returns {object}
+ */
+export function getEquipmentBreakdown(item) {
+  if (!item) {
+    return {
+      hasExactSources: false,
+      baseStats: {},
+      baseMods: {},
+      enhanceDiffStats: {},
+      prefix: null,
+      suffix: null,
+      extraOps: []
+    };
+  }
+
+  const enhanceDiffStats = {};
+  if ((item.enhanceLevel || 0) > 0 && item.baseRolledStats) {
+    for (const [k, finalVal] of Object.entries(item.stats || {})) {
+      const baseVal = item.baseRolledStats[k] ?? finalVal;
+      const diff = finalVal - baseVal;
+      if (diff > 0) enhanceDiffStats[k] = diff;
+    }
+  }
+
+  if (item.statSources) {
+    const src = item.statSources;
+    return {
+      hasExactSources: true,
+      baseStats: { ...(src.base?.stats || {}) },
+      baseMods: { ...(src.base?.modifiers || {}) },
+      enhanceDiffStats,
+      prefix: src.prefix
+        ? {
+            id: src.prefix.id,
+            name: src.prefix.name,
+            stats: { ...(src.prefix.stats || {}) },
+            modifiers: { ...(src.prefix.modifiers || {}) }
+          }
+        : null,
+      suffix: src.suffix
+        ? {
+            id: src.suffix.id,
+            name: src.suffix.name,
+            stats: { ...(src.suffix.stats || {}) },
+            modifiers: { ...(src.suffix.modifiers || {}) }
+          }
+        : null,
+      extraOps: Array.isArray(src.extra) ? src.extra.map((op) => ({ ...op })) : []
+    };
+  }
+
+  const prefixDef = item.prefixId ? getAffixById(item.prefixId) : null;
+  const suffixDef = item.suffixId ? getAffixById(item.suffixId) : null;
+
+  return {
+    hasExactSources: false,
+    baseStats: { ...(item.baseRolledStats || item.stats || {}) },
+    baseMods: { ...(item.modifiers || {}) },
+    enhanceDiffStats,
+    prefix: prefixDef
+      ? { id: prefixDef.id, name: prefixDef.name, stats: {}, modifiers: {} }
+      : null,
+    suffix: suffixDef
+      ? { id: suffixDef.id, name: suffixDef.name, stats: {}, modifiers: {} }
+      : null,
+    extraOps: []
+  };
 }

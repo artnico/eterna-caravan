@@ -41,6 +41,15 @@ export function buildStarterEquipInstance(baseId) {
     suffixId: null,
     enhanceLevel: 0,
     baseRolledStats: { ...(base.base_stats || {}) },
+    statSources: {
+      base: {
+        stats: { ...(base.base_stats || {}) },
+        modifiers: { ...resolvedModifiers }
+      },
+      prefix: null,
+      suffix: null,
+      extra: []
+    },
     stats: { ...(base.base_stats || {}) },
     modifiers: resolvedModifiers,
     tags: [...(base.tags || [])],
@@ -84,6 +93,7 @@ export function createInitialState() {
       autoSellMaxRarity: "none",
       controlMode: "auto", // auto | manual
       showMasteryGainLog: true,
+      showEquipDetailBreakdown: false,
       relicToggles: {}
     },
     inventory: {

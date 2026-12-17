@@ -162,6 +162,11 @@ const partyHandlers = {
     state.settings.autoSellMaxRarity = maxRarity;
     saveState(state);
     renderCurrentTab(battleEngine.getSnapshot());
+  },
+  onToggleEquipDetail: () => {
+    state.settings.showEquipDetailBreakdown = !state.settings.showEquipDetailBreakdown;
+    saveState(state);
+    renderCurrentTab(battleEngine.getSnapshot());
   }
 };
 
@@ -256,6 +261,11 @@ const townHandlers = {
     const res = buyTownShopItem(state, shopItemId, state.currentRegionId || "arcadia");
     renderCurrentTab(battleEngine.getSnapshot());
     return res;
+  },
+  onToggleEquipDetail: () => {
+    state.settings.showEquipDetailBreakdown = !state.settings.showEquipDetailBreakdown;
+    saveState(state);
+    renderCurrentTab(battleEngine.getSnapshot());
   }
 };
 

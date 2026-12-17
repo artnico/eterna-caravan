@@ -481,7 +481,9 @@ export function rollReforgePreview(state, uid, mode, regionId) {
 
   if (mode === "full") {
     const targetRarity = item.rarity === "common" ? "magic" : item.rarity;
-    const { prefix, suffix, extraBonus } = rollAffixesForRegion(targetRarity, regionId);
+    const { prefix, suffix, extraBonus } = rollAffixesForRegion(targetRarity, regionId, {
+      guaranteeAtLeastOne: true
+    });
     const rolled = createEquipmentInstance(item.baseId, {
       rarity: targetRarity,
       prefix,
@@ -498,6 +500,7 @@ export function rollReforgePreview(state, uid, mode, regionId) {
       suffixId: rolled.suffixId,
       enhanceLevel: enhanceLv,
       baseRolledStats: rolled.baseRolledStats,
+      statSources: rolled.statSources,
       stats: finalStats,
       modifiers: rolled.modifiers,
       sellPrice: computeEnhancedSellPrice(baseDef, rolled.rarity, enhanceLv)
@@ -506,42 +509,98 @@ export function rollReforgePreview(state, uid, mode, regionId) {
     // 数値再研磨：レアリティ・接頭辞・接尾辞・付与済みOP種を維持し数値だけ再抽選
     const isCrest = item.slot === "crest";
     const rarityMeta = RARITY_META[item.rarity] || RARITY_META.common;
+    const newBaseOnlyStats = {};
     const newBaseRolledStats = {};
     for (const [k, v] of Object.entries(baseDef?.base_stats || {})) {
       const scaled = v * (isCrest ? 1.0 : rarityMeta.statMult);
       const variance = 0.85 + Math.random() * 0.3;
-      newBaseRolledStats[k] = Math.max(1, Math.round(scaled * variance));
+      const val = Math.max(1, Math.round(scaled * variance));
+      newBaseOnlyStats[k] = val;
+      newBaseRolledStats[k] = val;
     }
 
+    const newBaseOnlyMods = {};
     const newModifiers = {};
     for (const [k, v] of Object.entries(baseDef?.modifiers || {})) {
-      newModifiers[k] = rollRangeOrVariance(v, false);
+      const val = rollRangeOrVariance(v, false);
+      newBaseOnlyMods[k] = val;
+      newModifiers[k] = val;
     }
 
-    const affixIds = [item.prefixId, item.suffixId].filter(Boolean);
-    for (const afId of affixIds) {
-      const af = getAffixById(afId);
-      if (!af) continue;
-      for (const [k, range] of Object.entries(af.flat_stats || {})) {
-        newBaseRolledStats[k] = (newBaseRolledStats[k] || 0) + rollRangeOrVariance(range, false);
-      }
-      for (const [k, range] of Object.entries(af.modifiers || {})) {
-        newModifiers[k] = (newModifiers[k] || 0) + rollRangeOrVariance(range, false);
+    let newPrefixSource = null;
+    if (item.prefixId) {
+      const pf = getAffixById(item.prefixId);
+      if (pf) {
+        const pStats = {};
+        const pMods = {};
+        for (const [k, range] of Object.entries(pf.flat_stats || {})) {
+          const val = rollRangeOrVariance(range, false);
+          pStats[k] = val;
+          newBaseRolledStats[k] = (newBaseRolledStats[k] || 0) + val;
+        }
+        for (const [k, range] of Object.entries(pf.modifiers || {})) {
+          const val = rollRangeOrVariance(range, false);
+          pMods[k] = val;
+          newModifiers[k] = (newModifiers[k] || 0) + val;
+        }
+        newPrefixSource = { id: pf.id, name: pf.name, stats: pStats, modifiers: pMods };
       }
     }
 
-    // エピック以上の追加ランダムOPで乗っていた余剰ステータス／モディファイアも数値再抽選
-    for (const k of Object.keys(item.baseRolledStats || {})) {
-      if (newBaseRolledStats[k] === undefined) {
-        const extraStat = EXTRA_OP_POOL.find((e) => e.type === "stat" && e.key === k);
-        newBaseRolledStats[k] = extraStat
-          ? rollRangeOrVariance(extraStat.range, false)
-          : rollRangeOrVariance(item.baseRolledStats[k], false);
+    let newSuffixSource = null;
+    if (item.suffixId) {
+      const sf = getAffixById(item.suffixId);
+      if (sf) {
+        const sStats = {};
+        const sMods = {};
+        for (const [k, range] of Object.entries(sf.flat_stats || {})) {
+          const val = rollRangeOrVariance(range, false);
+          sStats[k] = val;
+          newBaseRolledStats[k] = (newBaseRolledStats[k] || 0) + val;
+        }
+        for (const [k, range] of Object.entries(sf.modifiers || {})) {
+          const val = rollRangeOrVariance(range, false);
+          sMods[k] = val;
+          newModifiers[k] = (newModifiers[k] || 0) + val;
+        }
+        newSuffixSource = { id: sf.id, name: sf.name, stats: sStats, modifiers: sMods };
       }
     }
-    for (const [k, oldVal] of Object.entries(item.modifiers || {})) {
-      if (newModifiers[k] === undefined) {
-        newModifiers[k] = rollExtraOpValue(k, oldVal);
+
+    // エピック以上の追加ランダムOPを再ロールしつつ statSources.extra を構築
+    const newExtraOps = [];
+    if (Array.isArray(item.statSources?.extra)) {
+      for (const op of item.statSources.extra) {
+        if (op.type === "stat") {
+          const extraStat = EXTRA_OP_POOL.find((e) => e.type === "stat" && e.key === op.key);
+          const val = extraStat
+            ? rollRangeOrVariance(extraStat.range, false)
+            : rollRangeOrVariance(op.value, false);
+          newExtraOps.push({ type: "stat", key: op.key, value: val });
+          newBaseRolledStats[op.key] = (newBaseRolledStats[op.key] || 0) + val;
+        } else {
+          const val = rollExtraOpValue(op.key, op.value);
+          newExtraOps.push({ type: "mod", key: op.key, value: val });
+          newModifiers[op.key] = (newModifiers[op.key] || 0) + val;
+        }
+      }
+    } else {
+      for (const k of Object.keys(item.baseRolledStats || {})) {
+        if (newBaseRolledStats[k] === undefined) {
+          const extraStat = EXTRA_OP_POOL.find((e) => e.type === "stat" && e.key === k);
+          const val = extraStat
+            ? rollRangeOrVariance(extraStat.range, false)
+            : rollRangeOrVariance(item.baseRolledStats[k], false);
+          newExtraOps.push({ type: "stat", key: k, value: val });
+          newBaseRolledStats[k] = val;
+        }
+      }
+      for (const [k, oldVal] of Object.entries(item.modifiers || {})) {
+        if (newModifiers[k] === undefined) {
+          const val = rollExtraOpValue(k, oldVal);
+          newExtraOps.push({ type: "mod", key: k, value: val });
+          newModifiers[k] = val;
+        }
       }
     }
 
@@ -555,6 +614,12 @@ export function rollReforgePreview(state, uid, mode, regionId) {
       suffixId: item.suffixId,
       enhanceLevel: enhanceLv,
       baseRolledStats: newBaseRolledStats,
+      statSources: {
+        base: { stats: newBaseOnlyStats, modifiers: newBaseOnlyMods },
+        prefix: newPrefixSource,
+        suffix: newSuffixSource,
+        extra: newExtraOps
+      },
       stats: finalStats,
       modifiers: newModifiers,
       sellPrice: computeEnhancedSellPrice(baseDef, item.rarity, enhanceLv)
@@ -599,6 +664,9 @@ export function applyReforgePreview(state, preview) {
   item.suffixId = preview.suffixId;
   item.enhanceLevel = preview.enhanceLevel;
   item.baseRolledStats = { ...preview.baseRolledStats };
+  if (preview.statSources) {
+    item.statSources = JSON.parse(JSON.stringify(preview.statSources));
+  }
   item.stats = { ...preview.stats };
   item.modifiers = { ...preview.modifiers };
   item.sellPrice = preview.sellPrice;
@@ -723,36 +791,79 @@ export function imprintAffixShard(state, uid, affixId) {
     }
   }
 
-  // 新しい基礎＋接頭辞＋接尾辞＋温存OPを再構築
+  // 新しい基礎＋接頭辞＋接尾辞＋温存OPを再構築しつつ statSources も更新
   const nextRarityMeta = RARITY_META[info.nextRarity] || RARITY_META.common;
+  const newBaseOnlyStats = {};
   const newBaseRolledStats = {};
   for (const [k, v] of Object.entries(baseDef.base_stats || {})) {
     const scaled = v * nextRarityMeta.statMult;
     const variance = 0.85 + Math.random() * 0.3;
-    newBaseRolledStats[k] = Math.max(1, Math.round(scaled * variance));
+    const val = Math.max(1, Math.round(scaled * variance));
+    newBaseOnlyStats[k] = val;
+    newBaseRolledStats[k] = val;
   }
+  const newBaseOnlyMods = {};
   const newModifiers = {};
   for (const [k, v] of Object.entries(baseDef.modifiers || {})) {
-    newModifiers[k] = rollRangeOrVariance(v, false);
+    const val = rollRangeOrVariance(v, false);
+    newBaseOnlyMods[k] = val;
+    newModifiers[k] = val;
   }
 
   const nextPrefix = info.nextPrefixId ? getAffixById(info.nextPrefixId) : null;
   const nextSuffix = info.nextSuffixId ? getAffixById(info.nextSuffixId) : null;
-  for (const af of [nextPrefix, nextSuffix]) {
-    if (!af) continue;
-    for (const [k, range] of Object.entries(af.flat_stats || {})) {
-      newBaseRolledStats[k] = (newBaseRolledStats[k] || 0) + rollRangeOrVariance(range, false);
-    }
-    for (const [k, range] of Object.entries(af.modifiers || {})) {
-      newModifiers[k] = (newModifiers[k] || 0) + rollRangeOrVariance(range, false);
-    }
-  }
 
-  for (const [k, v] of Object.entries(preservedExtraStats)) {
-    newBaseRolledStats[k] = (newBaseRolledStats[k] || 0) + v;
-  }
-  for (const [k, v] of Object.entries(preservedExtraMods)) {
-    newModifiers[k] = (newModifiers[k] || 0) + v;
+  const buildOrPreserveAffixSource = (slotType, affixDef, existingSource) => {
+    if (!affixDef) return null;
+    const isUnchanged = info.affix.type !== slotType;
+    if (isUnchanged && existingSource && existingSource.id === affixDef.id) {
+      const pStats = { ...(existingSource.stats || {}) };
+      const pMods = { ...(existingSource.modifiers || {}) };
+      for (const [k, val] of Object.entries(pStats)) {
+        newBaseRolledStats[k] = (newBaseRolledStats[k] || 0) + val;
+      }
+      for (const [k, val] of Object.entries(pMods)) {
+        newModifiers[k] = (newModifiers[k] || 0) + val;
+      }
+      return { id: affixDef.id, name: affixDef.name, stats: pStats, modifiers: pMods };
+    }
+    const aStats = {};
+    const aMods = {};
+    for (const [k, range] of Object.entries(affixDef.flat_stats || {})) {
+      const val = rollRangeOrVariance(range, false);
+      aStats[k] = val;
+      newBaseRolledStats[k] = (newBaseRolledStats[k] || 0) + val;
+    }
+    for (const [k, range] of Object.entries(affixDef.modifiers || {})) {
+      const val = rollRangeOrVariance(range, false);
+      aMods[k] = val;
+      newModifiers[k] = (newModifiers[k] || 0) + val;
+    }
+    return { id: affixDef.id, name: affixDef.name, stats: aStats, modifiers: aMods };
+  };
+
+  const newPrefixSource = buildOrPreserveAffixSource("prefix", nextPrefix, item.statSources?.prefix);
+  const newSuffixSource = buildOrPreserveAffixSource("suffix", nextSuffix, item.statSources?.suffix);
+
+  const newExtraOps = [];
+  if (Array.isArray(item.statSources?.extra)) {
+    for (const op of item.statSources.extra) {
+      newExtraOps.push({ ...op });
+      if (op.type === "stat") {
+        newBaseRolledStats[op.key] = (newBaseRolledStats[op.key] || 0) + op.value;
+      } else {
+        newModifiers[op.key] = (newModifiers[op.key] || 0) + op.value;
+      }
+    }
+  } else {
+    for (const [k, v] of Object.entries(preservedExtraStats)) {
+      newBaseRolledStats[k] = (newBaseRolledStats[k] || 0) + v;
+      newExtraOps.push({ type: "stat", key: k, value: v });
+    }
+    for (const [k, v] of Object.entries(preservedExtraMods)) {
+      newModifiers[k] = (newModifiers[k] || 0) + v;
+      newExtraOps.push({ type: "mod", key: k, value: v });
+    }
   }
 
   item.name = `${nextPrefix ? nextPrefix.name : ""}${baseDef.name}${nextSuffix ? nextSuffix.name : ""}`;
@@ -761,6 +872,12 @@ export function imprintAffixShard(state, uid, affixId) {
   item.suffixId = info.nextSuffixId;
   item.enhanceLevel = info.nextLevel;
   item.baseRolledStats = newBaseRolledStats;
+  item.statSources = {
+    base: { stats: newBaseOnlyStats, modifiers: newBaseOnlyMods },
+    prefix: newPrefixSource,
+    suffix: newSuffixSource,
+    extra: newExtraOps
+  };
   item.stats = computeStatsForEnhanceLevel(newBaseRolledStats, item.enhanceLevel);
   item.modifiers = newModifiers;
   item.sellPrice = computeEnhancedSellPrice(baseDef, item.rarity, item.enhanceLevel);

@@ -27,11 +27,23 @@ export const RARITY_META = {
  * 装備OP・熟練度・狩場補正などの合算値によって上位レアの重みが上昇する
  */
 export const RARITY_BASE_WEIGHTS = {
-  common: { weight: 740, bonusScale: 0 },
-  magic: { weight: 200, bonusScale: 0.01 },
-  rare: { weight: 50, bonusScale: 0.015 },
-  epic: { weight: 9, bonusScale: 0.02 },
+  common: { weight: 815, bonusScale: 0 },
+  magic: { weight: 135, bonusScale: 0.008 },
+  rare: { weight: 40, bonusScale: 0.012 },
+  epic: { weight: 9, bonusScale: 0.018 },
   legendary: { weight: 1, bonusScale: 0.025 }
+};
+
+/**
+ * レアリティ別のアフィックス（接頭辞・接尾辞）付与個数確率（案C：確率付与型）
+ * none: 銘なし / one: 接頭辞または接尾辞1つ / two: 接頭辞＋接尾辞2つ
+ */
+export const AFFIX_ROLL_RATES = {
+  common: { none: 1.0, one: 0, two: 0 },
+  magic: { none: 0.45, one: 0.55, two: 0 },
+  rare: { none: 0.20, one: 0.55, two: 0.25 },
+  epic: { none: 0, one: 0.45, two: 0.55 },
+  legendary: { none: 0, one: 0.25, two: 0.75 }
 };
 
 export const MODIFIER_LABELS = {

@@ -990,6 +990,120 @@ body {
   color: var(--accent-green);
 }
 
+.equip-stats-toggle {
+  display: inline-flex;
+  align-items: flex-start;
+  justify-content: flex-end;
+  gap: 4px;
+  width: 100%;
+  margin-top: 2px;
+  padding: 2px 4px;
+  background: transparent;
+  border: 1px solid transparent;
+  border-radius: 4px;
+  color: inherit;
+  font-family: inherit;
+  cursor: pointer;
+  transition: background-color 0.15s ease, border-color 0.15s ease;
+}
+
+.equip-stats-toggle.align-left {
+  justify-content: space-between;
+  text-align: left;
+}
+
+.equip-stats-toggle.align-right {
+  justify-content: flex-end;
+  text-align: right;
+}
+
+.equip-stats-toggle:hover,
+.equip-stats-toggle:focus-visible {
+  background: rgba(255, 255, 255, 0.04);
+  border-color: rgba(120, 160, 220, 0.25);
+  outline: none;
+}
+
+.equip-stats-toggle-open {
+  background: rgba(16, 22, 34, 0.55);
+  border-color: rgba(120, 160, 220, 0.22);
+  padding: 4px 6px;
+}
+
+.equip-toggle-caret {
+  font-size: 10px;
+  color: var(--text-muted);
+  flex-shrink: 0;
+  line-height: 1.4;
+}
+
+.equip-breakdown-list {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  width: 100%;
+  font-size: 11px;
+  line-height: 1.4;
+  text-align: left;
+}
+
+.equip-breakdown-row {
+  display: flex;
+  align-items: baseline;
+  gap: 5px;
+  flex-wrap: wrap;
+}
+
+.eq-tag {
+  display: inline-block;
+  padding: 0 5px;
+  border-radius: 3px;
+  font-size: 10px;
+  font-weight: 600;
+  flex-shrink: 0;
+  border: 1px solid transparent;
+}
+
+.eq-tag-base {
+  background: rgba(130, 160, 200, 0.16);
+  border-color: rgba(130, 160, 200, 0.35);
+  color: #cfe0ff;
+}
+
+.eq-tag-enh {
+  background: rgba(94, 212, 138, 0.16);
+  border-color: rgba(94, 212, 138, 0.38);
+  color: #7ee7a8;
+}
+
+.eq-tag-prefix {
+  background: rgba(88, 178, 255, 0.16);
+  border-color: rgba(88, 178, 255, 0.4);
+  color: #7cc6ff;
+}
+
+.eq-tag-suffix {
+  background: rgba(199, 141, 255, 0.16);
+  border-color: rgba(199, 141, 255, 0.4);
+  color: #d9a8ff;
+}
+
+.eq-tag-extra {
+  background: rgba(255, 168, 76, 0.16);
+  border-color: rgba(255, 168, 76, 0.42);
+  color: #ffbe75;
+}
+
+.eq-tag-unique {
+  background: rgba(245, 211, 94, 0.16);
+  border-color: rgba(245, 211, 94, 0.42);
+  color: #f7db7c;
+}
+
+.eq-val {
+  color: #d7e7d9;
+}
+
 .rarity-common {
   color: #eef2f7;
 }

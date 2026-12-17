@@ -38,6 +38,7 @@ import {
   getMaterialMarketInfo,
   getTownShopStatus
 } from "../engine/townEngine.js";
+import { renderEquipStatsBlock } from "./partyView.js";
 
 let rumorOffset = 0;
 let lastTownFeedback = "";
@@ -345,14 +346,12 @@ function renderForgeSubTab(state, region) {
           <div class="compare-box">
             <div class="compare-label">変更前（現在）</div>
             <div class="equip-item-name rarity-${before.rarity}">[${beforeMeta.label}] ${formatEquipmentName(before)}</div>
-            <div class="equip-item-stats">${formatStatsLine(before.stats)}</div>
-            ${formatModsLine(before.modifiers) ? `<div class="equip-item-stats">${formatModsLine(before.modifiers)}</div>` : ""}
+            ${renderEquipStatsBlock(before, true, { interactive: false, align: "left" })}
           </div>
           <div class="compare-box compare-after">
             <div class="compare-label">変更後（候補）</div>
             <div class="equip-item-name rarity-${after.rarity}">[${afterMeta.label}] ${formatEquipmentName(after)}</div>
-            <div class="equip-item-stats">${formatStatsLine(after.stats)}</div>
-            ${formatModsLine(after.modifiers) ? `<div class="equip-item-stats">${formatModsLine(after.modifiers)}</div>` : ""}
+            ${renderEquipStatsBlock(after, true, { interactive: false, align: "left" })}
           </div>
           <div class="btn-group" style="margin-top:8px;">
             <button type="button" class="btn btn-small btn-primary" id="btn-apply-reforge">✅ この結果を採用</button>
@@ -451,17 +450,25 @@ function renderForgeSubTab(state, region) {
       `;
     }
 
+    const globalDetailed = Boolean(state.settings?.showEquipDetailBreakdown);
+    const equipStatsBlockHtml = renderEquipStatsBlock(item, globalDetailed, {
+      interactive: false,
+      align: "left"
+    });
+
     detailHtml = `
       <section class="card">
         <div class="section-header-row">
           <span class="equip-item-name rarity-${item.rarity}">[${rMeta.label}] ${formatEquipmentName(item)}</span>
-          <span>
+          <span class="btn-group">
+            <button type="button" class="btn btn-mini btn-toggle-equip-detail ${globalDetailed ? "btn-primary" : ""}">
+              ${globalDetailed ? "📋 内訳: 詳細" : "📋 内訳: 簡易"}
+            </button>
             ${item.isUniqueDrop ? `<span class="badge badge-unique">★固有</span>` : ""}
             <span class="badge ${isOvertuneStage ? "badge-boom" : "badge-subtle"}">Lv.+${curLv}</span>
           </span>
         </div>
-        <div class="equip-item-stats" style="margin-top:4px;">基礎：${formatStatsLine(item.stats)}</div>
-        ${modsLine ? `<div class="equip-item-stats">OP：${modsLine}</div>` : ""}
+        <div style="margin-top:4px;">${equipStatsBlockHtml}</div>
         ${item.unique_effect?.description ? `<div class="equip-unique-desc">✦ ${item.unique_effect.description}</div>` : ""}
 
         ${enhanceSectionHtml}
@@ -774,6 +781,13 @@ export function renderTownView(container, state, handlers = {}) {
   }
 
   // 鍛冶・工房イベント
+  for (const btn of container.querySelectorAll(".btn-toggle-equip-detail")) {
+    btn.addEventListener("click", () => {
+      if (handlers.onToggleEquipDetail) {
+        handlers.onToggleEquipDetail();
+      }
+    });
+  }
   for (const btn of container.querySelectorAll("[data-forge-filter]")) {
     btn.addEventListener("click", () => {
       forgeSourceFilter = btn.dataset.forgeFilter;
