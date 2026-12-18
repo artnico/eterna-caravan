@@ -469,7 +469,7 @@ function renderForgeSubTab(state, region) {
           </span>
         </div>
         <div style="margin-top:4px;">${equipStatsBlockHtml}</div>
-        ${item.unique_effect?.description ? `<div class="equip-unique-desc">✦ ${item.unique_effect.description}</div>` : ""}
+        ${!globalDetailed && item.unique_effect?.description ? `<div class="equip-unique-desc">✦ ${item.unique_effect.description}</div>` : ""}
 
         ${enhanceSectionHtml}
         ${reforgeSectionHtml}

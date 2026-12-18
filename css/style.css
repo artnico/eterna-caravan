@@ -1104,6 +1104,11 @@ body {
   color: #d7e7d9;
 }
 
+.eq-enh-note {
+  color: #7ee7a8;
+  font-size: 10px;
+}
+
 .rarity-common {
   color: #eef2f7;
 }

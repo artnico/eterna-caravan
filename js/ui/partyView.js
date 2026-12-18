@@ -297,23 +297,35 @@ export function renderEquipStatsBlock(item, isDetailed, options = {}) {
   const bd = getEquipmentBreakdown(item);
   const rows = [];
 
-  const baseText = formatStatModPairs(bd.baseStats, bd.baseMods);
-  if (baseText) {
-    rows.push({ cls: "eq-tag-base", label: "基礎", text: baseText });
+  const baseParts = [];
+  const seenBaseKeys = new Set();
+  for (const [k, rawVal] of Object.entries(bd.baseStats || {})) {
+    const baseVal = Number(rawVal) || 0;
+    const enh = bd.enhanceDiffStats?.[k] || 0;
+    if (!baseVal && !enh) continue;
+    seenBaseKeys.add(k);
+    baseParts.push(
+      enh > 0
+        ? `${k}+${baseVal + enh} <span class="eq-enh-note">(強化+${enh})</span>`
+        : `${k}+${baseVal}`
+    );
   }
-
-  if ((item.enhanceLevel || 0) > 0) {
-    const enhText = formatStatModPairs(bd.enhanceDiffStats, null);
-    if (enhText) {
-      rows.push({ cls: "eq-tag-enh", label: `強化+${item.enhanceLevel}`, text: enhText });
-    }
+  for (const [k, enhVal] of Object.entries(bd.enhanceDiffStats || {})) {
+    if (seenBaseKeys.has(k) || !enhVal) continue;
+    baseParts.push(`${k}+${enhVal} <span class="eq-enh-note">(強化+${enhVal})</span>`);
+  }
+  for (const [k, v] of Object.entries(bd.baseMods || {})) {
+    if (v) baseParts.push(formatModifierLabelValue(k, v));
+  }
+  if (baseParts.length > 0) {
+    rows.push({ cls: "eq-tag-base", label: "基礎", text: baseParts.join(" / ") });
   }
 
   if (bd.prefix) {
     const pText = formatStatModPairs(bd.prefix.stats, bd.prefix.modifiers);
     rows.push({
       cls: "eq-tag-prefix",
-      label: `接頭・${bd.prefix.name}`,
+      label: bd.prefix.name,
       text: pText || (!bd.hasExactSources ? "銘あり（数値は基礎へ合算）" : "補正なし")
     });
   }
@@ -322,7 +334,7 @@ export function renderEquipStatsBlock(item, isDetailed, options = {}) {
     const sText = formatStatModPairs(bd.suffix.stats, bd.suffix.modifiers);
     rows.push({
       cls: "eq-tag-suffix",
-      label: `接尾・${bd.suffix.name}`,
+      label: bd.suffix.name,
       text: sText || (!bd.hasExactSources ? "銘あり（数値は基礎へ合算）" : "補正なし")
     });
   }
@@ -333,14 +345,21 @@ export function renderEquipStatsBlock(item, isDetailed, options = {}) {
         op.type === "stat" ? `${op.key}+${op.value}` : formatModifierLabelValue(op.key, op.value)
       )
       .join(" / ");
-    rows.push({ cls: "eq-tag-extra", label: "ランダム", text: extraText });
+    rows.push({ cls: "eq-tag-extra", label: "ランダムOP", text: extraText });
   }
 
+  const uniqueParts = [];
+  if (item.unique_effect?.description) {
+    uniqueParts.push(`✦ ${item.unique_effect.description}`);
+  }
   if (item.grant_skill_id) {
     const sk = getSkillById(item.grant_skill_id);
     if (sk) {
-      rows.push({ cls: "eq-tag-unique", label: "固有技", text: sk.name });
+      uniqueParts.push(`固有技: ${sk.name}`);
     }
+  }
+  if (uniqueParts.length > 0) {
+    rows.push({ cls: "eq-tag-unique", label: "固有", text: uniqueParts.join(" / ") });
   }
 
   if (rows.length === 0) return "";
@@ -432,7 +451,8 @@ export function renderPartyView(container, state, handlers = {}) {
 
   const equipRows = EQUIP_SLOTS.map((slot) => {
     const item = selectedChar.equipment?.[slot.id] || null;
-    const itemStatsHtml = item ? renderEquipStatsBlock(item, isItemDetailed(item), { align: "right" }) : "";
+    const detailed = item ? isItemDetailed(item) : false;
+    const itemStatsHtml = item ? renderEquipStatsBlock(item, detailed, { align: "right" }) : "";
     const rMeta = item ? RARITY_META[item.rarity] || RARITY_META.common : null;
 
     return `
@@ -452,7 +472,7 @@ export function renderPartyView(container, state, handlers = {}) {
           </div>
           ${itemStatsHtml}
           ${
-            item?.unique_effect?.description
+            !detailed && item?.unique_effect?.description
               ? `<span class="equip-unique-desc">✦ ${item.unique_effect.description}</span>`
               : ""
           }
@@ -804,7 +824,7 @@ function renderInventorySection(state, selectedChar) {
                   </div>
                   ${detailHtml}
                   ${
-                    item.unique_effect?.description
+                    !itemDetailed && item.unique_effect?.description
                       ? `<div class="equip-unique-desc">✦ ${item.unique_effect.description}</div>`
                       : ""
                   }
