@@ -105,24 +105,24 @@ export const SKILLS = [
     name: "スラッシュ",
     type: "active",
     mp_cost: 5,
-    power_rate: 1.35,
+    power_rate: 1.20,
     stat_type: "ATK",
     element: "none",
     tags: ["weapon:sword", "action:melee"],
     apply_status: null,
-    description: "鋭い斬撃で敵単体に1.35倍の物理ダメージを与える。"
+    description: "鋭い斬撃で敵単体に1.20倍の物理ダメージを与える。"
   },
   {
     id: "skill_heavy_cleave",
     name: "烈断撃",
     type: "active",
     mp_cost: 12,
-    power_rate: 1.65,
+    power_rate: 1.38,
     stat_type: "ATK",
     element: "none",
     tags: ["weapon:sword", "action:melee", "trigger:heavy_impact"],
     apply_status: null,
-    description: "1.65倍の重撃。感電中の敵に『超電導ブレイク』、凍結中の敵に『シャッター』が発動！"
+    description: "1.38倍の重撃。感電中の敵に『超電導ブレイク』、凍結中の敵に『シャッター』が発動！"
   },
   {
     id: "skill_guard_stance",
@@ -152,36 +152,36 @@ export const SKILLS = [
     name: "ファイアボール",
     type: "active",
     mp_cost: 6,
-    power_rate: 1.4,
+    power_rate: 1.25,
     stat_type: "MATK",
     element: "fire",
     tags: ["element:fire", "action:magic"],
     apply_status: { id: "burn", chance: 0.48, duration: 2 },
-    description: "火球で1.40倍の火属性魔法ダメージ＋炎上付与。浸水/凍結/毒の起爆にも有効。"
+    description: "火球で1.25倍の火属性魔法ダメージ＋炎上付与。浸水/凍結/毒の起爆にも有効。"
   },
   {
     id: "skill_thunder_shot",
     name: "サンダーショット",
     type: "active",
     mp_cost: 8,
-    power_rate: 1.3,
+    power_rate: 1.18,
     stat_type: "MATK",
     element: "thunder",
     tags: ["element:thunder", "action:magic"],
     apply_status: { id: "shock", chance: 0.65, duration: 3 },
-    description: "雷撃で1.30倍の雷属性ダメージ＋高確率で『感電』付与。浸水中の敵に『広域麻痺』が発動！"
+    description: "雷撃で1.18倍の雷属性ダメージ＋高確率で『感電』付与。浸水中の敵に『広域麻痺』が発動！"
   },
   {
     id: "skill_frost_bolt",
     name: "フロストボルト",
     type: "active",
     mp_cost: 7,
-    power_rate: 1.3,
+    power_rate: 1.18,
     stat_type: "MATK",
     element: "ice",
     tags: ["element:ice", "action:magic"],
     apply_status: { id: "freeze", chance: 0.58, duration: 2 },
-    description: "氷弾を放ち1.30倍の氷属性ダメージ＋高確率で『凍結』を付与する。"
+    description: "氷弾を放ち1.18倍の氷属性ダメージ＋高確率で『凍結』を付与する。"
   },
   {
     id: "skill_aqua_shot",
@@ -236,31 +236,31 @@ export const SKILLS = [
     name: "クイックスタブ",
     type: "active",
     mp_cost: 4,
-    power_rate: 1.25,
+    power_rate: 1.15,
     stat_type: "ATK",
     element: "none",
     tags: ["weapon:dagger", "action:melee", "trigger:assassin"],
     apply_status: null,
-    description: "素早い突きで1.25倍の物理ダメージを与える。"
+    description: "素早い突きで1.15倍の物理ダメージを与える。"
   },
   {
     id: "skill_poison_fang",
     name: "ポイズンファング",
     type: "active",
     mp_cost: 7,
-    power_rate: 1.35,
+    power_rate: 1.20,
     stat_type: "ATK",
     element: "none",
     tags: ["weapon:dagger", "action:melee"],
     apply_status: { id: "poison", chance: 0.62, duration: 3 },
-    description: "毒刃で1.35倍の物理ダメージ＋高確率で『毒』を付与する。"
+    description: "毒刃で1.20倍の物理ダメージ＋高確率で『毒』を付与する。"
   },
   {
     id: "skill_gale_edge",
     name: "ゲイルエッジ",
     type: "active",
     mp_cost: 6,
-    power_rate: 1.3,
+    power_rate: 1.18,
     stat_type: "ATK",
     element: "wind",
     tags: ["weapon:dagger", "element:wind", "action:melee"],
@@ -272,7 +272,7 @@ export const SKILLS = [
     name: "急所突き",
     type: "active",
     mp_cost: 9,
-    power_rate: 1.35,
+    power_rate: 1.22,
     stat_type: "ATK",
     element: "none",
     tags: ["weapon:dagger", "action:melee", "trigger:assassin"],
@@ -497,12 +497,12 @@ export const SKILLS = [
     name: "ホーリーライト",
     type: "active",
     mp_cost: 7,
-    power_rate: 1.35,
+    power_rate: 1.22,
     stat_type: "MATK",
     element: "holy",
     tags: ["element:holy", "action:magic"],
     apply_status: null,
-    description: "聖光の閃きで敵単体に1.35倍の聖属性ダメージを与える。"
+    description: "聖光の閃きで敵単体に1.22倍の聖属性ダメージを与える。"
   },
   {
     id: "skill_divine_judgment",
@@ -545,31 +545,31 @@ export const SKILLS = [
     name: "サンダーライフル",
     type: "active",
     mp_cost: 7,
-    power_rate: 1.35,
+    power_rate: 1.22,
     stat_type: "ATK",
     element: "thunder",
     tags: ["weapon:gun", "element:thunder", "action:ranged"],
     apply_status: { id: "shock", chance: 0.62, duration: 3 },
-    description: "帯電弾を撃ち込み1.35倍の雷属性ダメージ＋高確率で『感電』を付与する。"
+    description: "帯電弾を撃ち込み1.22倍の雷属性ダメージ＋高確率で『感電』を付与する。"
   },
   {
     id: "skill_flare_cannon",
     name: "フレイムカノン",
     type: "active",
     mp_cost: 9,
-    power_rate: 1.45,
+    power_rate: 1.30,
     stat_type: "ATK",
     element: "fire",
     tags: ["weapon:gun", "element:fire", "action:ranged"],
     apply_status: { id: "burn", chance: 0.52, duration: 2 },
-    description: "焼夷弾を撃ち出し1.45倍の火属性ダメージ＋『炎上』を付与する。"
+    description: "焼夷弾を撃ち出し1.30倍の火属性ダメージ＋『炎上』を付与する。"
   },
   {
     id: "skill_armor_piercer",
     name: "徹甲弾",
     type: "active",
     mp_cost: 10,
-    power_rate: 1.5,
+    power_rate: 1.32,
     def_ignore_rate: 0.35,
     stat_type: "ATK",
     element: "none",

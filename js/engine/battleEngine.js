@@ -1470,9 +1470,22 @@ export class BattleEngine {
     if (unit.side === "ally") {
       unit.defending = false;
     }
+    const partyMaxOffense =
+      unit.side === "enemy"
+        ? Math.max(
+            20,
+            ...(this.allies || []).map((a) => Math.max(a.stats?.ATK || 0, a.stats?.MATK || 0))
+          )
+        : 0;
+
     const burn = (unit.statuses || []).find((s) => s.id === "burn");
     if (burn && unit.hp > 0) {
-      const burnDmg = Math.max(3, Math.round(unit.maxHp * 0.06));
+      let burnDmg = Math.max(3, Math.round(unit.maxHp * 0.06));
+      if (unit.side === "enemy") {
+        burnDmg = unit.isBoss
+          ? Math.max(3, Math.min(Math.round(partyMaxOffense * 1.35), Math.round(unit.maxHp * 0.025)))
+          : Math.max(3, Math.min(Math.round(partyMaxOffense * 1.1), Math.round(unit.maxHp * 0.05)));
+      }
       unit.hp = Math.max(0, unit.hp - burnDmg);
       appendBattleLog(
         this.state,
@@ -1486,7 +1499,12 @@ export class BattleEngine {
 
     const poison = (unit.statuses || []).find((s) => s.id === "poison");
     if (poison && unit.hp > 0) {
-      const poisonDmg = Math.max(3, Math.round(unit.maxHp * 0.05));
+      let poisonDmg = Math.max(3, Math.round(unit.maxHp * 0.05));
+      if (unit.side === "enemy") {
+        poisonDmg = unit.isBoss
+          ? Math.max(3, Math.min(Math.round(partyMaxOffense * 1.2), Math.round(unit.maxHp * 0.02)))
+          : Math.max(3, Math.min(Math.round(partyMaxOffense * 1.0), Math.round(unit.maxHp * 0.045)));
+      }
       unit.hp = Math.max(0, unit.hp - poisonDmg);
       appendBattleLog(
         this.state,
@@ -1597,6 +1615,16 @@ export class BattleEngine {
     let finalChance = Math.min(0.98, chance + Math.max(0, (bonusPct + statusBonusPct) / 100));
     if (target.side === "ally" && (target.stats?.statusResistPct || 0) > 0) {
       finalChance *= 1 - Math.min(85, target.stats.statusResistPct) / 100;
+    }
+    if (target.side === "enemy") {
+      if (target.isBoss) {
+        finalChance *= 0.65;
+      }
+      const lvDiff = (target.level || 1) - (actor.level || 1);
+      if (lvDiff > 0) {
+        finalChance *= Math.max(0.5, 1 - lvDiff * 0.04);
+      }
+      finalChance = Math.max(0.05, finalChance);
     }
 
     if (Math.random() < finalChance) {
@@ -2238,13 +2266,17 @@ export class BattleEngine {
 
     const rowMult = !isMagic && attacker.side === "ally" && attacker.row === "front" ? 1.05 : 1.0;
     const { powerMult: skillGrowthMult } = this._getSkillGrowthMults(attacker, skill);
+    const atkDefRatio = effectiveDef > 0 ? attackStat / effectiveDef : 2.0;
+    const armorWallMult =
+      atkDefRatio < 1.0 ? Math.max(0.55, 0.55 + 0.45 * atkDefRatio) : 1.0;
 
     const baseDamage =
       attackStat *
       (skill.power_rate || 1.0) *
       skillGrowthMult *
       rowMult *
-      (100 / (100 + effectiveDef));
+      armorWallMult *
+      (80 / (80 + effectiveDef));
 
     let elementMult = 1.0;
     if (skill.element && skill.element !== "none") {
