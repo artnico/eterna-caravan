@@ -1,6 +1,6 @@
 /**
- * 行動タグ連動熟練度（マスタリー：全27種）のマスターデータ
- * stat_per_rank が空（{}）の熟練度は基礎ステを上げず専用パッシブ効果のみを伸ばす
+ * 行動タグ連動熟練度（マスタリー：全49種）のマスターデータ
+ * 戦闘18種・上位複合23種・冒険生活8種（ランク上限なし・基本1熟練度1ステータス原則）
  */
 
 export const MASTERY_PASSIVE_META = {
@@ -16,12 +16,27 @@ export const MASTERY_PASSIVE_META = {
   defend_mp_flat: { label: "防御MP回復", unit: "", sign: "+" },
   reaction_dmg_pct: { label: "連携倍率", unit: "%", sign: "+" },
   status_chance_pct: { label: "異常付与率", unit: "%", sign: "+" },
-  smith_discount_pct: { label: "鍛冶・再鍛費用", unit: "%", sign: "-" },
+  smith_discount_pct: { label: "鍛冶費用", unit: "%", sign: "-" },
   overtune_break_cut_pct: { label: "OT破損率", unit: "%", sign: "-" },
   chain_continue_pct: { label: "連鎖継続率", unit: "%", sign: "+" },
   dungeon_potion_bonus: { label: "初期ポーション", unit: "個", sign: "+" },
   defeat_exp_pct: { label: "敗戦EXP", unit: "%", sign: "+" },
-  low_hp_dmg_cut_pct: { label: "瀕死被ダメ軽減", unit: "%", sign: "-" }
+  low_hp_dmg_cut_pct: { label: "瀕死被ダメ軽減", unit: "%", sign: "-" },
+  crit_rate_pct: { label: "会心率", unit: "%", sign: "+" },
+  crit_dmg_pct: { label: "会心ダメ", unit: "%", sign: "+" },
+  follow_up_pct: { label: "追撃率", unit: "%", sign: "+" },
+  def_pen_pct: { label: "防御貫通", unit: "%", sign: "+" },
+  counter_pct: { label: "反撃率", unit: "%", sign: "+" },
+  boss_dmg_pct: { label: "ボス特効", unit: "%", sign: "+" },
+  gold_gain_pct: { label: "獲得G", unit: "%", sign: "+" },
+  fire_dmg_pct: { label: "火与ダメ", unit: "%", sign: "+" },
+  thunder_dmg_pct: { label: "雷与ダメ", unit: "%", sign: "+" },
+  wind_dmg_pct: { label: "風与ダメ", unit: "%", sign: "+" },
+  water_dmg_pct: { label: "水与ダメ", unit: "%", sign: "+" },
+  ice_dmg_pct: { label: "氷与ダメ", unit: "%", sign: "+" },
+  earth_dmg_pct: { label: "土与ダメ", unit: "%", sign: "+" },
+  holy_dmg_pct: { label: "聖与ダメ", unit: "%", sign: "+" },
+  dark_dmg_pct: { label: "闇与ダメ", unit: "%", sign: "+" }
 };
 
 /**
@@ -42,17 +57,51 @@ export function computeMasteryPassiveValue(masteryDef, key, rank) {
   return Math.round(clamped * 10) / 10;
 }
 
+/**
+ * パーティ内で指定パッシブを持つ全熟練度（最大ランク基準）の合計値を返す
+ * @param {object|null} state
+ * @param {string} passiveKey
+ * @param {number} [totalCap=Infinity]
+ * @returns {number}
+ */
+export function getPartyMasteryPassiveTotal(state, passiveKey, totalCap = Infinity) {
+  const party = state?.party || [];
+  if (party.length === 0) return 0;
+  let total = 0;
+  for (const masteryDef of MASTERIES) {
+    if (!masteryDef.passive_bonus_per_rank?.[passiveKey]) continue;
+    const maxRank = Math.max(
+      0,
+      ...party.map((c) => c.masteries?.[masteryDef.id]?.rank || 0)
+    );
+    if (maxRank <= 0) continue;
+    total += computeMasteryPassiveValue(masteryDef, passiveKey, maxRank);
+  }
+  const clamped = Math.min(totalCap, total);
+  return Math.round(clamped * 10) / 10;
+}
+
 export const MASTERIES = [
-  // === 戦闘（武器・魔法）：12種 ===
+  // === 戦闘：18種（基本1熟練度＝1ステータス原則） ===
   {
     id: "swordsmanship",
-    name: "剣・斧術",
+    name: "剣術",
     category: "combat",
     unlock_conditions: null,
     trigger_tags_all: [],
-    trigger_tags_any: ["weapon:sword", "weapon:greatsword", "weapon:axe"],
-    stat_per_rank: { ATK: 1, HP: 2 },
-    description: "剣・大剣・斧での攻撃や斬撃技で成長。ATKとHPを少しずつ永続強化する。"
+    trigger_tags_any: ["weapon:sword", "weapon:greatsword"],
+    stat_per_rank: { ATK: 1 },
+    description: "剣や大剣での攻撃や斬撃技で成長。物理攻撃力を少しずつ永続強化する。"
+  },
+  {
+    id: "axe_arts",
+    name: "斧術",
+    category: "combat",
+    unlock_conditions: null,
+    trigger_tags_all: ["weapon:axe"],
+    trigger_tags_any: [],
+    stat_per_rank: { HP: 4 },
+    description: "斧を振るう攻撃で成長。最大HPを少しずつ永続強化する。"
   },
   {
     id: "shield_arts",
@@ -61,18 +110,28 @@ export const MASTERIES = [
     unlock_conditions: null,
     trigger_tags_all: ["weapon:shield"],
     trigger_tags_any: [],
-    stat_per_rank: { DEF: 1, HP: 3 },
-    description: "盾を装備した行動や盾技で成長。DEFとHPを少しずつ永続強化する。"
+    stat_per_rank: { DEF: 1 },
+    description: "盾を装備した行動や盾技で成長。物理防御力を少しずつ永続強化する。"
   },
   {
     id: "dagger_arts",
-    name: "短剣・体術",
+    name: "短剣術",
     category: "combat",
     unlock_conditions: null,
     trigger_tags_all: ["weapon:dagger"],
     trigger_tags_any: [],
-    stat_per_rank: { SPD: 1, TEC: 1 },
-    description: "短剣での攻撃で成長。行動速度と器用を少しずつ永続強化する。"
+    stat_per_rank: { SPD: 1 },
+    description: "短剣での攻撃で成長。行動速度を少しずつ永続強化する。"
+  },
+  {
+    id: "martial_arts",
+    name: "体術",
+    category: "combat",
+    unlock_conditions: null,
+    trigger_tags_all: [],
+    trigger_tags_any: ["action:martial", "action:counter"],
+    stat_per_rank: { TEC: 1 },
+    description: "素手攻撃や回避技、反撃などの体捌きで成長。器用を少しずつ永続強化する。"
   },
   {
     id: "spear_arts",
@@ -81,18 +140,40 @@ export const MASTERIES = [
     unlock_conditions: null,
     trigger_tags_all: ["weapon:spear"],
     trigger_tags_any: [],
-    stat_per_rank: { ATK: 1, SPD: 1 },
-    description: "槍を装備した攻撃や突撃技で成長。ATKとSPDを少しずつ永続強化する。"
+    stat_per_rank: { ATK: 1 },
+    description: "槍を装備した攻撃や突撃技で成長。物理攻撃力を少しずつ永続強化する。"
+  },
+  {
+    id: "bow_arts",
+    name: "弓術",
+    category: "combat",
+    unlock_conditions: null,
+    trigger_tags_all: ["weapon:bow"],
+    trigger_tags_any: [],
+    stat_per_rank: { TEC: 1 },
+    description: "弓での射撃行動で成長。器用を少しずつ永続強化する。"
   },
   {
     id: "ranged_gun_arts",
-    name: "弓・魔導銃術",
+    name: "魔導銃術",
+    category: "combat",
+    unlock_conditions: null,
+    trigger_tags_all: ["weapon:gun"],
+    trigger_tags_any: [],
+    stat_per_rank: { ATK: 1 },
+    description: "魔導銃による射撃行動で成長。物理攻撃力を少しずつ永続強化する。"
+  },
+  {
+    id: "staff_wand_arts",
+    name: "魔導具術",
     category: "combat",
     unlock_conditions: null,
     trigger_tags_all: [],
-    trigger_tags_any: ["weapon:bow", "weapon:gun"],
-    stat_per_rank: { ATK: 1, TEC: 1 },
-    description: "弓や魔導銃による射撃行動で成長。ATKとTECを少しずつ永続強化する。"
+    trigger_tags_any: ["weapon:staff", "weapon:wand", "weapon:mace"],
+    stat_per_rank: { MP: 2 },
+    passive_bonus_per_rank: { mp_cost_cut_pct: 1, heal_power_pct: 1.5, init_ct_pct: 1 },
+    passive_caps: { mp_cost_cut_pct: 20, heal_power_pct: 35, init_ct_pct: 20 },
+    description: "杖やワンド、メイスを装備した行動で成長。最大MPを伸ばしつつ、MP消費軽減と回復力、開幕CTを高める。"
   },
   {
     id: "fire_magic",
@@ -101,8 +182,8 @@ export const MASTERIES = [
     unlock_conditions: null,
     trigger_tags_all: ["element:fire"],
     trigger_tags_any: ["action:magic", "action:spellblade", "action:ranged"],
-    stat_per_rank: { MATK: 1, MP: 2 },
-    description: "火属性スキル・魔法で成長。MATKとMPを少しずつ永続強化する。"
+    stat_per_rank: { MATK: 1 },
+    description: "火属性スキルや魔法で成長。魔法攻撃力を少しずつ永続強化する。"
   },
   {
     id: "thunder_magic",
@@ -111,86 +192,74 @@ export const MASTERIES = [
     unlock_conditions: null,
     trigger_tags_all: ["element:thunder"],
     trigger_tags_any: ["action:magic", "action:spellblade", "action:ranged"],
-    stat_per_rank: { MATK: 1, SPD: 1, MP: 1 },
-    description: "雷属性スキル・魔法で成長。MATKとSPD、MPを少しずつ永続強化する。"
+    stat_per_rank: { SPD: 1 },
+    description: "雷属性スキルや魔法で成長。行動速度を少しずつ永続強化する。"
   },
   {
     id: "water_ice_magic",
-    name: "流水・氷結魔法",
+    name: "氷水魔法",
     category: "combat",
     unlock_conditions: null,
     trigger_tags_all: [],
     trigger_tags_any: ["element:water", "element:ice"],
-    stat_per_rank: { MATK: 1, MDEF: 1, MP: 1 },
-    description: "水・氷属性スキルで成長。MATKとMDEF、MPを少しずつ永続強化する。"
+    stat_per_rank: { MDEF: 1 },
+    description: "水や氷属性スキルで成長。魔法防御力を少しずつ永続強化する。"
   },
   {
     id: "wind_magic",
-    name: "疾風術",
+    name: "疾風魔法",
     category: "combat",
     unlock_conditions: null,
     trigger_tags_all: ["element:wind"],
     trigger_tags_any: [],
-    stat_per_rank: { SPD: 1, MATK: 1 },
-    description: "風属性スキルで成長。SPDとMATKを少しずつ永続強化する。"
+    stat_per_rank: { SPD: 1 },
+    description: "風属性スキルで成長。行動速度を少しずつ永続強化する。"
   },
   {
     id: "earth_magic",
-    name: "大地・重力魔法",
+    name: "大地魔法",
     category: "combat",
     unlock_conditions: null,
     trigger_tags_all: ["element:earth"],
     trigger_tags_any: [],
-    stat_per_rank: { DEF: 1, MATK: 1 },
-    description: "土属性スキルで成長。DEFとMATKを少しずつ永続強化する。"
+    stat_per_rank: { DEF: 1 },
+    description: "土属性スキルで成長。物理防御力を少しずつ永続強化する。"
   },
   {
     id: "holy_healing",
-    name: "神聖・治癒術",
+    name: "神聖魔法",
     category: "combat",
     unlock_conditions: null,
     trigger_tags_all: [],
     trigger_tags_any: ["element:holy", "action:heal"],
-    stat_per_rank: { MDEF: 1, MP: 2 },
-    description: "聖属性スキルや回復行動で成長。MDEFとMPを少しずつ永続強化する。"
+    stat_per_rank: { MP: 2 },
+    description: "聖属性スキルや回復行動で成長。最大MPを少しずつ永続強化する。"
   },
   {
     id: "dark_curse",
-    name: "呪詛・暗黒術",
+    name: "暗黒魔法",
     category: "combat",
     unlock_conditions: null,
     trigger_tags_all: [],
     trigger_tags_any: ["element:dark", "action:curse"],
-    stat_per_rank: { MATK: 1, TEC: 1 },
-    description: "闇属性スキルや呪詛行動で成長。MATKとTECを少しずつ永続強化する。"
-  },
-  {
-    id: "staff_wand_arts",
-    name: "杖・魔導具術",
-    category: "combat",
-    unlock_conditions: null,
-    trigger_tags_all: [],
-    trigger_tags_any: ["weapon:staff", "weapon:wand", "weapon:mace"],
-    stat_per_rank: { MATK: 1, MP: 2 },
-    passive_bonus_per_rank: { mp_cost_cut_pct: 1, heal_power_pct: 1.5, init_ct_pct: 1 },
-    passive_caps: { mp_cost_cut_pct: 20, heal_power_pct: 35, init_ct_pct: 20 },
-    description: "杖・ワンド・メイスを装備した行動で成長。MATKとMPを永続強化しつつ、MP消費軽減・回復力・開幕CTを高める。"
+    stat_per_rank: { MATK: 1 },
+    description: "闇属性スキルや呪詛行動で成長。魔法攻撃力を少しずつ永続強化する。"
   },
   {
     id: "guard_evasion_arts",
-    name: "防御・見切り術",
+    name: "見切り術",
     category: "combat",
     unlock_conditions: null,
     trigger_tags_all: [],
     trigger_tags_any: ["action:support", "action:guard", "action:damaged", "action:counter"],
-    stat_per_rank: { DEF: 1, MDEF: 1 },
+    stat_per_rank: { DEF: 1 },
     passive_bonus_per_rank: { dmg_cut_pct: 0.6, status_resist_pct: 1.5, defend_mp_flat: 0.4 },
     passive_caps: { dmg_cut_pct: 15, status_resist_pct: 30, defend_mp_flat: 8 },
-    description: "防御・支援スキル・被弾・反撃で成長。DEFとMDEFを永続強化しつつ、被ダメ軽減・異常耐性・防御MP回復を高める。"
+    description: "防御や支援スキル、被弾、反撃で成長。物理防御力を伸ばしつつ、被ダメ軽減と異常耐性、防御MP回復を高める。"
   },
   {
     id: "tactics_combo_arts",
-    name: "連携・戦術学",
+    name: "戦術学",
     category: "combat",
     unlock_conditions: null,
     trigger_tags_all: [],
@@ -198,117 +267,370 @@ export const MASTERIES = [
     stat_per_rank: {},
     passive_bonus_per_rank: { reaction_dmg_pct: 1.5, status_chance_pct: 0.8 },
     passive_caps: { reaction_dmg_pct: 35, status_chance_pct: 18 },
-    description: "属性・状態異常連携の起爆やボス大技ブレイクで成長。連携ダメージ倍率と状態異常付与率を底上げする。"
+    description: "属性や状態異常の連携起爆やボス大技ブレイクで成長。連携倍率と状態異常付与率を底上げする。"
   },
 
-  // === 上位・複合：4種（自動派生） ===
+  // === 上位複合：23種（自動派生・上限付きパッシブ特化・必要EXP1.4倍） ===
   {
     id: "magic_swordsmanship",
     name: "魔法剣術",
     category: "hybrid",
-    unlock_conditions: {
-      masteries: { swordsmanship: 5, fire_magic: 5 }
-    },
+    exp_curve_mult: 1.4,
+    unlock_conditions: { masteries: { swordsmanship: 5, fire_magic: 5 } },
     trigger_tags_all: [],
-    trigger_tags_any: ["action:spellblade", "weapon:sword", "element:fire", "element:thunder"],
-    stat_per_rank: { ATK: 1, MATK: 1, MP: 2 },
-    description: "剣・斧術と火炎魔法がRank5で自動解放。剣技や火・雷属性、属性剣技でさらに成長する。"
+    trigger_tags_any: ["action:spellblade", "weapon:sword", "element:fire"],
+    stat_per_rank: {},
+    passive_bonus_per_rank: { fire_dmg_pct: 1.2, crit_rate_pct: 0.5 },
+    passive_caps: { fire_dmg_pct: 24, crit_rate_pct: 10 },
+    description: "剣術と火炎魔法がRank5で解放。火属性与ダメと会心率を高める複合剣術。"
+  },
+  {
+    id: "frost_swordsmanship",
+    name: "氷結剣術",
+    category: "hybrid",
+    exp_curve_mult: 1.4,
+    unlock_conditions: { masteries: { swordsmanship: 6, water_ice_magic: 6 } },
+    trigger_tags_all: [],
+    trigger_tags_any: ["weapon:sword", "element:ice", "element:water"],
+    stat_per_rank: {},
+    passive_bonus_per_rank: { ice_dmg_pct: 1.2, crit_dmg_pct: 1.5 },
+    passive_caps: { ice_dmg_pct: 24, crit_dmg_pct: 30 },
+    description: "剣術と氷水魔法がRank6で解放。氷属性与ダメと会心ダメージを高める。"
+  },
+  {
+    id: "crimson_axe_arts",
+    name: "紅蓮剛斧術",
+    category: "hybrid",
+    exp_curve_mult: 1.4,
+    unlock_conditions: { masteries: { axe_arts: 6, fire_magic: 6 } },
+    trigger_tags_all: [],
+    trigger_tags_any: ["weapon:axe", "element:fire"],
+    stat_per_rank: {},
+    passive_bonus_per_rank: { fire_dmg_pct: 1.2, boss_dmg_pct: 1.2 },
+    passive_caps: { fire_dmg_pct: 24, boss_dmg_pct: 24 },
+    description: "斧術と火炎魔法がRank6で解放。火属性与ダメとボス特効を高める豪快な斧技。"
+  },
+  {
+    id: "earth_shatter_axe",
+    name: "大地砕斧術",
+    category: "hybrid",
+    exp_curve_mult: 1.4,
+    unlock_conditions: { masteries: { axe_arts: 6, earth_magic: 6 } },
+    trigger_tags_all: [],
+    trigger_tags_any: ["weapon:axe", "element:earth"],
+    stat_per_rank: {},
+    passive_bonus_per_rank: { earth_dmg_pct: 1.2, def_pen_pct: 0.8 },
+    passive_caps: { earth_dmg_pct: 24, def_pen_pct: 16 },
+    description: "斧術と大地魔法がRank6で解放。土属性与ダメと防御貫通を高める破砕斧術。"
+  },
+  {
+    id: "thunder_spear_arts",
+    name: "雷光槍術",
+    category: "hybrid",
+    exp_curve_mult: 1.4,
+    unlock_conditions: { masteries: { spear_arts: 6, thunder_magic: 6 } },
+    trigger_tags_all: [],
+    trigger_tags_any: ["weapon:spear", "element:thunder"],
+    stat_per_rank: {},
+    passive_bonus_per_rank: { thunder_dmg_pct: 1.2, def_pen_pct: 0.8 },
+    passive_caps: { thunder_dmg_pct: 24, def_pen_pct: 16 },
+    description: "槍術と雷鳴魔法がRank6で解放。雷属性与ダメと防御貫通を高める貫通槍術。"
+  },
+  {
+    id: "sky_dragon_spear",
+    name: "蒼穹竜槍術",
+    category: "hybrid",
+    exp_curve_mult: 1.4,
+    unlock_conditions: { masteries: { spear_arts: 6, wind_magic: 6 } },
+    trigger_tags_all: [],
+    trigger_tags_any: ["weapon:spear", "element:wind"],
+    stat_per_rank: {},
+    passive_bonus_per_rank: { wind_dmg_pct: 1.2, init_ct_pct: 1.2 },
+    passive_caps: { wind_dmg_pct: 24, init_ct_pct: 24 },
+    description: "槍術と疾風魔法がRank6で解放。風属性与ダメと開幕CT加速を高める天空の槍技。"
+  },
+  {
+    id: "gale_bow_arts",
+    name: "疾風弓術",
+    category: "hybrid",
+    exp_curve_mult: 1.4,
+    unlock_conditions: { masteries: { bow_arts: 6, wind_magic: 6 } },
+    trigger_tags_all: [],
+    trigger_tags_any: ["weapon:bow", "element:wind"],
+    stat_per_rank: {},
+    passive_bonus_per_rank: { wind_dmg_pct: 1.2, follow_up_pct: 0.8 },
+    passive_caps: { wind_dmg_pct: 24, follow_up_pct: 16 },
+    description: "弓術と疾風魔法がRank6で解放。風属性与ダメと追撃率を高める速射弓術。"
+  },
+  {
+    id: "ice_bow_arts",
+    name: "氷晶弓術",
+    category: "hybrid",
+    exp_curve_mult: 1.4,
+    unlock_conditions: { masteries: { bow_arts: 6, water_ice_magic: 6 } },
+    trigger_tags_all: [],
+    trigger_tags_any: ["weapon:bow", "element:ice", "element:water"],
+    stat_per_rank: {},
+    passive_bonus_per_rank: { ice_dmg_pct: 1.2, status_chance_pct: 0.8 },
+    passive_caps: { ice_dmg_pct: 24, status_chance_pct: 16 },
+    description: "弓術と氷水魔法がRank6で解放。氷属性与ダメと状態異常付与率を高める。"
+  },
+  {
+    id: "railgun_thunder_arts",
+    name: "電磁砲術",
+    category: "hybrid",
+    exp_curve_mult: 1.4,
+    unlock_conditions: { masteries: { ranged_gun_arts: 6, thunder_magic: 6 } },
+    trigger_tags_all: [],
+    trigger_tags_any: ["weapon:gun", "element:thunder"],
+    stat_per_rank: {},
+    passive_bonus_per_rank: { thunder_dmg_pct: 1.2, def_pen_pct: 0.8, boss_dmg_pct: 1.0 },
+    passive_caps: { thunder_dmg_pct: 24, def_pen_pct: 16, boss_dmg_pct: 20 },
+    description: "魔導銃術と雷鳴魔法がRank6で解放。雷与ダメと防御貫通、ボス特効を高める砲術。"
+  },
+  {
+    id: "flare_gun_arts",
+    name: "焼夷砲術",
+    category: "hybrid",
+    exp_curve_mult: 1.4,
+    unlock_conditions: { masteries: { ranged_gun_arts: 6, fire_magic: 6 } },
+    trigger_tags_all: [],
+    trigger_tags_any: ["weapon:gun", "element:fire"],
+    stat_per_rank: {},
+    passive_bonus_per_rank: { fire_dmg_pct: 1.2, reaction_dmg_pct: 1.2 },
+    passive_caps: { fire_dmg_pct: 24, reaction_dmg_pct: 24 },
+    description: "魔導銃術と火炎魔法がRank6で解放。火属性与ダメと連携倍率を高める。"
+  },
+  {
+    id: "shadow_dagger_arts",
+    name: "暗殺毒刃術",
+    category: "hybrid",
+    exp_curve_mult: 1.4,
+    unlock_conditions: { masteries: { dagger_arts: 6, dark_curse: 6 } },
+    trigger_tags_all: [],
+    trigger_tags_any: ["weapon:dagger", "element:dark"],
+    stat_per_rank: {},
+    passive_bonus_per_rank: { dark_dmg_pct: 1.2, status_chance_pct: 0.8, crit_dmg_pct: 1.2 },
+    passive_caps: { dark_dmg_pct: 24, status_chance_pct: 16, crit_dmg_pct: 24 },
+    description: "短剣術と暗黒魔法がRank6で解放。闇与ダメと異常付与率、会心ダメージを高める。"
+  },
+  {
+    id: "wind_dagger_arts",
+    name: "風刃短剣術",
+    category: "hybrid",
+    exp_curve_mult: 1.4,
+    unlock_conditions: { masteries: { dagger_arts: 6, wind_magic: 6 } },
+    trigger_tags_all: [],
+    trigger_tags_any: ["weapon:dagger", "element:wind"],
+    stat_per_rank: {},
+    passive_bonus_per_rank: { wind_dmg_pct: 1.2, follow_up_pct: 0.8 },
+    passive_caps: { wind_dmg_pct: 24, follow_up_pct: 16 },
+    description: "短剣術と疾風魔法がRank6で解放。風属性与ダメと追撃率を高める。"
+  },
+  {
+    id: "paladin_holy_arts",
+    name: "聖騎士道",
+    category: "hybrid",
+    exp_curve_mult: 1.4,
+    unlock_conditions: { masteries: { shield_arts: 6, holy_healing: 6 } },
+    trigger_tags_all: [],
+    trigger_tags_any: ["weapon:shield", "element:holy", "action:heal"],
+    stat_per_rank: {},
+    passive_bonus_per_rank: { dmg_cut_pct: 0.5, heal_power_pct: 1.2, counter_pct: 0.8 },
+    passive_caps: { dmg_cut_pct: 10, heal_power_pct: 24, counter_pct: 16 },
+    description: "盾術と神聖魔法がRank6で解放。被ダメ軽減と回復力、反撃率を高める守護の道。"
+  },
+  {
+    id: "astral_staff_arts",
+    name: "星光杖術",
+    category: "hybrid",
+    exp_curve_mult: 1.4,
+    unlock_conditions: { masteries: { staff_wand_arts: 6, holy_healing: 6 } },
+    trigger_tags_all: [],
+    trigger_tags_any: ["weapon:staff", "weapon:wand", "weapon:mace", "element:holy"],
+    stat_per_rank: {},
+    passive_bonus_per_rank: { holy_dmg_pct: 1.2, heal_power_pct: 1.2 },
+    passive_caps: { holy_dmg_pct: 24, heal_power_pct: 24 },
+    description: "魔導具術と神聖魔法がRank6で解放。聖属性与ダメと回復効果を高める。"
+  },
+  {
+    id: "abyss_staff_arts",
+    name: "深淵呪杖術",
+    category: "hybrid",
+    exp_curve_mult: 1.4,
+    unlock_conditions: { masteries: { staff_wand_arts: 6, dark_curse: 6 } },
+    trigger_tags_all: [],
+    trigger_tags_any: ["weapon:staff", "weapon:wand", "weapon:mace", "element:dark"],
+    stat_per_rank: {},
+    passive_bonus_per_rank: { dark_dmg_pct: 1.2, status_chance_pct: 0.8 },
+    passive_caps: { dark_dmg_pct: 24, status_chance_pct: 16 },
+    description: "魔導具術と暗黒魔法がRank6で解放。闇属性与ダメと状態異常付与率を高める。"
   },
   {
     id: "magma_burst_arts",
-    name: "爆裂・熔岩術",
+    name: "熔岩術",
     category: "hybrid",
-    unlock_conditions: {
-      masteries: { fire_magic: 8, earth_magic: 8 }
-    },
+    exp_curve_mult: 1.4,
+    unlock_conditions: { masteries: { fire_magic: 7, earth_magic: 7 } },
     trigger_tags_all: [],
     trigger_tags_any: ["element:fire", "element:earth"],
-    stat_per_rank: { ATK: 1, MATK: 1, DEF: 1 },
-    description: "火炎魔法と大地・重力魔法がRank8で自動解放。火・土属性行動でさらに成長する。"
+    stat_per_rank: {},
+    passive_bonus_per_rank: { fire_dmg_pct: 1.0, earth_dmg_pct: 1.0, def_pen_pct: 0.6 },
+    passive_caps: { fire_dmg_pct: 20, earth_dmg_pct: 20, def_pen_pct: 12 },
+    description: "火炎魔法と大地魔法がRank7で解放。火と土の与ダメと防御貫通を高める。"
   },
   {
     id: "storm_thunder_arts",
     name: "嵐雷術",
     category: "hybrid",
-    unlock_conditions: {
-      masteries: { wind_magic: 8, thunder_magic: 8 }
-    },
+    exp_curve_mult: 1.4,
+    unlock_conditions: { masteries: { wind_magic: 7, thunder_magic: 7 } },
     trigger_tags_all: [],
     trigger_tags_any: ["element:wind", "element:thunder"],
-    stat_per_rank: { MATK: 1, SPD: 2 },
-    description: "疾風術と雷鳴魔法がRank8で自動解放。風・雷属性行動でSPDを大きく伸ばす。"
+    stat_per_rank: {},
+    passive_bonus_per_rank: { wind_dmg_pct: 1.0, thunder_dmg_pct: 1.0, init_ct_pct: 1.2 },
+    passive_caps: { wind_dmg_pct: 20, thunder_dmg_pct: 20, init_ct_pct: 24 },
+    description: "疾風魔法と雷鳴魔法がRank7で解放。風と雷の与ダメと開幕CT加速を高める。"
   },
   {
     id: "heavy_artillery_arts",
     name: "重装砲撃術",
     category: "hybrid",
-    unlock_conditions: {
-      masteries: { shield_arts: 6, ranged_gun_arts: 6 }
-    },
+    exp_curve_mult: 1.4,
+    unlock_conditions: { masteries: { shield_arts: 6, ranged_gun_arts: 6 } },
     trigger_tags_all: [],
     trigger_tags_any: ["weapon:gun", "weapon:shield"],
-    stat_per_rank: { ATK: 1, DEF: 1, HP: 3 },
-    description: "盾術と弓・魔導銃術がRank6で自動解放。重火器と盾を扱う攻防一体の砲撃術。"
+    stat_per_rank: {},
+    passive_bonus_per_rank: { dmg_cut_pct: 0.5, def_pen_pct: 0.8, boss_dmg_pct: 1.0 },
+    passive_caps: { dmg_cut_pct: 10, def_pen_pct: 16, boss_dmg_pct: 20 },
+    description: "盾術と魔導銃術がRank6で解放。被ダメ軽減と防御貫通、ボス特効を高める攻防一体の砲撃術。"
+  },
+  {
+    id: "sword_master_arts",
+    name: "剣聖極意",
+    category: "hybrid",
+    exp_curve_mult: 1.4,
+    unlock_conditions: { masteries: { swordsmanship: 10 } },
+    trigger_tags_all: [],
+    trigger_tags_any: ["weapon:sword", "weapon:greatsword"],
+    stat_per_rank: {},
+    passive_bonus_per_rank: { crit_rate_pct: 0.6, crit_dmg_pct: 1.5, def_pen_pct: 0.6 },
+    passive_caps: { crit_rate_pct: 12, crit_dmg_pct: 30, def_pen_pct: 12 },
+    description: "剣術がRank10で解放。会心率と会心ダメージ、防御貫通を高める剣の極み。"
+  },
+  {
+    id: "flash_martial_arts",
+    name: "神速体術",
+    category: "hybrid",
+    exp_curve_mult: 1.4,
+    unlock_conditions: { masteries: { martial_arts: 8, dagger_arts: 6 } },
+    trigger_tags_all: [],
+    trigger_tags_any: ["action:martial", "weapon:dagger", "action:counter"],
+    stat_per_rank: {},
+    passive_bonus_per_rank: { follow_up_pct: 0.8, init_ct_pct: 1.2, counter_pct: 0.8 },
+    passive_caps: { follow_up_pct: 16, init_ct_pct: 24, counter_pct: 16 },
+    description: "体術がRank8と短剣術がRank6で解放。追撃率と開幕CT、反撃率を高める体術の極意。"
+  },
+  {
+    id: "archmage_arts",
+    name: "大魔導極意",
+    category: "hybrid",
+    exp_curve_mult: 1.4,
+    unlock_conditions: {
+      masteries: { fire_magic: 8, thunder_magic: 8, water_ice_magic: 8 }
+    },
+    trigger_tags_all: [],
+    trigger_tags_any: ["action:magic"],
+    stat_per_rank: {},
+    passive_bonus_per_rank: { reaction_dmg_pct: 1.2, mp_cost_cut_pct: 0.8, crit_dmg_pct: 1.2 },
+    passive_caps: { reaction_dmg_pct: 24, mp_cost_cut_pct: 16, crit_dmg_pct: 24 },
+    description: "火炎と雷鳴と氷水魔法がRank8で解放。連携倍率とMP軽減、会心ダメージを高める。"
+  },
+  {
+    id: "treasure_expedition_arts",
+    name: "秘宝探索学",
+    category: "hybrid",
+    exp_curve_mult: 1.4,
+    unlock_conditions: { masteries: { gathering_excavation: 7, appraisal_treasure: 7 } },
+    trigger_tags_all: [],
+    trigger_tags_any: ["adventure:gather", "adventure:appraise", "adventure:explore"],
+    stat_per_rank: {},
+    passive_bonus_per_rank: { drop_rate_pct: 0.6, rarity_up_pct: 1.5, chain_continue_pct: 0.3 },
+    passive_caps: { drop_rate_pct: 12, rarity_up_pct: 30, chain_continue_pct: 6 },
+    description: "採集学と鑑定学がRank7で解放。ドロップ率とレア度UP、連鎖継続率を高める。"
+  },
+  {
+    id: "master_craft_arts",
+    name: "大工房秘伝",
+    category: "hybrid",
+    exp_curve_mult: 1.4,
+    unlock_conditions: { masteries: { smithing_alchemy: 7, trade_negotiation: 7 } },
+    trigger_tags_all: [],
+    trigger_tags_any: ["adventure:smith", "adventure:craft", "adventure:trade"],
+    stat_per_rank: {},
+    passive_bonus_per_rank: { smith_discount_pct: 0.6, overtune_break_cut_pct: 0.3, gold_gain_pct: 1.5 },
+    passive_caps: { smith_discount_pct: 12, overtune_break_cut_pct: 6, gold_gain_pct: 30 },
+    description: "鍛冶学と交易術がRank7で解放。工房費用割引とOT破損軽減、獲得Gを高める。"
   },
 
-  // === 冒険・生活：5種 ===
+  // === 冒険生活：8種（1ステまたはパッシブ特化） ===
   {
     id: "gathering_excavation",
-    name: "採集・発掘学",
+    name: "採集学",
     category: "adventure",
     unlock_conditions: null,
     trigger_tags_all: ["adventure:gather"],
     trigger_tags_any: [],
-    stat_per_rank: { HP: 1, TEC: 1 },
+    stat_per_rank: { TEC: 1 },
     passive_bonus_per_rank: { rare_material_rate: 1, hidden_spot_rate: 0.5 },
-    description: "探索や素材入手で成長。隠し狩場やレア素材の発見率を底上げする。"
+    description: "探索や素材入手で成長。器用とレア素材率、隠し狩場の発見率を底上げする。"
   },
   {
     id: "appraisal_treasure",
-    name: "鑑定・トレハン学",
+    name: "鑑定学",
     category: "adventure",
     unlock_conditions: null,
     trigger_tags_all: ["adventure:appraise"],
     trigger_tags_any: [],
-    stat_per_rank: { TEC: 1, LUK: 1 },
+    stat_per_rank: { LUK: 1 },
     passive_bonus_per_rank: { drop_rate_pct: 0.5, rarity_up_pct: 2 },
-    description: "マジック以上の装備獲得や売却で成長。器用・運・ドロップ率・レア装備出現率を底上げする。"
+    description: "マジック以上の装備獲得や売却で成長。運とドロップ率、レア度UPを底上げする。"
   },
   {
     id: "lockpick_trap",
-    name: "開錠・罠解除",
+    name: "開錠術",
     category: "adventure",
     unlock_conditions: null,
     trigger_tags_all: ["adventure:lockpick"],
     trigger_tags_any: [],
-    stat_per_rank: { SPD: 1, LUK: 1 },
+    stat_per_rank: { SPD: 1 },
     passive_bonus_per_rank: { drop_rate_pct: 0.5 },
-    description: "ダンジョンの宝箱解除などで成長。ドロップ率と運・速度を底上げする。"
+    description: "ダンジョンの宝箱解除などで成長。行動速度とドロップ率を底上げする。"
   },
   {
     id: "alchemy_potion",
-    name: "調合・ポーション学",
+    name: "調合学",
     category: "adventure",
     unlock_conditions: null,
     trigger_tags_all: ["adventure:potion"],
     trigger_tags_any: [],
-    stat_per_rank: { HP: 2, MP: 2 },
-    description: "ポーションや錬金回復スキルの使用で成長。HPとMPを底上げする。"
+    stat_per_rank: { HP: 3 },
+    description: "ポーションや錬金回復スキルの使用で成長。最大HPを底上げする。"
   },
   {
     id: "trade_negotiation",
-    name: "交易・交渉術",
+    name: "交易術",
     category: "adventure",
     unlock_conditions: null,
     trigger_tags_all: ["adventure:trade"],
     trigger_tags_any: [],
-    stat_per_rank: { TEC: 1, LUK: 1 },
+    stat_per_rank: { LUK: 1 },
     passive_bonus_per_rank: { rare_material_rate: 0.5 },
-    description: "装備売却やギルド依頼達成で成長。レア素材獲得率と器用・運を底上げする。"
+    description: "装備売却やギルド依頼達成で成長。運とレア素材獲得率を底上げする。"
   },
   {
     id: "smithing_alchemy",
-    name: "鍛冶・錬成学",
+    name: "鍛冶学",
     category: "adventure",
     unlock_conditions: null,
     trigger_tags_all: [],
@@ -316,11 +638,11 @@ export const MASTERIES = [
     stat_per_rank: {},
     passive_bonus_per_rank: { smith_discount_pct: 1.0, overtune_break_cut_pct: 0.5 },
     passive_caps: { smith_discount_pct: 25, overtune_break_cut_pct: 15 },
-    description: "装備強化・オーバーチューン・リフォージ・欠片刻印・ご当地クラフトで成長。工房費用割引とOT破損率軽減を得る。"
+    description: "装備強化やオーバーチューン、リフォージ、欠片刻印、ご当地クラフトで成長。工房費用割引とOT破損率軽減を得る。"
   },
   {
     id: "expedition_lore",
-    name: "探索・踏破学",
+    name: "踏破学",
     category: "adventure",
     unlock_conditions: null,
     trigger_tags_all: [],
@@ -328,11 +650,11 @@ export const MASTERIES = [
     stat_per_rank: {},
     passive_bonus_per_rank: { hidden_spot_rate: 0.4, chain_continue_pct: 0.3, dungeon_potion_bonus: 0.25 },
     passive_caps: { hidden_spot_rate: 10, chain_continue_pct: 6, dungeon_potion_bonus: 3 },
-    description: "道中探索・ダンジョン踏破・泉や仕掛け扉で成長。隠し発見率・連鎖継続率・ダンジョン初期ポーション数を底上げする。"
+    description: "道中探索やダンジョン踏破、泉や仕掛け扉で成長。隠し発見率と連鎖継続率、初期ポーション数を底上げする。"
   },
   {
     id: "indomitable_spirit",
-    name: "不屈・逆境学",
+    name: "逆境学",
     category: "adventure",
     unlock_conditions: null,
     trigger_tags_all: [],
@@ -340,7 +662,7 @@ export const MASTERIES = [
     stat_per_rank: {},
     passive_bonus_per_rank: { defeat_exp_pct: 4, low_hp_dmg_cut_pct: 1.0 },
     passive_caps: { defeat_exp_pct: 80, low_hp_dmg_cut_pct: 20 },
-    description: "敗北・罠被弾・瀕死時の行動で成長。敗戦時の獲得EXPと、HP35%以下での被ダメージ軽減率を高める。"
+    description: "敗北や罠被弾、瀕死時の行動で成長。敗戦EXPと瀕死時の被ダメージ軽減率を高める。"
   }
 ];
 

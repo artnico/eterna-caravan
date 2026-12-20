@@ -480,8 +480,8 @@ function renderForgeSubTab(state, region) {
 
   const smithBonus = getPartySmithingBonuses(state);
   const smithBonusBanner =
-    smithBonus.rank > 0
-      ? `<p class="hint-text" style="margin:2px 0 6px;">🔨 鍛冶・錬成学 Rank ${smithBonus.rank} 補正（強化・再鍛費用 -${smithBonus.discountPct}% / OT破損率 -${smithBonus.breakCutPct}%）</p>`
+    smithBonus.rank > 0 || smithBonus.discountPct > 0 || smithBonus.breakCutPct > 0
+      ? `<p class="hint-text" style="margin:2px 0 6px;">🔨 鍛冶学 Rank ${smithBonus.rank} 補正（強化・再鍛費用 -${smithBonus.discountPct}% / OT破損率 -${smithBonus.breakCutPct}%）</p>`
       : "";
 
   return `

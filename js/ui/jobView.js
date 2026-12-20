@@ -42,9 +42,9 @@ const JOB_TIER_TABS = [
 ];
 
 const MASTERY_TABS = [
-  { id: "combat", label: "戦闘（武器・魔法）" },
-  { id: "hybrid", label: "上位・複合" },
-  { id: "adventure", label: "冒険・生活" }
+  { id: "combat", label: "戦闘" },
+  { id: "hybrid", label: "上位複合" },
+  { id: "adventure", label: "冒険生活" }
 ];
 
 /**
@@ -328,13 +328,17 @@ export function renderJobView(container, state, handlers = {}) {
     `;
   }).join("");
 
-  const filteredMasteries = MASTERIES.filter((m) => m.category === currentMasteryCategory);
+  const isCharMasteryUnlocked = (m) =>
+    selectedChar.masteries?.[m.id]?.rank >= 1 || isMasteryUnlocked(selectedChar, m);
+
+  const filteredMasteries = MASTERIES.filter((m) => m.category === currentMasteryCategory).sort(
+    (a, b) => Number(isCharMasteryUnlocked(b)) - Number(isCharMasteryUnlocked(a))
+  );
   const masteryRows = filteredMasteries
     .map((m) => {
-      const unlocked =
-        selectedChar.masteries?.[m.id]?.rank >= 1 || isMasteryUnlocked(selectedChar, m);
+      const unlocked = isCharMasteryUnlocked(m);
       const progress = selectedChar.masteries?.[m.id] || { rank: 0, exp: 0 };
-      const reqExp = getRequiredMasteryExp(Math.max(1, progress.rank));
+      const reqExp = getRequiredMasteryExp(Math.max(1, progress.rank), m);
       const expPct = unlocked ? Math.min(100, Math.floor((progress.exp / reqExp) * 100)) : 0;
 
       const statParts = Object.entries(m.stat_per_rank || {}).map(
@@ -387,17 +391,19 @@ export function renderJobView(container, state, handlers = {}) {
     })
     .join("");
 
-  const subTabButtons = MASTERY_TABS.map(
-    (tab) => `
+  const subTabButtons = MASTERY_TABS.map((tab) => {
+    const catList = MASTERIES.filter((m) => m.category === tab.id);
+    const unlockedCount = catList.filter((m) => isCharMasteryUnlocked(m)).length;
+    return `
       <button
         type="button"
         class="subtab-btn ${tab.id === currentMasteryCategory ? "active" : ""}"
         data-category="${tab.id}"
       >
-        ${tab.label}
+        ${tab.label} (${unlockedCount}/${catList.length})
       </button>
-    `
-  ).join("");
+    `;
+  }).join("");
 
   container.innerHTML = `
     <div class="stack-layout">

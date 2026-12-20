@@ -462,7 +462,7 @@ export function processBattleLoot(state, defeatedEnemies, spot, partyBonus) {
           "loot"
         );
         for (const char of state.party) {
-          processActionTags(state, char, ["adventure:gather"], 3);
+          processActionTags(state, char, ["adventure:gather"], 1);
         }
       }
     }
@@ -510,7 +510,7 @@ export function processBattleLoot(state, defeatedEnemies, spot, partyBonus) {
 
         if (rMeta.order >= RARITY_META.magic.order) {
           for (const char of state.party) {
-            processActionTags(state, char, ["adventure:appraise"], 3);
+            processActionTags(state, char, ["adventure:appraise"], 1);
           }
         }
       }
@@ -541,7 +541,7 @@ export function processBattleLoot(state, defeatedEnemies, spot, partyBonus) {
           "special"
         );
         for (const char of state.party) {
-          processActionTags(state, char, ["adventure:appraise"], 6);
+          processActionTags(state, char, ["adventure:appraise"], 1);
         }
       }
     }
@@ -749,7 +749,7 @@ export function sellEquipment(state, itemUid) {
 
   if ((RARITY_META[item.rarity]?.order || 0) >= RARITY_META.magic.order) {
     for (const char of state.party) {
-      processActionTags(state, char, ["adventure:appraise", "adventure:trade"], 2);
+      processActionTags(state, char, ["adventure:appraise", "adventure:trade"], 1);
     }
   } else {
     for (const char of state.party) {

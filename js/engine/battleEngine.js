@@ -7,7 +7,11 @@ import { getRegionById, getSpotById } from "../../data/regions.js";
 import { getEnemyById } from "../../data/enemies.js";
 import { getJobById } from "../../data/jobs.js";
 import { AFFIXES, RARITY_META, getMaterialById } from "../../data/items.js";
-import { getMasteryById, computeMasteryPassiveValue } from "../../data/masteries.js";
+import {
+  getMasteryById,
+  computeMasteryPassiveValue,
+  getPartyMasteryPassiveTotal
+} from "../../data/masteries.js";
 import {
   getSkillById,
   getStatusMeta,
@@ -429,7 +433,7 @@ export class BattleEngine {
       target.hp = Math.min(target.maxHp, target.hp + healAmt);
       const actorChar = this.state.party.find((c) => c.id === actor.id);
       if (actorChar) {
-        processActionTags(this.state, actorChar, ["adventure:potion"], 5);
+        processActionTags(this.state, actorChar, ["adventure:potion"], 1);
       }
       appendBattleLog(
         this.state,
@@ -852,7 +856,7 @@ export class BattleEngine {
     if (step.tags && step.tags.length > 0 && party.length > 0) {
       const targets = step.allParty ? party : leadChar ? [leadChar] : [];
       for (const char of targets) {
-        const res = processActionTags(this.state, char, step.tags, step.exp || 3, {
+        const res = processActionTags(this.state, char, step.tags, 1, {
           silentGainLog: true
         });
         gainedAll.push(...res);
@@ -890,14 +894,7 @@ export class BattleEngine {
       : 0;
     const perRankBonus = step.continueBonusPerRank ?? event.continueBonusPerRank ?? 0.008;
     const masteryBonus = Math.min(0.12, maxRank * perRankBonus);
-    const expLoreDef = getMasteryById("expedition_lore");
-    const maxExpLoreRank = Math.max(
-      0,
-      ...party.map((c) => c.masteries?.expedition_lore?.rank || 0)
-    );
-    const expLoreBonus = expLoreDef
-      ? computeMasteryPassiveValue(expLoreDef, "chain_continue_pct", maxExpLoreRank) / 100
-      : 0;
+    const expLoreBonus = getPartyMasteryPassiveTotal(this.state, "chain_continue_pct", 12) / 100;
     const baseChance = step.continueChance ?? 0.42;
     const effectiveChance = Math.min(0.85, baseChance + masteryBonus + expLoreBonus);
     const roll = Math.random();
@@ -949,7 +946,7 @@ export class BattleEngine {
           this.state,
           char,
           [pattern.friendlyTag || "adventure:appraise"],
-          pattern.friendlyExp || 14,
+          1,
           { silentGainLog: true }
         );
         gainedAll.push(...res);
@@ -1001,7 +998,7 @@ export class BattleEngine {
 
     const rank = char.masteries?.[ev.masteryId]?.rank || 0;
     const tier = pickTierForRank(ev.tiers, rank);
-    const gained = processActionTags(this.state, char, [ev.triggerTag], tier.exp || 2, {
+    const gained = processActionTags(this.state, char, [ev.triggerTag], 1, {
       silentGainLog: true
     });
 
@@ -1053,7 +1050,7 @@ export class BattleEngine {
     );
     const pool = matching.length > 0 ? matching : [COMBAT_TRAINING_EVENTS[0]];
     const ev = pool[Math.floor(Math.random() * pool.length)];
-    const gained = processActionTags(this.state, char, ev.triggerTags, 2, {
+    const gained = processActionTags(this.state, char, ev.triggerTags, 1, {
       silentGainLog: true
     });
 
@@ -1677,9 +1674,10 @@ export class BattleEngine {
       if (!charModel) return baseTags;
       const wTags = charModel.equipment?.main_weapon?.tags || [];
       const sTags = charModel.equipment?.sub_weapon?.tags || [];
+      const unarmedTags = !charModel.equipment?.main_weapon ? ["action:martial"] : [];
       const lowHpTags =
         actor.hp > 0 && actor.hp <= actor.maxHp * 0.35 ? ["action:low_hp"] : [];
-      return Array.from(new Set([...baseTags, ...wTags, ...sTags, ...lowHpTags]));
+      return Array.from(new Set([...baseTags, ...wTags, ...sTags, ...unarmedTags, ...lowHpTags]));
     };
 
     // 防御スキルの処理
@@ -1732,7 +1730,7 @@ export class BattleEngine {
         actor.mp = Math.min(actor.maxMp, actor.mp + skill.mp_recover);
       }
       if (charModel) {
-        processActionTags(this.state, charModel, combineCharTags(skill.tags || []), 2);
+        processActionTags(this.state, charModel, combineCharTags(skill.tags || []), 1);
         this._grantUsedSkillExp(actor, charModel, skill);
       }
 
@@ -1764,7 +1762,7 @@ export class BattleEngine {
 
     // 行動タグ＋装備武器/盾タグで熟練度EXPを加算＆スキル使い込み成長
     if (charModel) {
-      processActionTags(this.state, charModel, combineCharTags(skill.tags || []), 2);
+      processActionTags(this.state, charModel, combineCharTags(skill.tags || []), 1);
       this._grantUsedSkillExp(actor, charModel, skill);
       actor.stats = calculateCharacterStats(charModel);
     }
@@ -1788,7 +1786,7 @@ export class BattleEngine {
 
       if (reaction) {
         if (charModel) {
-          processActionTags(this.state, charModel, ["action:reaction"], 3);
+          processActionTags(this.state, charModel, ["action:reaction"], 1);
         }
         if (reaction.consume_status && reaction.required_status) {
           target.statuses = (target.statuses || []).filter(
@@ -1799,7 +1797,7 @@ export class BattleEngine {
           target.charging = false;
           target.chargeTurnCount = 0;
           if (charModel) {
-            processActionTags(this.state, charModel, ["action:break"], 6);
+            processActionTags(this.state, charModel, ["action:break"], 1);
           }
           appendBattleLog(
             this.state,
@@ -2085,7 +2083,7 @@ export class BattleEngine {
         Math.random() * 100 < counterRate
       ) {
         if (targetModel) {
-          processActionTags(this.state, targetModel, ["action:counter"], 2);
+          processActionTags(this.state, targetModel, ["action:counter"], 1);
           target.stats = calculateCharacterStats(targetModel);
         }
         const baseAttack = getSkillById("skill_basic_attack") || {
@@ -2434,7 +2432,7 @@ export class BattleEngine {
             this.state,
             char,
             trialReward.masteryTags,
-            trialReward.masteryExp || 16,
+            1,
             { silentGainLog: true }
           );
           gainedTrialMasteries.push(...res);
@@ -2481,7 +2479,7 @@ export class BattleEngine {
           }
           if (rEnemy.templateId === "rare_mirage_phoenix") {
             for (const char of this.state.party || []) {
-              processActionTags(this.state, char, ["adventure:appraise", "adventure:gather"], 12);
+              processActionTags(this.state, char, ["adventure:appraise", "adventure:gather"], 1);
             }
           }
         }
@@ -2528,14 +2526,8 @@ export class BattleEngine {
       const maxRank = bonusMasteryId
         ? Math.max(0, ...this.state.party.map((c) => c.masteries?.[bonusMasteryId]?.rank || 0))
         : 0;
-      const expLoreDef = getMasteryById("expedition_lore");
-      const maxExpLoreRank = Math.max(
-        0,
-        ...(this.state.party || []).map((c) => c.masteries?.expedition_lore?.rank || 0)
-      );
-      const expLoreSpotBonus = expLoreDef
-        ? computeMasteryPassiveValue(expLoreDef, "hidden_spot_rate", maxExpLoreRank) / 100
-        : 0;
+      const expLoreSpotBonus =
+        getPartyMasteryPassiveTotal(this.state, "hidden_spot_rate", 15) / 100;
       const lensBonus = isRelicActive(this.state, "relic_discovery_lens") ? 0.025 : 0;
       const chance = Math.min(
         0.25,
@@ -2605,7 +2597,7 @@ export class BattleEngine {
     }
 
     for (const char of this.state.party || []) {
-      processActionTags(this.state, char, ["action:defeat"], 6);
+      processActionTags(this.state, char, ["action:defeat"], 1);
     }
 
     if (this.mode === "dungeon") {

@@ -264,7 +264,7 @@ export const JOBS = [
     description: "圧倒的な物理火力と大斧・大剣の一撃で敵を粉砕する物理特化職。",
     unlock_conditions: {
       jobs: { warrior: 15 },
-      masteries: { swordsmanship: 8 }
+      masteries: { axe_arts: 6 }
     },
     stat_multipliers: {
       HP: 1.25,
@@ -344,7 +344,7 @@ export const JOBS = [
     description: "風と氷の矢で遠くから的確に弱点と状態異常を射抜く弓の上位職。",
     unlock_conditions: {
       jobs: { thief: 15 },
-      masteries: { ranged_gun_arts: 6, wind_magic: 5 }
+      masteries: { bow_arts: 6, wind_magic: 5 }
     },
     stat_multipliers: {
       HP: 1.00,

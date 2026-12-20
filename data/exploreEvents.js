@@ -230,11 +230,38 @@ export const COMBAT_TRAINING_EVENTS = [
     ]
   },
   {
-    masteryId: "ranged_gun_arts",
+    masteryId: "axe_arts",
+    triggerTags: ["weapon:axe"],
+    icon: "🪓",
+    texts: [
+      "{name} は重い戦斧の振り抜きを確かめ、遠心力を乗せる腰の入れ方を反復した。",
+      "{name} は斧の柄を握り直し、一撃で装甲を砕く体勢を頭の中で描いた。"
+    ]
+  },
+  {
+    masteryId: "martial_arts",
+    triggerTags: ["action:martial"],
+    icon: "🥋",
+    texts: [
+      "{name} は歩きながら呼吸と重心を整え、無駄のない体捌きを繰り返し確かめた。",
+      "{name} はわずかな段差を軽やかにかわし、咄嗟の回避と反撃の反応を研ぎ澄ませた。"
+    ]
+  },
+  {
+    masteryId: "bow_arts",
     triggerTags: ["weapon:bow"],
     icon: "🏹",
     texts: [
-      "{name} は風向きと空気の湿りを読み取り、射撃の照準感覚を整えた。",
+      "{name} は風向きと空気の湿りを読み取り、弓の照準感覚を整えた。",
+      "{name} は矢羽根の傷みを確認し、引き絞ってから放つまでの呼吸を確かめた。"
+    ]
+  },
+  {
+    masteryId: "ranged_gun_arts",
+    triggerTags: ["weapon:gun"],
+    icon: "🔫",
+    texts: [
+      "{name} は魔導銃の銃身を丁寧に拭き上げ、魔力弾の装填リズムを整えた。",
       "{name} は遠くの岩角へ視線を合わせ、呼吸を止めて引き金の感覚を確かめた。"
     ]
   },

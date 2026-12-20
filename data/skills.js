@@ -275,7 +275,7 @@ export const SKILLS = [
     power_rate: 1.22,
     stat_type: "ATK",
     element: "none",
-    tags: ["weapon:dagger", "action:melee", "trigger:assassin"],
+    tags: ["weapon:dagger", "action:melee", "action:martial", "trigger:assassin"],
     apply_status: null,
     description: "弱体・状態異常が2種以上ついた敵に当てると『急所連撃（最大+2連撃）』が発動！"
   },
@@ -290,7 +290,7 @@ export const SKILLS = [
     hp_pct_heal: 0.22,
     stat_type: "MATK",
     element: "none",
-    tags: ["action:support"],
+    tags: ["action:support", "action:martial"],
     apply_status: null,
     description: "距離を取りつつ傷を癒やし、HPを回復する。"
   },
@@ -1153,7 +1153,7 @@ export const SKILLS = [
     power_rate: 1.25,
     stat_type: "ATK",
     element: "thunder",
-    tags: ["weapon:dagger", "element:thunder", "action:melee"],
+    tags: ["weapon:dagger", "element:thunder", "action:melee", "action:martial"],
     apply_status: { id: "shock", chance: 0.55, duration: 3 },
     description: "電光を纏った刃で素早く斬りつけ、『感電』状態を付与する。"
   },

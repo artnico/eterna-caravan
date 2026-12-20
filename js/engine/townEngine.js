@@ -21,7 +21,11 @@ import {
   getTownShopItemById
 } from "../../data/town.js";
 import { appendBattleLog, saveState, isRelicActive } from "../state.js";
-import { getMasteryById, computeMasteryPassiveValue } from "../../data/masteries.js";
+import {
+  getMasteryById,
+  computeMasteryPassiveValue,
+  getPartyMasteryPassiveTotal
+} from "../../data/masteries.js";
 import { processActionTags } from "./growthEngine.js";
 import { addRegionContrib } from "./questEngine.js";
 import {
@@ -85,7 +89,7 @@ export function findEquipmentRef(state, uid) {
 }
 
 /**
- * パーティ内の「鍛冶・錬成学」最大ランクに基づく工房ボーナスを返す
+ * パーティ内の「鍛冶学」「大工房秘伝」に基づく工房ボーナス（合算）を返す
  * @param {object|null} state
  * @returns {{ rank: number, discountPct: number, breakCutPct: number }}
  */
@@ -94,15 +98,12 @@ export function getPartySmithingBonuses(state) {
     return { rank: 0, discountPct: 0, breakCutPct: 0 };
   }
   const rank = Math.max(0, ...state.party.map((c) => c.masteries?.smithing_alchemy?.rank || 0));
-  if (rank <= 0) {
+  const discountPct = getPartyMasteryPassiveTotal(state, "smith_discount_pct", 35);
+  const breakCutPct = getPartyMasteryPassiveTotal(state, "overtune_break_cut_pct", 20);
+  if (rank <= 0 && discountPct <= 0 && breakCutPct <= 0) {
     return { rank: 0, discountPct: 0, breakCutPct: 0 };
   }
-  const def = getMasteryById("smithing_alchemy");
-  return {
-    rank,
-    discountPct: computeMasteryPassiveValue(def, "smith_discount_pct", rank),
-    breakCutPct: computeMasteryPassiveValue(def, "overtune_break_cut_pct", rank)
-  };
+  return { rank, discountPct, breakCutPct };
 }
 
 /**
@@ -331,7 +332,7 @@ export function enhanceEquipment(state, uid, steps, regionId, options = {}) {
     if (useProtectStone && ownedProtect >= 1) {
       state.inventory.materials[protectMatId] = Math.max(0, ownedProtect - 1);
       for (const char of state.party || []) {
-        processActionTags(state, char, ["adventure:smith"], 3);
+        processActionTags(state, char, ["adventure:smith"], 1);
       }
       addRegionContrib(state, regionId, 1);
       const msg = `🛡 オーバーチューン失敗…しかし【星護の保護石】が砕けて『${formatEquipmentName(item)}』の破損を防いだ！（強化値維持）`;
@@ -377,7 +378,7 @@ export function enhanceEquipment(state, uid, steps, regionId, options = {}) {
     }
 
     for (const char of state.party || []) {
-      processActionTags(state, char, ["adventure:smith"], 4);
+      processActionTags(state, char, ["adventure:smith"], 1);
     }
     addRegionContrib(state, regionId, 2);
 
@@ -394,7 +395,7 @@ export function enhanceEquipment(state, uid, steps, regionId, options = {}) {
   item.sellPrice = computeEnhancedSellPrice(baseDef, item.rarity, item.enhanceLevel);
 
   for (const char of state.party || []) {
-    processActionTags(state, char, ["adventure:smith"], plan.actualSteps * 2);
+    processActionTags(state, char, ["adventure:smith"], plan.actualSteps);
   }
   addRegionContrib(state, regionId, plan.actualSteps);
 
@@ -627,7 +628,7 @@ export function rollReforgePreview(state, uid, mode, regionId) {
   }
 
   for (const char of state.party || []) {
-    processActionTags(state, char, ["adventure:smith"], 3);
+    processActionTags(state, char, ["adventure:smith"], 1);
   }
   addRegionContrib(state, regionId, 2);
   saveState(state);
@@ -884,7 +885,7 @@ export function imprintAffixShard(state, uid, affixId) {
 
   const regionId = state.currentRegionId || "arcadia";
   for (const char of state.party || []) {
-    processActionTags(state, char, ["adventure:smith"], 4);
+    processActionTags(state, char, ["adventure:smith"], 1);
   }
   addRegionContrib(state, regionId, 3);
 
@@ -967,7 +968,7 @@ export function craftRecipe(state, recipeId) {
   if (recipe.outputType === "keyItem" && recipe.keyItem) {
     state.inventory.keyItems.push({ ...recipe.keyItem });
     for (const char of state.party || []) {
-      processActionTags(state, char, ["adventure:craft", "adventure:trade"], 5);
+      processActionTags(state, char, ["adventure:craft", "adventure:trade"], 1);
     }
     addRegionContrib(state, recipe.regionId, 8);
     const msg = `🗝 秘宝『${recipe.keyItem.name}』をクラフトした！`;
@@ -982,7 +983,7 @@ export function craftRecipe(state, recipeId) {
       (state.inventory.materials[recipe.materialId] || 0) + qty;
     const mat = getMaterialById(recipe.materialId);
     for (const char of state.party || []) {
-      processActionTags(state, char, ["adventure:craft", "adventure:trade"], 4);
+      processActionTags(state, char, ["adventure:craft", "adventure:trade"], 1);
     }
     addRegionContrib(state, recipe.regionId, 4);
     const msg = `🛡 【${mat ? mat.name : recipe.materialId}】×${qty} を精製した！`;
@@ -1011,7 +1012,7 @@ export function craftRecipe(state, recipeId) {
   state.inventory.equipment.push(created);
   state.unreadLootCount = (state.unreadLootCount || 0) + 1;
   for (const char of state.party || []) {
-    processActionTags(state, char, ["adventure:craft", "adventure:trade"], 4);
+    processActionTags(state, char, ["adventure:craft", "adventure:trade"], 1);
   }
   addRegionContrib(state, recipe.regionId, 5);
 
@@ -1160,9 +1161,8 @@ export function sellMaterialAtMarket(state, materialId, quantity, regionId) {
   state.inventory.materials[materialId] = Math.max(0, owned - sellQty);
   state.gold += earnedGold;
 
-  const expGain = Math.min(12, Math.max(2, sellQty * 2));
   for (const char of state.party || []) {
-    processActionTags(state, char, ["adventure:trade"], expGain);
+    processActionTags(state, char, ["adventure:trade"], 1);
   }
   addRegionContrib(state, regionId, Math.min(5, Math.max(1, Math.ceil(sellQty / 2))));
 
@@ -1275,7 +1275,7 @@ export function buyTownShopItem(state, shopItemId, regionId) {
   }
 
   for (const char of state.party || []) {
-    processActionTags(state, char, ["adventure:trade"], 3);
+    processActionTags(state, char, ["adventure:trade"], 1);
   }
   addRegionContrib(state, regionId, 2);
   appendBattleLog(state, msg, "loot");

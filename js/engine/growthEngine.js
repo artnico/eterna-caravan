@@ -17,8 +17,9 @@ import {
  * @param {number} rank
  * @returns {number}
  */
-export function getRequiredMasteryExp(rank) {
-  return Math.floor(45 + Math.pow(rank, 1.55) * 35);
+export function getRequiredMasteryExp(rank, masteryDef = null) {
+  const mult = masteryDef?.exp_curve_mult || 1.0;
+  return Math.floor((20 + Math.pow(rank, 1.55) * 18) * mult);
 }
 
 /**
@@ -256,11 +257,11 @@ export function checkAndUnlockMasteries(state, character) {
  * @param {object} state
  * @param {object} character
  * @param {Array<string>} tags
- * @param {number} [expGain=5]
+ * @param {number} [expGain=1]
  * @param {{ silentGainLog?: boolean }} [options={}]
  * @returns {Array<{ id: string, name: string, exp: number, rank: number, rankedUp: boolean }>}
  */
-export function processActionTags(state, character, tags, expGain = 5, options = {}) {
+export function processActionTags(state, character, tags, expGain = 1, options = {}) {
   if (!character || !Array.isArray(tags) || tags.length === 0) return [];
   if (!character.masteries) {
     character.masteries = {};
@@ -296,8 +297,8 @@ export function processActionTags(state, character, tags, expGain = 5, options =
     entry.exp += effectiveExp;
 
     let rankedUp = false;
-    while (entry.exp >= getRequiredMasteryExp(entry.rank)) {
-      entry.exp -= getRequiredMasteryExp(entry.rank);
+    while (entry.exp >= getRequiredMasteryExp(entry.rank, masteryDef)) {
+      entry.exp -= getRequiredMasteryExp(entry.rank, masteryDef);
       entry.rank += 1;
       rankedUp = true;
 

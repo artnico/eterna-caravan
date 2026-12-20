@@ -451,10 +451,11 @@ const settingsHandlers = {
   onDebugAddMasteryExp: (amount) => {
     for (const char of state.party) {
       for (const [mId, entry] of Object.entries(char.masteries || {})) {
-        if (!getMasteryById(mId)) continue;
+        const mDef = getMasteryById(mId);
+        if (!mDef) continue;
         entry.exp += amount;
-        while (entry.exp >= getRequiredMasteryExp(entry.rank)) {
-          entry.exp -= getRequiredMasteryExp(entry.rank);
+        while (entry.exp >= getRequiredMasteryExp(entry.rank, mDef)) {
+          entry.exp -= getRequiredMasteryExp(entry.rank, mDef);
           entry.rank += 1;
         }
       }
