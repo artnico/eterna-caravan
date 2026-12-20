@@ -2026,9 +2026,41 @@ export class BattleEngine {
         .map((id) => getSkillById(id))
         .filter((s) => s && s.type === "active" && actor.mp >= (s.mp_cost || 0));
 
+      const healSkills = availableSkills.filter((s) => s.is_heal);
+      const attackSkills = availableSkills.filter((s) => !s.is_heal);
+      const aliveEnemies = this.enemies.filter((e) => e.hp > 0);
+      const injuredEnemy = [...aliveEnemies]
+        .filter((e) => e.hp / e.maxHp <= 0.7)
+        .sort((a, b) => a.hp / a.maxHp - b.hp / b.maxHp)[0];
+
+      if (healSkills.length > 0 && injuredEnemy && Math.random() < 0.45) {
+        skill = healSkills[Math.floor(Math.random() * healSkills.length)];
+        if (skill.mp_cost > 0) {
+          actor.mp = Math.max(0, actor.mp - skill.mp_cost);
+        }
+        const healAmt = Math.max(
+          10,
+          Math.round(
+            (actor.stats.MATK || 10) * (skill.heal_rate || 0.9) +
+              injuredEnemy.maxHp * (skill.hp_pct_heal || 0.12)
+          )
+        );
+        const beforeHp = injuredEnemy.hp;
+        injuredEnemy.hp = Math.min(injuredEnemy.maxHp, injuredEnemy.hp + healAmt);
+        appendBattleLog(
+          this.state,
+          `✨ ${actor.name} の【${skill.name}】！ ${injuredEnemy.name} のHPが ${
+            injuredEnemy.hp - beforeHp
+          } 回復した（${injuredEnemy.hp}/${injuredEnemy.maxHp}）`,
+          "enemy"
+        );
+        this._tickDownStatuses(actor);
+        return;
+      }
+
       skill =
-        availableSkills.length > 0
-          ? availableSkills[Math.floor(Math.random() * availableSkills.length)]
+        attackSkills.length > 0
+          ? attackSkills[Math.floor(Math.random() * attackSkills.length)]
           : getSkillById("skill_enemy_tackle");
     }
 
@@ -2036,12 +2068,23 @@ export class BattleEngine {
       actor.mp = Math.max(0, actor.mp - skill.mp_cost);
     }
 
-    // 全体攻撃または単体攻撃
+    // 後半エリア（Lv.20以上）とボスは状態異常連携（敵版リアクション）を発動可能
+    const canEnemyReact = (actor.level || 1) >= 20 || actor.isBoss;
+
+    // 全体攻撃または単体攻撃（後半エリアでは連携できる味方を50%の確率で優先狙い）
     const targets =
       skill.target === "all"
         ? aliveAllies
         : [
             (() => {
+              if (canEnemyReact) {
+                const reactCandidates = aliveAllies.filter(
+                  (a) => this._findReaction(a, skill) !== null
+                );
+                if (reactCandidates.length > 0 && Math.random() < 0.5) {
+                  return reactCandidates[Math.floor(Math.random() * reactCandidates.length)];
+                }
+              }
               const frontAllies = aliveAllies.filter((a) => a.row === "front");
               const pool = frontAllies.length > 0 ? frontAllies : aliveAllies;
               return pool[Math.floor(Math.random() * pool.length)];
@@ -2050,7 +2093,19 @@ export class BattleEngine {
 
     for (const target of targets) {
       if (actor.hp <= 0) break;
-      const result = this._calculateDamage(actor, target, skill, null);
+      const rawReaction = canEnemyReact ? this._findReaction(target, skill) : null;
+      const enemyReaction = rawReaction
+        ? {
+            ...rawReaction,
+            damage_multiplier: Math.min(
+              1.22,
+              1 + ((rawReaction.damage_multiplier || 1.0) - 1) * 0.6
+            ),
+            def_ignore_rate: (rawReaction.def_ignore_rate || 0) * 0.5,
+            guaranteed_crit: false
+          }
+        : null;
+      const result = this._calculateDamage(actor, target, skill, enemyReaction);
       const defendMult = target.defending ? 0.5 : 1.0;
       const lowHpCut =
         target.hp <= target.maxHp * 0.35 ? target.stats?.lowHpDmgCutPct || 0 : 0;
@@ -2061,11 +2116,63 @@ export class BattleEngine {
 
       const critText = result.isCrit ? "【痛恨!】" : "";
       const defText = target.defending ? "[防御軽減]" : "";
-      appendBattleLog(
-        this.state,
-        `${actor.name} の【${skill.name}】！ ${critText}${defText}${target.name} に ${finalDmg} ダメージ！（残HP:${target.hp}/${target.maxHp}）`,
-        "enemy"
-      );
+      if (rawReaction) {
+        if (rawReaction.consume_status && rawReaction.required_status) {
+          target.statuses = (target.statuses || []).filter(
+            (s) => s.id !== rawReaction.required_status
+          );
+        }
+        appendBattleLog(
+          this.state,
+          `⚠️【敵の連携：${rawReaction.name}】${actor.name} の【${skill.name}】！ ${critText}${defText}${target.name} に ${finalDmg} ダメージ！（残HP:${target.hp}/${target.maxHp}）`,
+          "warning"
+        );
+        const resistMult = 1 - Math.min(85, target.stats?.statusResistPct || 0) / 100;
+        if (target.hp > 0 && rawReaction.apply_stun_turns > 0 && Math.random() < resistMult) {
+          this._applyStatusToUnit(target, "stun", 1);
+        }
+        if (target.hp > 0 && rawReaction.apply_status && Math.random() < resistMult) {
+          this._applyStatusToUnit(
+            target,
+            rawReaction.apply_status.id,
+            rawReaction.apply_status.duration || 2
+          );
+        }
+        if (rawReaction.splash_ratio > 0) {
+          const otherAllies = aliveAllies.filter((a) => a.id !== target.id && a.hp > 0);
+          if (otherAllies.length > 0) {
+            const splashDmg = Math.max(
+              1,
+              Math.round(finalDmg * Math.min(0.25, rawReaction.splash_ratio * 0.6))
+            );
+            for (const other of otherAllies) {
+              other.hp = Math.max(0, other.hp - splashDmg);
+            }
+            appendBattleLog(
+              this.state,
+              `↳ ${rawReaction.name} の余波が味方 ${otherAllies.length}人 に広がり、各 ${splashDmg} ダメージ！`,
+              "warning"
+            );
+          }
+        }
+        if (target.hp > 0 && rawReaction.extra_hits_per_debuff > 0) {
+          const hitSkill = { ...skill, power_rate: (skill.power_rate || 1.0) * 0.3 };
+          const hitRes = this._calculateDamage(actor, target, hitSkill, null);
+          const extraDmg = Math.max(1, Math.round(hitRes.damage * defendMult * dmgCutMult));
+          target.hp = Math.max(0, target.hp - extraDmg);
+          appendBattleLog(
+            this.state,
+            `↳ 連携の追撃が ${target.name} に ${extraDmg} ダメージ！（残HP:${target.hp}/${target.maxHp}）`,
+            "warning"
+          );
+        }
+      } else {
+        appendBattleLog(
+          this.state,
+          `${actor.name} の【${skill.name}】！ ${critText}${defText}${target.name} に ${finalDmg} ダメージ！（残HP:${target.hp}/${target.maxHp}）`,
+          "enemy"
+        );
+      }
       this._tryApplyStatus(actor, target, skill);
 
       const targetModel = this.state.party.find((c) => c.id === target.id);

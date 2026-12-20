@@ -23,9 +23,11 @@ export const REGIONS = [
         rarity_bonus_pct: 0,
         description: "王都の南門から伸びる穏やかな街道。駆け出しの冒険者が腕を磨く定番の狩場。",
         enemy_pool: [
-          { enemy_id: "green_slime", weight: 52 },
-          { enemy_id: "wind_slime", weight: 30 },
-          { enemy_id: "highway_goblin", weight: 18 }
+          { enemy_id: "green_slime", weight: 32 },
+          { enemy_id: "wind_slime", weight: 22 },
+          { enemy_id: "horn_rabbit", weight: 20 },
+          { enemy_id: "highway_goblin", weight: 14 },
+          { enemy_id: "forest_boar", weight: 12 }
         ],
         discovery_drops: [
           {
@@ -45,8 +47,9 @@ export const REGIONS = [
         rarity_bonus_pct: 15,
         description: "古代の石像兵や草原狼が徘徊する中級狩場。硬い石像兵にはスキルや属性連携が有効！",
         enemy_pool: [
-          { enemy_id: "arcadia_wolf", weight: 50 },
-          { enemy_id: "ruin_golem", weight: 50 }
+          { enemy_id: "arcadia_wolf", weight: 35 },
+          { enemy_id: "ruin_golem", weight: 35 },
+          { enemy_id: "ruin_wisp", weight: 30 }
         ],
         discovery_drops: [
           {
@@ -67,8 +70,9 @@ export const REGIONS = [
         rarity_bonus_pct: 50,
         description: "緑風街道や古代遺跡の奥で見つかる秘密の地下ダンジョン。最奥に守護騎士と古の紋章・時空歯車が眠る。",
         enemy_pool: [
-          { enemy_id: "chapel_skeleton", weight: 55 },
-          { enemy_id: "ruin_golem", weight: 45 }
+          { enemy_id: "chapel_skeleton", weight: 40 },
+          { enemy_id: "chapel_wraith", weight: 35 },
+          { enemy_id: "ruin_golem", weight: 25 }
         ],
         boss_id: "boss_chapel_warden",
         first_clear_reward: {
@@ -91,8 +95,9 @@ export const REGIONS = [
         rarity_bonus_pct: 30,
         description: "隣国『群島連合ベルーガ』へ通じる港の関所。機甲隊長バルドを倒せば海路が開かれ、時空歯車片が手に入る。",
         enemy_pool: [
-          { enemy_id: "arcadia_wolf", weight: 50 },
-          { enemy_id: "ruin_golem", weight: 50 }
+          { enemy_id: "arcadia_wolf", weight: 35 },
+          { enemy_id: "ruin_golem", weight: 35 },
+          { enemy_id: "ruin_wisp", weight: 30 }
         ],
         boss_id: "boss_checkpoint_knight",
         unlock_region_id: "beluga",
@@ -135,8 +140,9 @@ export const REGIONS = [
         rarity_bonus_pct: 25,
         description: "ベルーガの港を繋ぐ石畳の運河道。水と雷の魔物が出現する。",
         enemy_pool: [
-          { enemy_id: "beluga_crab", weight: 55 },
-          { enemy_id: "storm_jelly", weight: 45 }
+          { enemy_id: "beluga_crab", weight: 38 },
+          { enemy_id: "storm_jelly", weight: 32 },
+          { enemy_id: "pirate_raider", weight: 30 }
         ],
         discovery_drops: [
           {
@@ -162,8 +168,9 @@ export const REGIONS = [
         rarity_bonus_pct: 40,
         description: "嵐が絶えない外洋の珊瑚礁。深海槍兵サハギンが貴重な鱗や真珠を落とす。",
         enemy_pool: [
-          { enemy_id: "storm_jelly", weight: 50 },
-          { enemy_id: "deep_sahuagin", weight: 50 }
+          { enemy_id: "storm_jelly", weight: 34 },
+          { enemy_id: "deep_sahuagin", weight: 36 },
+          { enemy_id: "coral_golem", weight: 30 }
         ],
         discovery_drops: [
           {
@@ -190,8 +197,9 @@ export const REGIONS = [
         rarity_bonus_pct: 70,
         description: "海賊王の財宝が眠る秘密の海底遺跡。最奥で深海王クラーケンが待ち受ける。",
         enemy_pool: [
-          { enemy_id: "storm_jelly", weight: 45 },
-          { enemy_id: "deep_sahuagin", weight: 55 }
+          { enemy_id: "ghost_sailor", weight: 45 },
+          { enemy_id: "pirate_raider", weight: 30 },
+          { enemy_id: "storm_jelly", weight: 25 }
         ],
         boss_id: "boss_sunken_kraken",
         first_clear_reward: {
@@ -214,8 +222,9 @@ export const REGIONS = [
         rarity_bonus_pct: 85,
         description: "深い潮の底に隠された海竜の巣穴。初踏破で探索短縮秘宝『早歩きの星靴』、稀に『疾風の時空歯車（2倍速）』が発掘される。",
         enemy_pool: [
-          { enemy_id: "beluga_crab", weight: 35 },
-          { enemy_id: "deep_sahuagin", weight: 65 }
+          { enemy_id: "abyss_siren", weight: 40 },
+          { enemy_id: "coral_golem", weight: 30 },
+          { enemy_id: "deep_sahuagin", weight: 30 }
         ],
         boss_id: "boss_sea_dragon",
         bonus_key_drop: {
@@ -243,8 +252,9 @@ export const REGIONS = [
         rarity_bonus_pct: 50,
         description: "機工都市ギアヘイムへ抜ける蒸気船の関門。海門提督ヴァルガスを倒し次なる大陸へ！",
         enemy_pool: [
-          { enemy_id: "beluga_crab", weight: 40 },
-          { enemy_id: "deep_sahuagin", weight: 60 }
+          { enemy_id: "pirate_raider", weight: 35 },
+          { enemy_id: "coral_golem", weight: 30 },
+          { enemy_id: "deep_sahuagin", weight: 35 }
         ],
         boss_id: "boss_steam_admiral",
         unlock_region_id: "gearheim",
@@ -287,8 +297,9 @@ export const REGIONS = [
         rarity_bonus_pct: 55,
         description: "蒸気が立ち込める工業地帯。暴走した歯車猟犬や蒸気機甲兵が徘徊する。",
         enemy_pool: [
-          { enemy_id: "clockwork_hound", weight: 55 },
-          { enemy_id: "steam_golem", weight: 45 }
+          { enemy_id: "clockwork_hound", weight: 35 },
+          { enemy_id: "brass_knight", weight: 35 },
+          { enemy_id: "boiler_trooper", weight: 30 }
         ],
         discovery_drops: [
           {
@@ -314,8 +325,9 @@ export const REGIONS = [
         rarity_bonus_pct: 70,
         description: "雷鳴が轟く中枢炉の周辺。高圧放電ドローンから貴重な蒸気コアが落ちる。",
         enemy_pool: [
-          { enemy_id: "steam_golem", weight: 50 },
-          { enemy_id: "arc_drone", weight: 50 }
+          { enemy_id: "steam_golem", weight: 35 },
+          { enemy_id: "arc_drone", weight: 35 },
+          { enemy_id: "boiler_trooper", weight: 30 }
         ],
         discovery_drops: [
           {
@@ -342,8 +354,9 @@ export const REGIONS = [
         rarity_bonus_pct: 95,
         description: "かつての最高傑作『女王オルゴール』が今も動き続ける地下工場。踏破で『時空歯車片Ⅴ（-0.05s）』が手に入る。",
         enemy_pool: [
-          { enemy_id: "steam_golem", weight: 45 },
-          { enemy_id: "arc_drone", weight: 55 }
+          { enemy_id: "automaton_turret", weight: 45 },
+          { enemy_id: "steam_golem", weight: 30 },
+          { enemy_id: "brass_knight", weight: 25 }
         ],
         boss_id: "boss_automaton_queen",
         first_clear_reward: {
@@ -366,8 +379,9 @@ export const REGIONS = [
         rarity_bonus_pct: 105,
         description: "止まらない大時計の頂上。踏破で『疾風の時空歯車（2倍速）』、稀に『星辰の時空儀（4倍速）』が発掘される。",
         enemy_pool: [
-          { enemy_id: "clockwork_hound", weight: 40 },
-          { enemy_id: "arc_drone", weight: 60 }
+          { enemy_id: "clockwork_bat", weight: 45 },
+          { enemy_id: "clockwork_hound", weight: 30 },
+          { enemy_id: "arc_drone", weight: 25 }
         ],
         boss_id: "boss_clockwork_chronos",
         bonus_key_drop: {
@@ -395,8 +409,9 @@ export const REGIONS = [
         rarity_bonus_pct: 75,
         description: "砂漠へ向かう巨大鉄道の防衛門。鉄路巨兵マグナを撃破すれば砂塵の大地へ進める。",
         enemy_pool: [
-          { enemy_id: "steam_golem", weight: 50 },
-          { enemy_id: "arc_drone", weight: 50 }
+          { enemy_id: "brass_knight", weight: 35 },
+          { enemy_id: "steam_golem", weight: 35 },
+          { enemy_id: "arc_drone", weight: 30 }
         ],
         boss_id: "boss_rail_colossus",
         unlock_region_id: "zahar",
@@ -439,8 +454,9 @@ export const REGIONS = [
         rarity_bonus_pct: 80,
         description: "太陽の下で紅く輝く砂丘の交易路。紅砂の毒蠍や蜃気楼の精霊が出現する。",
         enemy_pool: [
-          { enemy_id: "sand_scorpion", weight: 55 },
-          { enemy_id: "mirage_djinn", weight: 45 }
+          { enemy_id: "sand_scorpion", weight: 38 },
+          { enemy_id: "desert_bandit", weight: 34 },
+          { enemy_id: "mirage_djinn", weight: 28 }
         ],
         discovery_drops: [
           {
@@ -466,8 +482,9 @@ export const REGIONS = [
         rarity_bonus_pct: 95,
         description: "太陽琥珀が眠る古代の遺跡群。黒曜の砂狼たちが侵入者を狙っている。",
         enemy_pool: [
-          { enemy_id: "mirage_djinn", weight: 45 },
-          { enemy_id: "obsidian_jackal", weight: 55 }
+          { enemy_id: "mirage_djinn", weight: 34 },
+          { enemy_id: "quicksand_worm", weight: 33 },
+          { enemy_id: "obsidian_jackal", weight: 33 }
         ],
         discovery_drops: [
           {
@@ -494,8 +511,9 @@ export const REGIONS = [
         rarity_bonus_pct: 110,
         description: "砂漠の陽炎が生み出した幻の宮殿。最奥に幻砂の魔神イフリートが潜む。",
         enemy_pool: [
-          { enemy_id: "sand_scorpion", weight: 40 },
-          { enemy_id: "mirage_djinn", weight: 60 }
+          { enemy_id: "mirage_djinn", weight: 40 },
+          { enemy_id: "quicksand_worm", weight: 35 },
+          { enemy_id: "desert_bandit", weight: 25 }
         ],
         boss_id: "boss_mirage_ifrit",
         first_clear_reward: {
@@ -518,8 +536,9 @@ export const REGIONS = [
         rarity_bonus_pct: 120,
         description: "まばゆい黄金と太陽の秘宝が眠る秘密墓所。最奥で太陽王の守護霊が試練を課す。",
         enemy_pool: [
-          { enemy_id: "mirage_djinn", weight: 40 },
-          { enemy_id: "obsidian_jackal", weight: 60 }
+          { enemy_id: "mummy_priest", weight: 45 },
+          { enemy_id: "mirage_djinn", weight: 30 },
+          { enemy_id: "sand_scorpion", weight: 25 }
         ],
         boss_id: "boss_solar_pharaoh",
         first_clear_reward: {
@@ -542,8 +561,9 @@ export const REGIONS = [
         rarity_bonus_pct: 135,
         description: "ザハール最深部の禁呪宝庫。深淵の呪王アヌビスが守り続ける闇の秘境。",
         enemy_pool: [
-          { enemy_id: "mirage_djinn", weight: 30 },
-          { enemy_id: "obsidian_jackal", weight: 70 }
+          { enemy_id: "obsidian_sentinel", weight: 45 },
+          { enemy_id: "obsidian_jackal", weight: 30 },
+          { enemy_id: "desert_bandit", weight: 25 }
         ],
         boss_id: "boss_cursed_anubis",
         first_clear_reward: {
@@ -566,8 +586,9 @@ export const REGIONS = [
         rarity_bonus_pct: 100,
         description: "北の極寒の地へと続く険しい渓谷。砂塵将軍カシムを打ち破り氷結領を目指せ！",
         enemy_pool: [
-          { enemy_id: "sand_scorpion", weight: 40 },
-          { enemy_id: "obsidian_jackal", weight: 60 }
+          { enemy_id: "desert_bandit", weight: 30 },
+          { enemy_id: "quicksand_worm", weight: 35 },
+          { enemy_id: "obsidian_jackal", weight: 35 }
         ],
         boss_id: "boss_sand_emperor",
         unlock_region_id: "nornheim",
@@ -604,8 +625,9 @@ export const REGIONS = [
         rarity_bonus_pct: 110,
         description: "視界を奪う吹雪が吹き荒れる山道。銀狼フェンリルや氷晶の戦乙女が現れる。",
         enemy_pool: [
-          { enemy_id: "frost_wolf", weight: 55 },
-          { enemy_id: "ice_valkyrie", weight: 45 }
+          { enemy_id: "frost_wolf", weight: 35 },
+          { enemy_id: "snow_yeti", weight: 35 },
+          { enemy_id: "ice_valkyrie", weight: 30 }
         ],
         discovery_drops: [
           {
@@ -631,8 +653,9 @@ export const REGIONS = [
         rarity_bonus_pct: 130,
         description: "氷河飛竜が舞う極寒の高嶺。古氷竜の鱗など最高クラスの素材が狙える。",
         enemy_pool: [
-          { enemy_id: "ice_valkyrie", weight: 45 },
-          { enemy_id: "glacier_wyvern", weight: 55 }
+          { enemy_id: "ice_valkyrie", weight: 34 },
+          { enemy_id: "frost_mage", weight: 33 },
+          { enemy_id: "glacier_wyvern", weight: 33 }
         ],
         discovery_drops: [
           {
@@ -659,8 +682,9 @@ export const REGIONS = [
         rarity_bonus_pct: 145,
         description: "戦乙女たちが試練を課す氷の聖殿。最奥に氷刃の戦乙女長ブリュンヒルデが待つ。",
         enemy_pool: [
-          { enemy_id: "frost_wolf", weight: 35 },
-          { enemy_id: "ice_valkyrie", weight: 65 }
+          { enemy_id: "einherjar_knight", weight: 45 },
+          { enemy_id: "ice_valkyrie", weight: 30 },
+          { enemy_id: "frost_mage", weight: 25 }
         ],
         boss_id: "boss_ice_brunhilde",
         first_clear_reward: {
@@ -683,8 +707,9 @@ export const REGIONS = [
         rarity_bonus_pct: 155,
         description: "古蒼氷竜ニヴルヘイムが眠る神域の氷窟。火属性やシャッター連携が鍵を握る。",
         enemy_pool: [
-          { enemy_id: "ice_valkyrie", weight: 40 },
-          { enemy_id: "glacier_wyvern", weight: 60 }
+          { enemy_id: "blizzard_spirit", weight: 40 },
+          { enemy_id: "snow_yeti", weight: 30 },
+          { enemy_id: "glacier_wyvern", weight: 30 }
         ],
         boss_id: "boss_frost_dragon",
         first_clear_reward: {
@@ -707,8 +732,9 @@ export const REGIONS = [
         rarity_bonus_pct: 140,
         description: "雲上の空中浮遊遺跡へ通じる古代転移門。天穹の氷機神を倒せば最終領域へ！",
         enemy_pool: [
-          { enemy_id: "ice_valkyrie", weight: 45 },
-          { enemy_id: "glacier_wyvern", weight: 55 }
+          { enemy_id: "frost_mage", weight: 30 },
+          { enemy_id: "ice_valkyrie", weight: 35 },
+          { enemy_id: "glacier_wyvern", weight: 35 }
         ],
         boss_id: "boss_sky_gatekeeper",
         unlock_region_id: "aeterna",
@@ -751,8 +777,9 @@ export const REGIONS = [
         rarity_bonus_pct: 160,
         description: "星光が降り注ぐ空中回廊。星屑の熾天使たちが神域を守っている。",
         enemy_pool: [
-          { enemy_id: "starlight_seraph", weight: 65 },
-          { enemy_id: "void_construct", weight: 35 }
+          { enemy_id: "starlight_seraph", weight: 35 },
+          { enemy_id: "astral_guardian", weight: 35 },
+          { enemy_id: "chrono_observer", weight: 30 }
         ],
         discovery_drops: [
           {
@@ -778,8 +805,9 @@ export const REGIONS = [
         rarity_bonus_pct: 190,
         description: "無限の魔力が渦巻く古代炉心。レジェンダリー装備や星辰結晶の最高峰ドロップを狙える。",
         enemy_pool: [
-          { enemy_id: "starlight_seraph", weight: 40 },
-          { enemy_id: "void_construct", weight: 60 }
+          { enemy_id: "void_construct", weight: 35 },
+          { enemy_id: "chrono_observer", weight: 35 },
+          { enemy_id: "astral_guardian", weight: 30 }
         ],
         discovery_drops: [
           {
@@ -806,8 +834,9 @@ export const REGIONS = [
         rarity_bonus_pct: 220,
         description: "虚空竜が星々を監視する浮遊天文台。最奥に星喰らいの虚空竜が君臨する。",
         enemy_pool: [
-          { enemy_id: "starlight_seraph", weight: 40 },
-          { enemy_id: "void_construct", weight: 60 }
+          { enemy_id: "void_grimoire", weight: 45 },
+          { enemy_id: "chrono_observer", weight: 30 },
+          { enemy_id: "void_construct", weight: 25 }
         ],
         boss_id: "boss_void_dragon",
         first_clear_reward: {
@@ -830,8 +859,9 @@ export const REGIONS = [
         rarity_bonus_pct: 250,
         description: "エテルナ・キャラバンの旅の終着点。最奥に星環の古神エテルナが君臨する。",
         enemy_pool: [
-          { enemy_id: "starlight_seraph", weight: 45 },
-          { enemy_id: "void_construct", weight: 55 }
+          { enemy_id: "star_drake_lancer", weight: 40 },
+          { enemy_id: "astral_guardian", weight: 30 },
+          { enemy_id: "starlight_seraph", weight: 30 }
         ],
         boss_id: "boss_eternal_sovereign",
         first_clear_reward: {
