@@ -57,6 +57,14 @@ export const REGIONS = [
             base_chance: 0.035,
             bonus_mastery: "gathering_excavation",
             message: "遺跡の崩れた壁の裏に、地下礼拝堂への階段を発見した！"
+          },
+          {
+            target_spot_id: "arcadia_sanctum_field",
+            base_chance: 0.005,
+            required_town_rank: 7,
+            is_secret_realm: true,
+            bonus_mastery: "gathering_excavation",
+            message: "✨ 古王都の星盤が共鳴し、極秘境『星降る古王の聖域』への道が開かれた！"
           }
         ]
       },
@@ -115,6 +123,22 @@ export const REGIONS = [
           ],
           message: "関所を突破！『群島連合ベルーガ』への海路と秘宝『時空歯車片Ⅱ（-0.05s）』を獲得した！"
         }
+      },
+      {
+        id: "arcadia_sanctum_field",
+        name: "星降る古王の聖域",
+        type: "field",
+        is_secret_realm: true,
+        required_town_rank: 7,
+        unlocked_by_default: false,
+        recommended_lv: 22,
+        rarity_bonus_pct: 120,
+        description: "街ランクLv.7以上で稀に発見される極秘境。星光の満ちる古王の聖域で高レア装備と熟練度を狙える。",
+        enemy_pool: [
+          { enemy_id: "chapel_skeleton", weight: 35 },
+          { enemy_id: "chapel_wraith", weight: 30 },
+          { enemy_id: "ruin_golem", weight: 35 }
+        ]
       }
     ]
   },
@@ -184,6 +208,14 @@ export const REGIONS = [
             base_chance: 0.012,
             bonus_mastery: "gathering_excavation",
             message: "珊瑚礁の深層に、蒼い光が揺らめく『蒼海淵の海竜洞』を見つけた！"
+          },
+          {
+            target_spot_id: "beluga_abyssal_trench",
+            base_chance: 0.005,
+            required_town_rank: 7,
+            is_secret_realm: true,
+            bonus_mastery: "gathering_excavation",
+            message: "✨ 潮の割れ目の奥底に、極秘境『深淵海溝の竜宮跡』を発見した！"
           }
         ]
       },
@@ -277,6 +309,28 @@ export const REGIONS = [
           ],
           message: "海門を突破！『機工都市ギアヘイム』への航路と秘宝『時空歯車片Ⅳ（-0.05s）』を獲得した！"
         }
+      },
+      {
+        id: "beluga_abyssal_trench",
+        name: "深淵海溝の竜宮跡",
+        type: "hidden_dungeon",
+        is_secret_realm: true,
+        required_town_rank: 7,
+        unlocked_by_default: false,
+        steps: 7,
+        recommended_lv: 32,
+        rarity_bonus_pct: 150,
+        description: "街ランクLv.7以上で稀に発見される極秘境ダンジョン。最奥に『深淵海竜リヴァイアサン』が潜む。",
+        enemy_pool: [
+          { enemy_id: "abyss_siren", weight: 35 },
+          { enemy_id: "ghost_sailor", weight: 30 },
+          { enemy_id: "coral_golem", weight: 35 }
+        ],
+        boss_id: "boss_abyssal_leviathan",
+        first_clear_reward: {
+          gold: 2500,
+          message: "極秘境踏破！『深淵海溝の竜宮跡』を制覇し 2500 G を獲得した！"
+        }
       }
     ]
   },
@@ -346,6 +400,14 @@ export const REGIONS = [
             base_chance: 0.012,
             bonus_mastery: "gathering_excavation",
             message: "発電炉上部の螺旋階段から『暴走時計塔の最上層』へのルートを見つけた！"
+          },
+          {
+            target_spot_id: "gearheim_zero_foundry",
+            base_chance: 0.005,
+            required_town_rank: 7,
+            is_secret_realm: true,
+            bonus_mastery: "gathering_excavation",
+            message: "✨ 封印隔壁が解錠され、極秘境『零号魔導炉の禁区』への立入経路を発見した！"
           }
         ]
       },
@@ -440,6 +502,22 @@ export const REGIONS = [
           ],
           message: "鉄門を突破！『砂塵の皇国ザハール』が開通し、『疾風の時空歯車（2倍速）』を獲得した！"
         }
+      },
+      {
+        id: "gearheim_zero_foundry",
+        name: "零号魔導炉の禁区",
+        type: "field",
+        is_secret_realm: true,
+        required_town_rank: 7,
+        unlocked_by_default: false,
+        recommended_lv: 42,
+        rarity_bonus_pct: 165,
+        description: "街ランクLv.7以上で稀に発見される極秘境。超高濃度の魔導炉が眠る機工都市の最深狩場。",
+        enemy_pool: [
+          { enemy_id: "automaton_turret", weight: 35 },
+          { enemy_id: "arc_drone", weight: 35 },
+          { enemy_id: "clockwork_bat", weight: 30 }
+        ]
       }
     ]
   },
@@ -509,6 +587,14 @@ export const REGIONS = [
             base_chance: 0.008,
             bonus_mastery: "gathering_excavation",
             message: "闇色の祭壇の裏に封印された『黒曜石の呪宝庫』を発見した！"
+          },
+          {
+            target_spot_id: "zahar_eternal_mirage",
+            base_chance: 0.005,
+            required_town_rank: 7,
+            is_secret_realm: true,
+            bonus_mastery: "gathering_excavation",
+            message: "✨ 陽炎が幾重にも重なり、極秘境『永劫蜃気楼の黄金宮』への門が姿を現した！"
           }
         ]
       },
@@ -611,6 +697,28 @@ export const REGIONS = [
           },
           message: "境界関所を突破！『氷結領ノルンヘイム』への道が開かれた！"
         }
+      },
+      {
+        id: "zahar_eternal_mirage",
+        name: "永劫蜃気楼の黄金宮",
+        type: "hidden_dungeon",
+        is_secret_realm: true,
+        required_town_rank: 7,
+        unlocked_by_default: false,
+        steps: 7,
+        recommended_lv: 52,
+        rarity_bonus_pct: 190,
+        description: "街ランクLv.7以上で稀に発見される極秘境ダンジョン。最奥で『永劫蜃気楼の黄金帝』が待ち受ける。",
+        enemy_pool: [
+          { enemy_id: "obsidian_sentinel", weight: 35 },
+          { enemy_id: "mirage_djinn", weight: 35 },
+          { enemy_id: "sand_scorpion", weight: 30 }
+        ],
+        boss_id: "boss_mirage_emperor",
+        first_clear_reward: {
+          gold: 5500,
+          message: "極秘境踏破！『永劫蜃気楼の黄金宮』を制覇し 5500 G を獲得した！"
+        }
       }
     ]
   },
@@ -680,6 +788,14 @@ export const REGIONS = [
             base_chance: 0.012,
             bonus_mastery: "gathering_excavation",
             message: "霊峰の頂近くに眠る『凍土の英霊殿』への氷門を発見した！"
+          },
+          {
+            target_spot_id: "nornheim_aurora_peak",
+            base_chance: 0.005,
+            required_town_rank: 7,
+            is_secret_realm: true,
+            bonus_mastery: "gathering_excavation",
+            message: "✨ 極光の階段が雲を突き抜け、極秘境『極光冠の凍峰頂』へと繋がった！"
           }
         ]
       },
@@ -763,6 +879,22 @@ export const REGIONS = [
           ],
           message: "転移門が起動！『空中浮遊遺跡エテルナ』への道が開かれ、『星辰の時空儀（4倍速）』も手に入った！"
         }
+      },
+      {
+        id: "nornheim_aurora_peak",
+        name: "極光冠の凍峰頂",
+        type: "field",
+        is_secret_realm: true,
+        required_town_rank: 7,
+        unlocked_by_default: false,
+        recommended_lv: 62,
+        rarity_bonus_pct: 215,
+        description: "街ランクLv.7以上で稀に発見される極秘境。絶え間ない極光の下、精鋭の氷魔が徘徊する究極狩場。",
+        enemy_pool: [
+          { enemy_id: "einherjar_knight", weight: 35 },
+          { enemy_id: "ice_valkyrie", weight: 35 },
+          { enemy_id: "frost_mage", weight: 30 }
+        ]
       }
     ]
   },
@@ -832,6 +964,14 @@ export const REGIONS = [
             base_chance: 0.01,
             bonus_mastery: "gathering_excavation",
             message: "星辰炉の中枢から、古神が待つ『星環の玉座』への転移陣を発見した！"
+          },
+          {
+            target_spot_id: "aeterna_origin_abyss",
+            base_chance: 0.004,
+            required_town_rank: 8,
+            is_secret_realm: true,
+            bonus_mastery: "gathering_excavation",
+            message: "✨ 星環の深層座標が解放され、究極の極秘境『原初星環の深淵』が姿を現した！"
           }
         ]
       },
@@ -884,6 +1024,28 @@ export const REGIONS = [
           },
           message: "完全踏破！至高のクレスト『星環の紋章』と 10000 G を獲得した！"
         }
+      },
+      {
+        id: "aeterna_origin_abyss",
+        name: "原初星環の深淵",
+        type: "hidden_dungeon",
+        is_secret_realm: true,
+        required_town_rank: 8,
+        unlocked_by_default: false,
+        steps: 8,
+        recommended_lv: 75,
+        rarity_bonus_pct: 280,
+        description: "街ランクLv.8以上で稀に発見される最終極秘境。最奥に『原初星環の超越者』が君臨する。",
+        enemy_pool: [
+          { enemy_id: "star_drake_lancer", weight: 35 },
+          { enemy_id: "astral_guardian", weight: 35 },
+          { enemy_id: "starlight_seraph", weight: 30 }
+        ],
+        boss_id: "boss_origin_astral",
+        first_clear_reward: {
+          gold: 15000,
+          message: "究極制覇！『原初星環の深淵』を踏破し 15000 G を獲得した！"
+        }
       }
     ]
   }
@@ -893,81 +1055,416 @@ export const REGIONS = [
  * 冒険者ギルド依頼のマスターデータ（2ヶ国目から二人旅→三人旅→四人旅へ段階加入）
  */
 export const GUILD_QUESTS = [
+  // === 1. アルカディア（街Lv.1〜5 ユニークNPC依頼） ===
   {
     id: "quest_arcadia_first_hunt",
     regionId: "arcadia",
+    requiredTownRank: 1,
+    npcName: "受付嬢ミレイユ",
+    npcTitle: "王都ギルド案内",
+    npcQuote: "まずは王都周辺の安全を確かめてきてちょうだい。あなたの腕前を見させてもらうわ。",
     title: "一人前冒険者の試練",
     description: "王都周辺の魔物を5体討伐し、冒険者ギルドに一人前の実力を証明しよう。",
     condition: { type: "total_kills", target: 5 },
     rewards: {
       gold: 80,
-      contribExp: 40,
+      contribExp: 45,
       keyItem: { id: "key_arcadia_badge", name: "アルカディア冒険者登録証" }
     }
   },
   {
     id: "quest_arcadia_deliver_gel",
     regionId: "arcadia",
+    requiredTownRank: 1,
+    npcName: "薬師ノラ",
+    npcTitle: "街角の調合屋",
+    npcQuote: "街道のスライムゼリーがあれば、旅人向けの傷薬をたくさん作れるの。",
     title: "スライムゼリーの納品",
     description: "ポーション調合の材料となるスライムゼリーを3個集めてギルドへ納品する。",
     condition: { type: "material", materialId: "mat_slime_gel", target: 3 },
-    rewards: { gold: 90, contribExp: 45 }
+    rewards: { gold: 90, contribExp: 50 }
   },
+  {
+    id: "quest_arcadia_lv2_npc",
+    regionId: "arcadia",
+    requiredTownRank: 2,
+    npcName: "鍛冶師バルド",
+    npcTitle: "王都の鉄工所",
+    npcQuote: "ほう、よく働く旅人だな。地下礼拝堂の守護騎士を倒せたら、俺が軍資金を出してやろう。",
+    title: "古代礼拝堂の掃討依頼",
+    description: "アルカディアの隠しダンジョン『忘れられた地下礼拝堂』を踏破する。",
+    condition: { type: "clear_dungeon", spotId: "arcadia_hidden_chapel", target: 1 },
+    rewards: { gold: 320, contribExp: 110 }
+  },
+  {
+    id: "quest_arcadia_lv3_npc",
+    regionId: "arcadia",
+    requiredTownRank: 3,
+    npcName: "古学者アルフォンス",
+    npcTitle: "王立書庫管理官",
+    npcQuote: "鑑定の目も旅の大事な武器じゃ。経験が積み上がってきたころじゃろうな。",
+    title: "王都鑑定の心得",
+    description: "パーティ内の誰かの熟練度【鑑定学】を Rank 4 まで高める。",
+    condition: { type: "mastery_rank", masteryId: "appraisal_treasure", target: 4 },
+    rewards: { gold: 480, contribExp: 140 }
+  },
+  {
+    id: "quest_arcadia_lv4_npc",
+    regionId: "arcadia",
+    requiredTownRank: 4,
+    npcName: "豪商ギデオン",
+    npcTitle: "王都キャラバン会頭",
+    npcQuote: "王都の街道が随分と静かになったな。魔物退治の礼に、秘蔵の銘の欠片を譲ってやろう。",
+    title: "王都街道の大掃討",
+    description: "累計討伐数を120体に到達させ、交易路の安全を確固たるものにする。",
+    condition: { type: "total_kills", target: 120 },
+    rewards: { gold: 760, contribExp: 170, shardCount: 2 }
+  },
+  {
+    id: "quest_arcadia_lv5_npc",
+    regionId: "arcadia",
+    requiredTownRank: 5,
+    npcName: "騎士団長レオナルド",
+    npcTitle: "アルカディア白銀騎士団",
+    npcQuote: "君の功績は王都の歴史に刻まれた。この保護石を託そう。さらに高みの秘境へ挑むがいい。",
+    title: "白銀騎士団の信任状",
+    description: "アルカディア内のダンジョン・関所を2箇所踏破し、王都の英雄となる。",
+    condition: { type: "region_dungeon_clear", regionId: "arcadia", target: 2 },
+    rewards: { gold: 1200, contribExp: 210, protectStone: 1 }
+  },
+
+  // === 2. 群島連合ベルーガ（街Lv.1〜5 ユニークNPC依頼） ===
   {
     id: "quest_beluga_recruit_lyra",
     regionId: "beluga",
+    requiredTownRank: 1,
+    npcName: "魔術師ライラ",
+    npcTitle: "王都派遣の雷鳴術士",
+    npcQuote: "深海獣の蒼鱗を調べてるの。もし手に入れたら分けてほしいわ。一緒に旅しましょう！",
     title: "【仲間加入】港都の雷鳴魔術師ライラ",
     description: "深海獣の蒼鱗を2枚納品し、ベルーガへ調査に訪れていた魔術師『ライラ』を仲間に迎えよう（二人旅開始）。",
     condition: { type: "material", materialId: "mat_beluga_scale", target: 2 },
-    rewards: { gold: 240, contribExp: 65, companionId: "ally_lyra" }
+    rewards: { gold: 240, contribExp: 70, companionId: "ally_lyra" }
   },
   {
     id: "quest_beluga_pearl_deliver",
     regionId: "beluga",
+    requiredTownRank: 1,
+    npcName: "女主人コルネ",
+    npcTitle: "運河市場の真珠問屋",
+    npcQuote: "艶のいいベルーガ真珠を探してるのさ。持ってきてくれたら弾ませるよ。",
     title: "ベルーガの真珠の調達",
     description: "海洋貿易の目玉となるベルーガの真珠を2個集めてギルドへ納品する。",
     condition: { type: "material", materialId: "mat_beluga_pearl", target: 2 },
-    rewards: { gold: 320, contribExp: 65 }
+    rewards: { gold: 320, contribExp: 75 }
   },
+  {
+    id: "quest_beluga_lv2_npc",
+    regionId: "beluga",
+    requiredTownRank: 2,
+    npcName: "船大工ゴロー",
+    npcTitle: "港湾造船ドック",
+    npcQuote: "沈没船の宝物庫に眠る海賊の鉄くずを片付けてくれ。海路の安全のためにも頼むぜ。",
+    title: "沈没船の安全確保",
+    description: "ベルーガの隠しダンジョン『沈没船の宝物庫』を踏破する。",
+    condition: { type: "clear_dungeon", spotId: "beluga_hidden_shipwreck", target: 1 },
+    rewards: { gold: 620, contribExp: 140 }
+  },
+  {
+    id: "quest_beluga_lv3_npc",
+    regionId: "beluga",
+    requiredTownRank: 3,
+    npcName: "航海士シオン",
+    npcTitle: "潮読みの海図師",
+    npcQuote: "潮目の宝探しには、確かな採集の勘が要るのさ。あんたらの腕前を見せてくれ。",
+    title: "群島採集の極意",
+    description: "パーティ内の誰かの熟練度【採集学】を Rank 6 まで高める。",
+    condition: { type: "mastery_rank", masteryId: "gathering_excavation", target: 6 },
+    rewards: { gold: 850, contribExp: 170 }
+  },
+  {
+    id: "quest_beluga_lv4_npc",
+    regionId: "beluga",
+    requiredTownRank: 4,
+    npcName: "元海賊キャプテン・バズ",
+    npcTitle: "赤帆の退役船長",
+    npcQuote: "がはは、随分と腕を上げたな！ 深海竜の紅珊瑚を持ってくりゃ、お宝の欠片をやるぜ。",
+    title: "紅珊瑚の希少鑑定",
+    description: "ダンジョン限定素材『深海竜の紅珊瑚』を2個納品する。",
+    condition: { type: "material", materialId: "mat_dg_beluga_coral", target: 2 },
+    rewards: { gold: 1200, contribExp: 200, shardCount: 2 }
+  },
+  {
+    id: "quest_beluga_lv5_npc",
+    regionId: "beluga",
+    requiredTownRank: 5,
+    npcName: "総督アルベルタ",
+    npcTitle: "群島連合評議会",
+    npcQuote: "貴公らの働きで海の交易は黄金期を迎えた。保護石を受け取り、海溝の噂に耳を傾けよ。",
+    title: "海洋連合の大功績",
+    description: "ベルーガ内のダンジョン・関所を3箇所踏破する。",
+    condition: { type: "region_dungeon_clear", regionId: "beluga", target: 3 },
+    rewards: { gold: 1850, contribExp: 240, protectStone: 1 }
+  },
+
+  // === 3. 機工都市ギアヘイム（街Lv.1〜5 ユニークNPC依頼） ===
   {
     id: "quest_gearheim_recruit_gald",
     regionId: "gearheim",
+    requiredTownRank: 1,
+    npcName: "聖職者ガルド",
+    npcTitle: "巡回救護班",
+    npcQuote: "治療装置の修理に精密歯車が要るんだ。手伝ってくれたら、君たちの旅にも同行しよう。",
     title: "【仲間加入】歯車都市の聖職者ガルド",
     description: "精密歯車を3個納品すると、医療支援に来ていた守護聖職者『ガルド』が3人目の仲間になる。",
     condition: { type: "material", materialId: "mat_precision_gear", target: 3 },
-    rewards: { gold: 600, contribExp: 85, companionId: "ally_gald" }
+    rewards: { gold: 600, contribExp: 90, companionId: "ally_gald" }
   },
   {
     id: "quest_gearheim_steam_core",
     regionId: "gearheim",
+    requiredTownRank: 1,
+    npcName: "技師長ハンス",
+    npcTitle: "中央蒸気機関室",
+    npcQuote: "炉圧が安定しないんだ。発電炉の回廊から高圧蒸気コアを集めてくれないか！",
     title: "高圧蒸気コアの研究支援",
     description: "魔導発電炉の周辺から高圧蒸気コアを4個回収して提出する。",
     condition: { type: "material", materialId: "mat_steam_core", target: 4 },
-    rewards: { gold: 800, contribExp: 95 }
+    rewards: { gold: 800, contribExp: 100 }
   },
+  {
+    id: "quest_gearheim_lv2_npc",
+    regionId: "gearheim",
+    requiredTownRank: 2,
+    npcName: "人形技師リーゼ",
+    npcTitle: "第7自動人形工房",
+    npcQuote: "廃棄工場に置き去りにされたあの子を止めてきて…報酬はちゃんと払うから。",
+    title: "暴走人形の停止依頼",
+    description: "ギアヘイムの隠しダンジョン『廃棄された自動人形工場』を踏破する。",
+    condition: { type: "clear_dungeon", spotId: "gearheim_hidden_factory", target: 1 },
+    rewards: { gold: 1200, contribExp: 170 }
+  },
+  {
+    id: "quest_gearheim_lv3_npc",
+    regionId: "gearheim",
+    requiredTownRank: 3,
+    npcName: "老鍛冶ドルガン",
+    npcTitle: "蒸気大鍛冶場",
+    npcQuote: "いい装備を育てるなら鍛冶の理を知るこった。腕が上がったらまた顔を出せ。",
+    title: "蒸気工房の弟子入り試験",
+    description: "パーティ内の誰かの熟練度【鍛冶学】を Rank 5 まで高める。",
+    condition: { type: "mastery_rank", masteryId: "smithing_alchemy", target: 5 },
+    rewards: { gold: 1600, contribExp: 200 }
+  },
+  {
+    id: "quest_gearheim_lv4_npc",
+    regionId: "gearheim",
+    requiredTownRank: 4,
+    npcName: "時計守エドガー",
+    npcTitle: "大時計塔保全隊",
+    npcQuote: "時計塔の狂った歯車を静めてくれたなら、秘蔵の欠片を譲ってやろうじゃないか。",
+    title: "大時計塔の鎮静化",
+    description: "ギアヘイムの隠しダンジョン『暴走時計塔の最上層』を踏破する。",
+    condition: { type: "clear_dungeon", spotId: "gearheim_hidden_clocktower", target: 1 },
+    rewards: { gold: 2100, contribExp: 230, shardCount: 2 }
+  },
+  {
+    id: "quest_gearheim_lv5_npc",
+    regionId: "gearheim",
+    requiredTownRank: 5,
+    npcName: "機関市長クルト",
+    npcTitle: "ギアヘイム評議会議長",
+    npcQuote: "都市の心臓は君たちによって守られた。この保護石を受け取り、零号炉の噂も確かめてくれ。",
+    title: "機工都市最高栄誉賞",
+    description: "ギアヘイム内のダンジョン・関所を3箇所踏破する。",
+    condition: { type: "region_dungeon_clear", regionId: "gearheim", target: 3 },
+    rewards: { gold: 2800, contribExp: 270, protectStone: 1 }
+  },
+
+  // === 4. 砂塵の皇国ザハール（街Lv.1〜5 ユニークNPC依頼） ===
   {
     id: "quest_zahar_recruit_celes",
     regionId: "zahar",
+    requiredTownRank: 1,
+    npcName: "機工士セレス",
+    npcTitle: "流浪の砲撃技師",
+    npcQuote: "砂漠の旅は香辛料がないと始まらないわ。3つ揃ったら、私が背中を守ってあげる！",
     title: "【仲間加入】砂塵の凄腕機工士セレス",
     description: "黄金香辛料を3個集めてギルドへ納品すると、砂漠を踏破中だった機工士『セレス』が4人目の仲間になる。",
     condition: { type: "material", materialId: "mat_desert_spice", target: 3 },
-    rewards: { gold: 1300, contribExp: 110, companionId: "ally_celes" }
+    rewards: { gold: 1300, contribExp: 115, companionId: "ally_celes" }
   },
+  {
+    id: "quest_zahar_lv2_npc",
+    regionId: "zahar",
+    requiredTownRank: 2,
+    npcName: "踊り子シャリー",
+    npcTitle: "オアシス酒場『月の雫』",
+    npcQuote: "陽炎の奥に揺らめく幻宮殿の噂、知ってる？ 確かめてきてくれたら謝礼を弾むわ。",
+    title: "幻宮殿の真偽調査",
+    description: "ザハールの隠しダンジョン『蜃気楼の幻宮殿』を踏破する。",
+    condition: { type: "clear_dungeon", spotId: "zahar_hidden_mirage_palace", target: 1 },
+    rewards: { gold: 1900, contribExp: 190 }
+  },
+  {
+    id: "quest_zahar_lv3_npc",
+    regionId: "zahar",
+    requiredTownRank: 3,
+    npcName: "大富豪ラシード",
+    npcTitle: "東方交易商会",
+    npcQuote: "商売は足と目利きだ。取引の腕が確かになったら、いい話を持ってこよう。",
+    title: "砂漠商会の信用取引",
+    description: "パーティ内の誰かの熟練度【交易術】を Rank 7 まで高める。",
+    condition: { type: "mastery_rank", masteryId: "trade_negotiation", target: 7 },
+    rewards: { gold: 2400, contribExp: 220 }
+  },
+  {
+    id: "quest_zahar_lv4_npc",
+    regionId: "zahar",
+    requiredTownRank: 4,
+    npcName: "考古学者ザイド",
+    npcTitle: "皇国遺跡調査隊",
+    npcQuote: "太陽王の黄金砂晶だ！ もし余りがあるなら研究のために譲ってはくれないか？",
+    title: "黄金砂晶の学術献上",
+    description: "ダンジョン限定素材『太陽王の黄金砂晶』を2個納品する。",
+    condition: { type: "material", materialId: "mat_dg_zahar_gold_sand", target: 2 },
+    rewards: { gold: 3200, contribExp: 250, shardCount: 2 }
+  },
+  {
+    id: "quest_zahar_lv5_npc",
+    regionId: "zahar",
+    requiredTownRank: 5,
+    npcName: "皇太女アミラ",
+    npcTitle: "ザハール砂塵皇室",
+    npcQuote: "そなたらの名は砂海を越えて響き渡っている。保護石を授けよう、さらなる秘境へ進め。",
+    title: "太陽皇室の感謝状",
+    description: "ザハール内のダンジョン・関所を3箇所踏破する。",
+    condition: { type: "region_dungeon_clear", regionId: "zahar", target: 3 },
+    rewards: { gold: 4200, contribExp: 290, protectStone: 1 }
+  },
+
+  // === 5. 氷結領ノルンヘイム（街Lv.1〜5 ユニークNPC依頼） ===
   {
     id: "quest_nornheim_dragon_scale",
     regionId: "nornheim",
+    requiredTownRank: 1,
+    npcName: "防具師ヘルガ",
+    npcTitle: "白銀砦の竜鱗工房",
+    npcQuote: "この吹雪を越えるには古氷竜の鱗が要るんだ。4枚揃えば極上の鎧を仕立てられるよ。",
     title: "古氷竜の鱗の献上",
     description: "極寒防具の試作に用いる古氷竜の鱗を4枚納品する。",
     condition: { type: "material", materialId: "mat_dragon_scale", target: 4 },
-    rewards: { gold: 2400, contribExp: 130 }
+    rewards: { gold: 2400, contribExp: 135 }
   },
+  {
+    id: "quest_nornheim_lv2_npc",
+    regionId: "nornheim",
+    requiredTownRank: 2,
+    npcName: "吟遊詩人スヴェン",
+    npcTitle: "凍土の語り部",
+    npcQuote: "英霊殿の戦乙女長に認められた者を、北方の歌に詠んでみたいものだな。",
+    title: "英霊殿の試練歌",
+    description: "ノルンヘイムの隠しダンジョン『凍土の英霊殿』を踏破する。",
+    condition: { type: "clear_dungeon", spotId: "nornheim_hidden_valhalla", target: 1 },
+    rewards: { gold: 3400, contribExp: 210 }
+  },
+  {
+    id: "quest_nornheim_lv3_npc",
+    regionId: "nornheim",
+    requiredTownRank: 3,
+    npcName: "狩人長フレイヤ",
+    npcTitle: "雪原斥候隊",
+    npcQuote: "吹雪の奥まで潜り抜けるには、迷宮の勘が物を言う。踏破の経験を積んでこい。",
+    title: "氷雪迷宮の踏破記録",
+    description: "パーティ内の誰かの熟練度【踏破学】を Rank 6 まで高める。",
+    condition: { type: "mastery_rank", masteryId: "expedition_lore", target: 6 },
+    rewards: { gold: 4200, contribExp: 240 }
+  },
+  {
+    id: "quest_nornheim_lv4_npc",
+    regionId: "nornheim",
+    requiredTownRank: 4,
+    npcName: "氷結晶匠トール",
+    npcTitle: "万年氷の研磨室",
+    npcQuote: "蒼氷竜の氷窟に眠る秘宝を乗り越えられるなら、俺の隠し欠片を譲ってやる。",
+    title: "蒼氷竜の氷窟制覇",
+    description: "ノルンヘイムの隠しダンジョン『蒼氷竜の氷窟』を踏破する。",
+    condition: { type: "clear_dungeon", spotId: "nornheim_hidden_cavern", target: 1 },
+    rewards: { gold: 5200, contribExp: 270, shardCount: 2 }
+  },
+  {
+    id: "quest_nornheim_lv5_npc",
+    regionId: "nornheim",
+    requiredTownRank: 5,
+    npcName: "砦主シグルド",
+    npcTitle: "白銀砦ノルンヘイム",
+    npcQuote: "氷の大地がこれほど静まり返ったのは初めてだ。保護石を受け取り、極光の頂へ挑め。",
+    title: "白銀砦の守護誓約",
+    description: "パーティ内の最高レベルを Lv.50 以上に到達させる。",
+    condition: { type: "party_level", target: 50 },
+    rewards: { gold: 6600, contribExp: 310, protectStone: 1 }
+  },
+
+  // === 6. 空中浮遊遺跡エテルナ（街Lv.1〜5 ユニークNPC依頼） ===
   {
     id: "quest_aeterna_astral_study",
     regionId: "aeterna",
+    requiredTownRank: 1,
+    npcName: "星読みソフィア",
+    npcTitle: "浮島天文台の観測官",
+    npcQuote: "星辰結晶の輝きを調べれば、この世界を巡る星環の秘密が分かるかもしれません。",
     title: "星辰結晶の解析依頼",
     description: "天空遺跡の星辰結晶を5個持ち帰り、世界の真理の解明に貢献する。",
     condition: { type: "material", materialId: "mat_astral_crystal", target: 5 },
     rewards: { gold: 5000, contribExp: 180 }
+  },
+  {
+    id: "quest_aeterna_lv2_npc",
+    regionId: "aeterna",
+    requiredTownRank: 2,
+    npcName: "守護霊エリン",
+    npcTitle: "虚空星見台の番人",
+    npcQuote: "虚空の星竜を鎮める力を示してください。星見の記録をあなた方へ託しましょう。",
+    title: "虚空星見台の試練",
+    description: "エテルナの隠しダンジョン『虚空の星見台』を踏破する。",
+    condition: { type: "clear_dungeon", spotId: "aeterna_hidden_observatory", target: 1 },
+    rewards: { gold: 7500, contribExp: 240 }
+  },
+  {
+    id: "quest_aeterna_lv3_npc",
+    regionId: "aeterna",
+    requiredTownRank: 3,
+    npcName: "古代機神オメガ",
+    npcTitle: "星辰回廊の記録者",
+    npcQuote: "【解析完了】星界ノ試練ヲ超エ、強敵討伐数ヲ証明セヨ。",
+    title: "星界討伐ログの提出",
+    description: "累計討伐数を300体に到達させる。",
+    condition: { type: "total_kills", target: 300 },
+    rewards: { gold: 9000, contribExp: 270 }
+  },
+  {
+    id: "quest_aeterna_lv4_npc",
+    regionId: "aeterna",
+    requiredTownRank: 4,
+    npcName: "錬星術師カノープス",
+    npcTitle: "天界星鍛工房",
+    npcQuote: "原初エーテルを2滴ほど託してくれたら、滅多に出回らぬ銘の欠片を贈ろう。",
+    title: "原初エーテルの蒐集",
+    description: "ダンジョン限定素材『星環の原初エーテル』を2個納品する。",
+    condition: { type: "material", materialId: "mat_dg_aeterna_ether", target: 2 },
+    rewards: { gold: 11000, contribExp: 300, shardCount: 2 }
+  },
+  {
+    id: "quest_aeterna_lv5_npc",
+    regionId: "aeterna",
+    requiredTownRank: 5,
+    npcName: "星環の預言者アルテア",
+    npcTitle: "星見の浮島エテルナ",
+    npcQuote: "旅の終着点さえも通過点に過ぎません。さらなる深淵の噂が、間もなく届きます。",
+    title: "星環超越者の証",
+    description: "エテルナの最奥『星環の玉座』を踏破する。",
+    condition: { type: "clear_dungeon", spotId: "aeterna_throne", target: 1 },
+    rewards: { gold: 14000, contribExp: 350, protectStone: 1 }
   }
 ];
 

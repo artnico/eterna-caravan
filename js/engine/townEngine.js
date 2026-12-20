@@ -5,6 +5,7 @@
 
 import { REGIONS, getRegionById } from "../../data/regions.js";
 import {
+  AFFIXES,
   EXTRA_OP_POOL,
   RARITY_META,
   NON_ELEMENTAL_WEAPON_CONFIG,
@@ -29,7 +30,7 @@ import {
   getPartyMasteryPassiveTotal
 } from "../../data/masteries.js";
 import { processActionTags } from "./growthEngine.js";
-import { addRegionContrib } from "./questEngine.js";
+import { addRegionContrib, getTownRankBonuses } from "./questEngine.js";
 import {
   createEquipmentInstance,
   rollAffixesForRegion,
@@ -96,11 +97,13 @@ export function findEquipmentRef(state, uid) {
  * @returns {{ rank: number, discountPct: number, breakCutPct: number }}
  */
 export function getPartySmithingBonuses(state) {
+  const townDiscount = getTownRankBonuses(state, state?.currentRegionId || "arcadia").smithDiscountPct || 0;
   if (!state?.party) {
-    return { rank: 0, discountPct: 0, breakCutPct: 0 };
+    return { rank: 0, discountPct: townDiscount, breakCutPct: 0 };
   }
   const rank = Math.max(0, ...state.party.map((c) => c.masteries?.smithing_alchemy?.rank || 0));
-  const discountPct = getPartyMasteryPassiveTotal(state, "smith_discount_pct", 35);
+  const masteryDiscount = getPartyMasteryPassiveTotal(state, "smith_discount_pct", 35);
+  const discountPct = Math.min(35, masteryDiscount + townDiscount);
   const breakCutPct = getPartyMasteryPassiveTotal(state, "overtune_break_cut_pct", 20);
   if (rank <= 0 && discountPct <= 0 && breakCutPct <= 0) {
     return { rank: 0, discountPct: 0, breakCutPct: 0 };
@@ -1268,6 +1271,17 @@ export function buyTownShopItem(state, shopItemId, regionId) {
       (state.inventory.materials[shopItem.materialId] || 0) + qty;
     const mat = getMaterialById(shopItem.materialId);
     msg = `🛍 【${mat ? mat.name : shopItem.materialId}】×${qty} を ${shopItem.price.toLocaleString()} G で仕入れた！`;
+  } else if (shopItem.type === "shard_pack") {
+    if (!state.inventory.affixShards) state.inventory.affixShards = {};
+    const count = shopItem.shardCount || 2;
+    const gainedNames = [];
+    for (let i = 0; i < count; i++) {
+      if (!Array.isArray(AFFIXES) || AFFIXES.length === 0) break;
+      const af = AFFIXES[Math.floor(Math.random() * AFFIXES.length)];
+      state.inventory.affixShards[af.id] = (state.inventory.affixShards[af.id] || 0) + 1;
+      gainedNames.push(`${af.name}の欠片`);
+    }
+    msg = `💠 『${shopItem.name}』から ${gainedNames.join("・")} を獲得した！`;
   } else if (shopItem.type === "mystery_box") {
     const townRank = state.regionContrib?.[regionId]?.rank || 1;
     const dropped = rollEquipmentDrop(regionId, shopItem.enemyLevel || 10, {

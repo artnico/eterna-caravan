@@ -90,6 +90,7 @@ export function createInitialState() {
       beluga: { rank: 1, exp: 0 }
     },
     townShopPurchases: {},
+    townMilestoneClaimed: {},
     settings: {
       autoBattleRunning: true,
       battleSpeed: 1,
@@ -225,6 +226,7 @@ function migrateState(state) {
       ...(state.regionContrib || {})
     },
     townShopPurchases: state.townShopPurchases ? { ...state.townShopPurchases } : {},
+    townMilestoneClaimed: state.townMilestoneClaimed ? { ...state.townMilestoneClaimed } : {},
     settings: mergedSettings,
     inventory: {
       equipment: Array.isArray(state.inventory?.equipment)

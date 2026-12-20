@@ -12,6 +12,35 @@ export const REGION_ORDER = [
 ];
 
 /**
+ * 街ランク（地域貢献度：最大Lv.10）の成長＆発展ボーナス設定
+ * Lv.1〜5：機能解放・ユニークNPC依頼フェーズ
+ * Lv.6〜10：やりこみ用の微量共通ボーナスフェーズ
+ * Lv.7（エテルナはLv.8）以上：各国『極秘境』の超低確率発見条件を解放
+ */
+export const TOWN_RANK_CONFIG = {
+  maxRank: 10,
+  featureUnlockMaxRank: 5,
+  bonusStartRank: 6,
+  perRankBonusFromLv6: {
+    goldGainPct: 3,      // Lv.6〜10: +3%/Lv（最大+15%）
+    expGainPct: 2,       // Lv.6〜10: +2%/Lv（最大+10%）
+    dropRatePct: 2,      // Lv.6〜10: +2%/Lv（最大+10%）
+    rarityUpPct: 5,      // Lv.6〜10: +5%/Lv（最大+25%）
+    smithDiscountPct: 2  // Lv.6〜10: -2%/Lv（最大-10%）
+  },
+  milestoneHints: {
+    1: "ギルド・鍛冶・初期クラフト＆ショップ解放",
+    2: "中級クラフト＆ショップ・街Lv.2ユニークNPC依頼解放",
+    3: "上級クラフト＆ショップ・街Lv.3ユニークNPC依頼解放",
+    4: "上位ショップ（銘の欠片袋・特注サブ武器）・街Lv.4ユニークNPC依頼解放",
+    5: "街Lv.5達成記念（星護の保護石×1）・Lv.5ショップ＆ユニークNPC依頼解放",
+    6: "やりこみ発展ボーナス開始（獲得G/EXP/ドロップ/レア度/工房割引が微量加算）",
+    7: "各国『極秘境』の超低確率発見条件を解放（エテルナはLv.8）",
+    10: "街ランク極致（やりこみ共通ボーナス最大）"
+  }
+};
+
+/**
  * 装備強化（+1〜+10 安全強化 / +11〜 上限なしオーバーチューン）のルール設定
  */
 export const ENHANCE_CONFIG = {
@@ -794,6 +823,146 @@ export const TOWN_SHOP_STOCK = [
     quantity: 1,
     price: 1100,
     requiredTownRank: 3,
+    stockPerCycle: 1
+  },
+
+  // === 街ランク Lv.4・Lv.5 解放上位ショップ（全6か国×各2品＝計12品） ===
+  {
+    id: "shop_arcadia_lv4_sub",
+    regionId: "arcadia",
+    name: "パリングダガー（特注副刃）",
+    description: "片手武器と組み合わせる副短剣。追撃・反撃の感覚を序盤から磨ける。",
+    type: "equipment",
+    baseItemId: "offdagger_parry",
+    price: 260,
+    requiredTownRank: 4,
+    stockPerCycle: 1
+  },
+  {
+    id: "shop_arcadia_lv5_protect",
+    regionId: "arcadia",
+    name: "星護の保護石（王都秘蔵）",
+    description: "オーバーチューン（+11以降）失敗時の装備破損を防ぐ希少結晶。",
+    type: "material",
+    materialId: "mat_protect_stone",
+    quantity: 1,
+    price: 900,
+    requiredTownRank: 5,
+    stockPerCycle: 1
+  },
+  {
+    id: "shop_beluga_lv4_shards",
+    regionId: "beluga",
+    name: "銘の欠片袋（海商蔵出）",
+    description: "ランダムなアフィックスの欠片を2個詰め合わせた海商人の特売袋。",
+    type: "shard_pack",
+    shardCount: 2,
+    price: 580,
+    requiredTownRank: 4,
+    stockPerCycle: 1
+  },
+  {
+    id: "shop_beluga_lv5_protect",
+    regionId: "beluga",
+    name: "星護の保護石（海門秘蔵）",
+    description: "オーバーチューン（+11以降）失敗時の装備破損を防ぐ希少結晶。",
+    type: "material",
+    materialId: "mat_protect_stone",
+    quantity: 1,
+    price: 1100,
+    requiredTownRank: 5,
+    stockPerCycle: 1
+  },
+  {
+    id: "shop_gearheim_lv4_sub",
+    regionId: "gearheim",
+    name: "電磁加速弾倉（特注弾倉）",
+    description: "魔導銃専用の高性能弾倉。防御貫通と連携威力を引き上げる。",
+    type: "equipment",
+    baseItemId: "mag_arc",
+    price: 1100,
+    requiredTownRank: 4,
+    stockPerCycle: 1
+  },
+  {
+    id: "shop_gearheim_lv5_protect",
+    regionId: "gearheim",
+    name: "星護の保護石（工房秘蔵）",
+    description: "オーバーチューン（+11以降）失敗時の装備破損を防ぐ希少結晶。",
+    type: "material",
+    materialId: "mat_protect_stone",
+    quantity: 1,
+    price: 1300,
+    requiredTownRank: 5,
+    stockPerCycle: 1
+  },
+  {
+    id: "shop_zahar_lv4_shards",
+    regionId: "zahar",
+    name: "銘の欠片袋（皇国蔵出）",
+    description: "ランダムなアフィックスの欠片を2個詰め合わせた砂漠隊商の特売袋。",
+    type: "shard_pack",
+    shardCount: 2,
+    price: 1450,
+    requiredTownRank: 4,
+    stockPerCycle: 1
+  },
+  {
+    id: "shop_zahar_lv5_protect",
+    regionId: "zahar",
+    name: "星護の保護石（皇国秘蔵）",
+    description: "オーバーチューン（+11以降）失敗時の装備破損を防ぐ希少結晶。",
+    type: "material",
+    materialId: "mat_protect_stone",
+    quantity: 1,
+    price: 1500,
+    requiredTownRank: 5,
+    stockPerCycle: 1
+  },
+  {
+    id: "shop_nornheim_lv4_sub",
+    regionId: "nornheim",
+    name: "氷晶の鋭矢筒（特注矢筒）",
+    description: "弓専用の高級矢筒。会心ダメージ・氷属性与ダメ・追撃率を高める。",
+    type: "equipment",
+    baseItemId: "quiver_frost",
+    price: 2400,
+    requiredTownRank: 4,
+    stockPerCycle: 1
+  },
+  {
+    id: "shop_nornheim_lv5_protect",
+    regionId: "nornheim",
+    name: "星護の保護石（白銀砦秘蔵）",
+    description: "オーバーチューン（+11以降）失敗時の装備破損を防ぐ希少結晶。",
+    type: "material",
+    materialId: "mat_protect_stone",
+    quantity: 1,
+    price: 1700,
+    requiredTownRank: 5,
+    stockPerCycle: 1
+  },
+  {
+    id: "shop_aeterna_lv4_shards",
+    regionId: "aeterna",
+    name: "銘の欠片袋（星辰蔵出）",
+    description: "ランダムなアフィックスの欠片を3個詰め合わせた星見の特売袋。",
+    type: "shard_pack",
+    shardCount: 3,
+    price: 3400,
+    requiredTownRank: 4,
+    stockPerCycle: 1
+  },
+  {
+    id: "shop_aeterna_lv5_protect",
+    regionId: "aeterna",
+    name: "星護の保護石（星辰秘蔵）",
+    description: "オーバーチューン（+11以降）失敗時の装備破損を防ぐ希少結晶。",
+    type: "material",
+    materialId: "mat_protect_stone",
+    quantity: 1,
+    price: 2000,
+    requiredTownRank: 5,
     stockPerCycle: 1
   }
 ];

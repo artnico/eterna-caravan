@@ -21,12 +21,17 @@ import {
   getAffixById
 } from "../../data/items.js";
 import {
+  TOWN_RANK_CONFIG,
   ENHANCE_CONFIG,
   SHARD_IMPRINT_CONFIG,
   getCraftRecipesByRegion,
   getTownShopByRegion
 } from "../../data/town.js";
-import { getRequiredContribExp, getQuestProgress } from "../engine/questEngine.js";
+import {
+  getRequiredContribExp,
+  getTownRankBonuses,
+  getQuestProgress
+} from "../engine/questEngine.js";
 import {
   findEquipmentRef,
   getPartySmithingBonuses,
@@ -131,11 +136,17 @@ function collectForgeTargets(state) {
  */
 function renderGuildSubTab(state, region) {
   const regionQuests = GUILD_QUESTS.filter((q) => q.regionId === region.id);
+  const decoratedQuests = regionQuests.map((q) => ({ q, prog: getQuestProgress(state, q) }));
+  decoratedQuests.sort((a, b) => {
+    const order = (p) => (p.claimable ? 0 : !p.locked && !p.completed ? 1 : p.locked ? 2 : 3);
+    const diff = order(a.prog) - order(b.prog);
+    return diff !== 0 ? diff : (a.q.requiredTownRank || 1) - (b.q.requiredTownRank || 1);
+  });
+
   const questsHtml =
-    regionQuests.length > 0
-      ? regionQuests
-          .map((q) => {
-            const prog = getQuestProgress(state, q);
+    decoratedQuests.length > 0
+      ? decoratedQuests
+          .map(({ q, prog }) => {
             const pct = Math.min(100, Math.floor((prog.current / prog.target) * 100));
             const companion = q.rewards?.companionId
               ? getCompanionById(q.rewards.companionId)
@@ -145,10 +156,18 @@ function renderGuildSubTab(state, region) {
             if (companion) {
               rewardText += ` / 仲間【${companion.name}】加入`;
             }
+            if (q.rewards?.shardCount > 0) {
+              rewardText += ` / 💠銘の欠片×${q.rewards.shardCount}`;
+            }
+            if (q.rewards?.protectStone > 0) {
+              rewardText += ` / 🛡星護の保護石×${q.rewards.protectStone}`;
+            }
 
             let actionHtml = "";
             if (prog.completed) {
               actionHtml = `<span class="badge badge-subtle">達成済</span>`;
+            } else if (prog.locked) {
+              actionHtml = `<span class="badge badge-paused">🔒 街Lv.${prog.requiredTownRank}</span>`;
             } else if (prog.claimable) {
               actionHtml = `<button type="button" class="btn btn-small btn-primary btn-claim-quest" data-quest-id="${q.id}">
                 ${companion ? `報告して${companion.name}を迎える` : "報告して報酬受取"}
@@ -157,17 +176,33 @@ function renderGuildSubTab(state, region) {
               actionHtml = `<span class="badge badge-subtle">進行中</span>`;
             }
 
+            const npcLineHtml = q.npcName
+              ? `<div class="hint-text" style="margin:2px 0 4px;">🗣 <strong>${q.npcName}</strong>${
+                  q.npcTitle ? `（${q.npcTitle}）` : ""
+                }</div>`
+              : "";
+            const npcQuoteHtml =
+              q.npcQuote && !prog.completed
+                ? `<div class="hint-text" style="margin:2px 0 4px;font-style:italic;">「${q.npcQuote}」</div>`
+                : "";
+
             return `
               <div class="quest-card ${prog.completed ? "quest-done" : ""}">
                 <div class="section-header-row">
                   <strong>${q.title}</strong>
                   ${actionHtml}
                 </div>
+                ${npcLineHtml}
+                ${npcQuoteHtml}
                 <p class="skill-desc">${q.description}</p>
-                <div class="bar-wrap bar-compact" style="margin-top:6px;">
-                  <div class="bar-label"><span>進捗</span><span>${prog.current} / ${prog.target}</span></div>
-                  <div class="bar-track bar-track-sm"><div class="bar-fill bar-ct" style="width:${pct}%"></div></div>
-                </div>
+                ${
+                  prog.locked
+                    ? `<div class="hint-text" style="margin-top:4px;">街ランクを Lv.${prog.requiredTownRank} まで上げると受注できます。</div>`
+                    : `<div class="bar-wrap bar-compact" style="margin-top:6px;">
+                        <div class="bar-label"><span>進捗</span><span>${prog.current} / ${prog.target}</span></div>
+                        <div class="bar-track bar-track-sm"><div class="bar-fill bar-ct" style="width:${pct}%"></div></div>
+                      </div>`
+                }
                 <div class="mastery-bonus">${rewardText}</div>
               </div>
             `;
@@ -699,10 +734,27 @@ function renderMarketSubTab(state, region) {
  */
 export function renderTownView(container, state, handlers = {}) {
   const region = getRegionById(state.currentRegionId) || REGIONS[0];
+  const maxTownRank = TOWN_RANK_CONFIG.maxRank || 10;
   const contrib = state.regionContrib?.[region.id] || { rank: 1, exp: 0 };
   const reqContrib = getRequiredContribExp(contrib.rank);
   const contribPct =
-    contrib.rank >= 5 ? 100 : Math.min(100, Math.floor((contrib.exp / reqContrib) * 100));
+    contrib.rank >= maxTownRank ? 100 : Math.min(100, Math.floor((contrib.exp / reqContrib) * 100));
+  const townBonus = getTownRankBonuses(state, region.id);
+  const secretReqRank = region.id === "aeterna" ? 8 : 7;
+  const nextMilestoneRank = Object.keys(TOWN_RANK_CONFIG.milestoneHints || {})
+    .map(Number)
+    .sort((a, b) => a - b)
+    .find((lv) => lv > contrib.rank);
+  const townBonusHtml =
+    contrib.rank >= TOWN_RANK_CONFIG.bonusStartRank
+      ? `<div class="hint-text" style="margin:4px 0 6px;">🏛 発展ボーナス：獲得G+${townBonus.goldGainPct}% / EXP+${townBonus.expGainPct}% / ドロップ+${townBonus.dropRatePct}% / レア度+${townBonus.rarityUpPct}% / 工房割引-${townBonus.smithDiscountPct}%${
+          contrib.rank >= secretReqRank ? " ／ ✨極秘境発見条件クリア" : ` ／ 極秘境はLv.${secretReqRank}`
+        }</div>`
+      : `<div class="hint-text" style="margin:4px 0 6px;">🏛 機能解放フェーズ（Lv.6〜微量共通ボーナス／Lv.${secretReqRank}で極秘境発見解放）${
+          nextMilestoneRank
+            ? `<br>次Lv.${nextMilestoneRank}：${TOWN_RANK_CONFIG.milestoneHints[nextMilestoneRank]}`
+            : ""
+        }</div>`;
 
   const subTabs = [
     { id: "guild", label: "📜 ギルド" },
@@ -741,16 +793,17 @@ export function renderTownView(container, state, handlers = {}) {
             <div class="spot-region-label">${region.name}</div>
             <h2>${region.town_name}</h2>
           </div>
-          <span class="badge">街ランク Lv.${contrib.rank}</span>
+          <span class="badge">街ランク Lv.${contrib.rank} / ${maxTownRank}</span>
         </div>
         <p class="spot-desc">${region.description}</p>
         <div class="bar-wrap bar-compact">
           <div class="bar-label">
             <span>地域貢献度</span>
-            <span>${contrib.rank >= 5 ? "MAX" : `${contrib.exp} / ${reqContrib}`}</span>
+            <span>${contrib.rank >= maxTownRank ? "MAX" : `${contrib.exp} / ${reqContrib}`}</span>
           </div>
           <div class="bar-track bar-track-sm"><div class="bar-fill bar-exp" style="width:${contribPct}%"></div></div>
         </div>
+        ${townBonusHtml}
         <div class="town-subtabs">${subTabsHtml}</div>
       </section>
 
@@ -1003,6 +1056,21 @@ export function renderWorldMapView(container, state, handlers = {}) {
         const isNew = newSpots.includes(spot.id);
 
         if (!isUnlocked) {
+          if (spot.is_secret_realm) {
+            const rRank = state.regionContrib?.[region.id]?.rank || 1;
+            const reqR = spot.required_town_rank || 7;
+            const ready = rRank >= reqR;
+            return `
+              <div class="map-spot map-locked">
+                <span>${
+                  ready
+                    ? `✨ ？？？［未発見の極秘境（${spot.type === "field" ? "自動周回" : "手動探索"}・超低確率）］`
+                    : `🔒 ？？？［極秘境：街ランク Lv.${reqR} 以上で発見可能］`
+                }</span>
+                <span class="badge badge-subtle">${ready ? "探索可" : `街Lv.${reqR}`}</span>
+              </div>
+            `;
+          }
           return `
             <div class="map-spot map-locked">
               <span>？？？［未発見の${spot.type === "hidden_dungeon" ? "隠しダンジョン" : "スポット"}］</span>
@@ -1013,9 +1081,11 @@ export function renderWorldMapView(container, state, handlers = {}) {
 
         const typeLabel =
           spot.type === "field"
-            ? "自動周回狩場"
+            ? spot.is_secret_realm
+              ? "極秘境（自動周回狩場）"
+              : "自動周回狩場"
             : spot.type === "hidden_dungeon"
-            ? `隠しダンジョン（${spot.steps || 5}層）`
+            ? `${spot.is_secret_realm ? "極秘境ダンジョン" : "隠しダンジョン"}（${spot.steps || 5}層）`
             : `国境関所（${spot.steps || 4}層）`;
 
         let actionHtml = `<span class="badge badge-subtle">解放済</span>`;
@@ -1038,6 +1108,7 @@ export function renderWorldMapView(container, state, handlers = {}) {
           <div class="map-spot ${isCurrent ? "map-current" : ""}">
             <div>
               <strong>${spot.name}</strong>
+              ${spot.is_secret_realm ? `<span class="badge badge-unique">✨極秘境</span>` : ""}
               ${isNew ? `<span class="badge badge-new">NEW!</span>` : ""}
               <div class="hint-text">${typeLabel}（推奨 Lv.${spot.recommended_lv}）</div>
               ${dropHintHtml}

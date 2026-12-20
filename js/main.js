@@ -469,15 +469,29 @@ const settingsHandlers = {
   },
   onDebugDiscoverDungeon: () => {
     if (!battleEngine) return "エンジン未起動";
+    const curRegion = REGIONS.find((r) => r.id === state.currentRegionId) || REGIONS[0];
+    const unlockedSet = new Set(state.unlockedSpots || []);
+    const candidates = (curRegion?.spots || []).filter(
+      (s) => !s.unlocked_by_default && !unlockedSet.has(s.id)
+    );
+    const nextSpot =
+      candidates.find((s) => !s.is_secret_realm) ||
+      candidates[0] ||
+      null;
+    if (!nextSpot) {
+      return `『${curRegion?.name || "現在地域"}』の隠し・極秘境スポットはすべて発見済みです。`;
+    }
     const unlocked = battleEngine.unlockHiddenSpot(
-      "arcadia_hidden_chapel",
-      "街道の茂みの奥に、古びた石段への脇道を発見した！"
+      nextSpot.id,
+      nextSpot.is_secret_realm
+        ? `✨ デバッグ発見：極秘境『${nextSpot.name}』が解放された！`
+        : `『${nextSpot.name}』への秘密の道を発見した！`
     );
     renderCurrentTab(battleEngine.getSnapshot());
     refreshSettingsModal();
     return unlocked
-      ? "『忘れられた地下礼拝堂』を発見しました！マップから突入できます。"
-      : "『忘れられた地下礼拝堂』はすでに発見済みです。";
+      ? `『${nextSpot.name}』を発見しました！マップから突入・移動できます。`
+      : `『${nextSpot.name}』はすでに発見済みです。`;
   },
   onDebugUnlockAllRegions: () => {
     const regionSet = new Set(state.unlockedRegions || []);

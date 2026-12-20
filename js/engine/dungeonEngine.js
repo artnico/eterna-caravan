@@ -19,6 +19,7 @@ import {
 } from "../state.js";
 import { processActionTags } from "./growthEngine.js";
 import { createEquipmentInstance, rollEquipmentDrop } from "./lootEngine.js";
+import { addRegionContrib } from "./questEngine.js";
 
 /**
  * 配列をシャッフルしたコピーを返す
@@ -591,6 +592,9 @@ export class DungeonEngine {
         }
 
         this._recordBonusNote(`仕掛け突破：${notes.join(" / ")}`);
+        if (this.region?.id) {
+          addRegionContrib(this.state, this.region.id, 3);
+        }
         for (const char of this.state.party) {
           processActionTags(
             this.state,
@@ -766,6 +770,9 @@ export class DungeonEngine {
         appendBattleLog(this.state, msg, "special");
         this._recordBonusNote(`強敵撃破：${eliteNotes.join(" / ")}`);
       }
+      if (this.region?.id) {
+        addRegionContrib(this.state, this.region.id, 5);
+      }
     }
 
     this.currentStep += 1;
@@ -788,6 +795,11 @@ export class DungeonEngine {
       processActionTags(this.state, char, ["adventure:dungeon", "adventure:explore"], 3);
     }
     const firstTime = !(this.state.clearedDungeons || []).includes(spot.id);
+    const contribGain = firstTime ? (isHidden ? 55 : 40) : isHidden ? 30 : 20;
+    if (this.region?.id) {
+      addRegionContrib(this.state, this.region.id, contribGain);
+      this._recordBonusNote(`地域貢献度：+${contribGain}`);
+    }
 
     if (firstTime) {
       if (!Array.isArray(this.state.clearedDungeons)) {

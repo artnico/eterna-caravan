@@ -4,20 +4,44 @@
 
 import { getQuestById, getCompanionById, getRegionById } from "../../data/regions.js";
 import { getJobById } from "../../data/jobs.js";
+import { AFFIXES } from "../../data/items.js";
+import { TOWN_RANK_CONFIG } from "../../data/town.js";
 import { appendBattleLog, buildStarterEquipInstance, saveState } from "../state.js";
 import { processActionTags } from "./growthEngine.js";
 
 /**
- * 街ランクアップに必要な地域貢献度EXP
+ * 街ランクアップに必要な地域貢献度EXP（緩やかやりこみカーブ）
  * @param {number} rank
  * @returns {number}
  */
 export function getRequiredContribExp(rank) {
-  return 50 * rank;
+  return Math.floor(70 + Math.pow(rank, 1.6) * 55);
 }
 
 /**
- * 指定リージョンの地域貢献度を加算し、街ランク（最大Lv.5）の上昇を判定する
+ * 滞在国の街ランク（Lv.6〜10）に基づく共通発展ボーナスを返す
+ * @param {object|null} state
+ * @param {string} regionId
+ * @returns {{ rank: number, bonusSteps: number, goldGainPct: number, expGainPct: number, dropRatePct: number, rarityUpPct: number, smithDiscountPct: number }}
+ */
+export function getTownRankBonuses(state, regionId) {
+  const rank = state?.regionContrib?.[regionId]?.rank || 1;
+  const maxBonusSteps = TOWN_RANK_CONFIG.maxRank - TOWN_RANK_CONFIG.featureUnlockMaxRank;
+  const bonusSteps = Math.max(0, Math.min(maxBonusSteps, rank - TOWN_RANK_CONFIG.featureUnlockMaxRank));
+  const per = TOWN_RANK_CONFIG.perRankBonusFromLv6;
+  return {
+    rank,
+    bonusSteps,
+    goldGainPct: bonusSteps * per.goldGainPct,
+    expGainPct: bonusSteps * per.expGainPct,
+    dropRatePct: bonusSteps * per.dropRatePct,
+    rarityUpPct: bonusSteps * per.rarityUpPct,
+    smithDiscountPct: bonusSteps * per.smithDiscountPct
+  };
+}
+
+/**
+ * 指定リージョンの地域貢献度を加算し、街ランク（最大Lv.10）の上昇・節目報酬を判定する
  * @param {object} state
  * @param {string} regionId
  * @param {number} expAmount
@@ -30,30 +54,64 @@ export function addRegionContrib(state, regionId, expAmount) {
     state.regionContrib[regionId] = { rank: 1, exp: 0 };
   }
 
+  const maxRank = TOWN_RANK_CONFIG.maxRank || 10;
   const contrib = state.regionContrib[regionId];
-  if (contrib.rank >= 5) return;
+  if (contrib.rank >= maxRank) return;
 
   contrib.exp += expAmount;
   const region = getRegionById(regionId);
-  while (contrib.rank < 5 && contrib.exp >= getRequiredContribExp(contrib.rank)) {
+  const townName = region ? region.town_name : regionId;
+  const secretReqRank = regionId === "aeterna" ? 8 : 7;
+
+  while (contrib.rank < maxRank && contrib.exp >= getRequiredContribExp(contrib.rank)) {
     contrib.exp -= getRequiredContribExp(contrib.rank);
     contrib.rank += 1;
     appendBattleLog(
       state,
-      `⚑ 【${region ? region.town_name : regionId}】の街ランクが Lv.${contrib.rank} に上がった！`,
+      `⚑ 【${townName}】の街ランクが Lv.${contrib.rank} に上がった！`,
       "levelup"
     );
+
+    if (contrib.rank === 5) {
+      if (!state.townMilestoneClaimed) state.townMilestoneClaimed = {};
+      const mKey = `${regionId}_lv5`;
+      if (!state.townMilestoneClaimed[mKey]) {
+        state.townMilestoneClaimed[mKey] = true;
+        if (!state.inventory) {
+          state.inventory = { equipment: [], materials: {}, affixShards: {}, keyItems: [] };
+        }
+        if (!state.inventory.materials) state.inventory.materials = {};
+        state.inventory.materials.mat_protect_stone =
+          (state.inventory.materials.mat_protect_stone || 0) + 1;
+        appendBattleLog(
+          state,
+          `🛡【${townName} Lv.5 記念】希少アイテム【星護の保護石】×1 を授与された！`,
+          "loot"
+        );
+      }
+    }
+
+    if (contrib.rank === secretReqRank) {
+      appendBattleLog(
+        state,
+        `✨【${townName}】街の発展により『極秘境』の噂が立った！（探索中に超低確率で発見可能）`,
+        "discovery"
+      );
+    }
   }
 }
 
 /**
- * ギルド依頼の現在進捗を返す
+ * ギルド依頼の現在進捗を返す（街ランク解放条件・全6種達成条件に対応）
  * @param {object} state
  * @param {object} quest
- * @returns {{ current: number, target: number, completed: boolean, claimable: boolean }}
+ * @returns {{ current: number, target: number, completed: boolean, locked: boolean, requiredTownRank: number, claimable: boolean }}
  */
 export function getQuestProgress(state, quest) {
   const completed = (state.completedQuests || []).includes(quest.id);
+  const reqRank = quest.requiredTownRank || 1;
+  const townRank = state.regionContrib?.[quest.regionId]?.rank || 1;
+  const locked = !completed && townRank < reqRank;
   const cond = quest.condition || {};
   let current = 0;
   const target = cond.target || 1;
@@ -62,13 +120,30 @@ export function getQuestProgress(state, quest) {
     current = state.totalKills || 0;
   } else if (cond.type === "material") {
     current = state.inventory?.materials?.[cond.materialId] || 0;
+  } else if (cond.type === "clear_dungeon") {
+    current = (state.clearedDungeons || []).includes(cond.spotId) ? 1 : 0;
+  } else if (cond.type === "region_dungeon_clear") {
+    const region = getRegionById(cond.regionId || quest.regionId);
+    const cleared = state.clearedDungeons || [];
+    current = (region?.spots || []).filter(
+      (s) => s.type !== "field" && cleared.includes(s.id)
+    ).length;
+  } else if (cond.type === "mastery_rank") {
+    current = Math.max(
+      0,
+      ...(state.party || []).map((c) => c.masteries?.[cond.masteryId]?.rank || 0)
+    );
+  } else if (cond.type === "party_level") {
+    current = Math.max(1, ...(state.party || []).map((c) => c.level || 1));
   }
 
   return {
     current: completed ? target : Math.min(current, target),
     target,
     completed,
-    claimable: !completed && current >= target
+    locked,
+    requiredTownRank: reqRank,
+    claimable: !completed && !locked && current >= target
   };
 }
 
@@ -149,6 +224,12 @@ export function claimQuestReward(state, questId) {
   if (prog.completed) {
     return { ok: false, message: "すでに報告済みの依頼です。" };
   }
+  if (prog.locked) {
+    return {
+      ok: false,
+      message: `この依頼は街ランク Lv.${prog.requiredTownRank} で解放されます。`
+    };
+  }
   if (!prog.claimable) {
     return { ok: false, message: "まだ達成条件を満たしていません。" };
   }
@@ -183,6 +264,27 @@ export function claimQuestReward(state, questId) {
     }
   }
 
+  const bonusNotes = [];
+  if (rewards.shardCount > 0 && AFFIXES.length > 0) {
+    if (!state.inventory) {
+      state.inventory = { equipment: [], materials: {}, affixShards: {}, keyItems: [] };
+    }
+    if (!state.inventory.affixShards) state.inventory.affixShards = {};
+    const af = AFFIXES[Math.floor(Math.random() * AFFIXES.length)];
+    state.inventory.affixShards[af.id] =
+      (state.inventory.affixShards[af.id] || 0) + rewards.shardCount;
+    bonusNotes.push(`💠${af.name}の欠片×${rewards.shardCount}`);
+  }
+  if (rewards.protectStone > 0) {
+    if (!state.inventory) {
+      state.inventory = { equipment: [], materials: {}, affixShards: {}, keyItems: [] };
+    }
+    if (!state.inventory.materials) state.inventory.materials = {};
+    state.inventory.materials.mat_protect_stone =
+      (state.inventory.materials.mat_protect_stone || 0) + rewards.protectStone;
+    bonusNotes.push(`🛡星護の保護石×${rewards.protectStone}`);
+  }
+
   let joinedCompanion = null;
   if (rewards.companionId) {
     const alreadyInParty = state.party.some((m) => m.id === rewards.companionId);
@@ -200,7 +302,8 @@ export function claimQuestReward(state, questId) {
     }
   }
 
-  const summary = `ギルド依頼『${quest.title}』を達成！ +${rewards.gold || 0} G`;
+  const extraStr = bonusNotes.length > 0 ? ` / ${bonusNotes.join(" / ")}` : "";
+  const summary = `ギルド依頼『${quest.title}』を達成！ +${rewards.gold || 0} G${extraStr}`;
   for (const char of state.party) {
     processActionTags(state, char, ["adventure:trade"], 1);
   }

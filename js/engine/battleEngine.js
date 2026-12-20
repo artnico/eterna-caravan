@@ -70,7 +70,7 @@ import {
   grantSkillExp
 } from "./growthEngine.js";
 import { processBattleLoot, rollEquipmentDrop } from "./lootEngine.js";
-import { addRegionContrib } from "./questEngine.js";
+import { addRegionContrib, getTownRankBonuses } from "./questEngine.js";
 
 export class BattleEngine {
   /**
@@ -2959,8 +2959,9 @@ export class BattleEngine {
 
     const charStats = calculateCharacterStats(char);
     const blessingExpPct = this._getActiveBlessingEffects().expGainPct || 0;
+    const townExpPct = getTownRankBonuses(this.state, this.state.currentRegionId || "arcadia").expGainPct || 0;
     const expGainMult =
-      1 + Math.min(100, charStats.expGainPct || 0) / 100 + blessingExpPct / 100;
+      1 + Math.min(100, charStats.expGainPct || 0) / 100 + blessingExpPct / 100 + townExpPct / 100;
     const finalExp = Math.max(1, Math.round(rawExp * partyExpMult * lvDiffMult * expGainMult));
     char.exp += finalExp;
 
@@ -3000,21 +3001,24 @@ export class BattleEngine {
     }
     const avgEnemyLv = this.enemies.length > 0 ? lvSum / this.enemies.length : 1;
 
+    const currentRegionId = this.state.currentRegionId || "arcadia";
+    const townBonus = getTownRankBonuses(this.state, currentRegionId);
     const blessing = this._getActiveBlessingEffects();
     const partyGoldGainPct = Math.min(
       100,
       this.state.party.reduce((sum, c) => sum + (calculateCharacterStats(c).goldGainPct || 0), 0)
     );
     gainedGold = Math.round(
-      gainedGold * (1 + (partyGoldGainPct + (blessing.goldGainPct || 0)) / 100)
+      gainedGold *
+        (1 + (partyGoldGainPct + (blessing.goldGainPct || 0) + townBonus.goldGainPct) / 100)
     );
 
     this.state.totalKills += this.enemies.length;
     this.state.gold += gainedGold;
 
-    let totalDropBonus = blessing.dropRatePct || 0;
+    let totalDropBonus = (blessing.dropRatePct || 0) + townBonus.dropRatePct;
     let totalRareMatBonus = blessing.rareMaterialPct || 0;
-    let totalRarityUp = blessing.rarityUpPct || 0;
+    let totalRarityUp = (blessing.rarityUpPct || 0) + townBonus.rarityUpPct;
     let heroExp = gainedExp;
     for (let i = 0; i < this.state.party.length; i++) {
       const char = this.state.party[i];
@@ -3037,7 +3041,8 @@ export class BattleEngine {
       "win"
     );
 
-    addRegionContrib(this.state, this.state.currentRegionId || "arcadia", 3);
+    const rareKillCount = this.enemies.filter((e) => e.isRare).length;
+    addRegionContrib(this.state, currentRegionId, 1 + rareKillCount * 8);
 
     const spot =
       this.mode === "dungeon"
@@ -3170,8 +3175,12 @@ export class BattleEngine {
    */
   _checkDiscoveryDrops(spot) {
     if (!spot || !Array.isArray(spot.discovery_drops)) return;
+    const regionRank = this.state.regionContrib?.[this.state.currentRegionId || "arcadia"]?.rank || 1;
     for (const drop of spot.discovery_drops) {
       if ((this.state.unlockedSpots || []).includes(drop.target_spot_id)) {
+        continue;
+      }
+      if (drop.required_town_rank && regionRank < drop.required_town_rank) {
         continue;
       }
       const bonusMasteryId = drop.bonus_mastery;
@@ -3181,10 +3190,15 @@ export class BattleEngine {
       const expLoreSpotBonus =
         getPartyMasteryPassiveTotal(this.state, "hidden_spot_rate", 15) / 100;
       const lensBonus = isRelicActive(this.state, "relic_discovery_lens") ? 0.025 : 0;
-      const chance = Math.min(
-        0.25,
-        (drop.base_chance || 0.015) + maxRank * 0.002 + expLoreSpotBonus + lensBonus
-      );
+      const chance = drop.is_secret_realm
+        ? Math.min(
+            0.035,
+            (drop.base_chance || 0.005) + maxRank * 0.0005 + expLoreSpotBonus * 0.25 + lensBonus * 0.3
+          )
+        : Math.min(
+            0.25,
+            (drop.base_chance || 0.015) + maxRank * 0.002 + expLoreSpotBonus + lensBonus
+          );
       if (Math.random() < chance) {
         this.unlockHiddenSpot(drop.target_spot_id, drop.message);
         break;

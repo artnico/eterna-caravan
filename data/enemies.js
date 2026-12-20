@@ -1148,6 +1148,68 @@ export const ENEMIES = [
     skills: ["skill_enemy_dark_bolt", "skill_enemy_shock_sting"]
   },
 
+  // === 極秘境ダンジョン用エンドコンテンツボス（全3体） ===
+  {
+    id: "boss_abyssal_leviathan",
+    name: "深淵海竜リヴァイアサン",
+    level: 32,
+    is_boss: true,
+    element: "water",
+    weaknesses: ["thunder", "earth"],
+    resistances: ["water", "ice"],
+    description: "深淵海溝の竜宮跡に潜む巨大海竜。凄まじい大渦潮と氷撃で挑戦者を呑み込む。",
+    stats: { HP: 5400, MP: 150, ATK: 210, DEF: 150, MATK: 220, MDEF: 145, SPD: 30, TEC: 30 },
+    charge_interval: 3,
+    charge_skill_id: "skill_boss_kraken_maelstrom",
+    charge_warning: "深淵海竜リヴァイアサンが海流を渦巻かせ、『深海大渦潮』を呼び寄せている…！",
+    exp: 950,
+    gold: 920,
+    equip_drop_rate: 1.0,
+    preferred_drops: { weapon_types: ["spear", "wand", "dagger"], slots: ["accessory_a", "sub_weapon"], label: "槍・ワンド・短剣・サブ", weightRatio: 0.6 },
+    material_drops: [{ material_id: "mat_dg_beluga_coral", chance: 1.0 }],
+    skills: ["skill_enemy_water_jet", "skill_enemy_ice_shard"]
+  },
+  {
+    id: "boss_mirage_emperor",
+    name: "永劫蜃気楼の黄金帝",
+    level: 52,
+    is_boss: true,
+    element: "fire",
+    weaknesses: ["water", "ice"],
+    resistances: ["fire", "earth"],
+    description: "永劫蜃気楼の黄金宮に君臨する幻影の皇帝。灼熱の業火と砂嵐の連撃を放つ。",
+    stats: { HP: 15200, MP: 220, ATK: 435, DEF: 305, MATK: 455, MDEF: 295, SPD: 43, TEC: 44 },
+    charge_interval: 3,
+    charge_skill_id: "skill_boss_solar_eclipse",
+    charge_warning: "永劫蜃気楼の黄金帝が太陽輪を翳し、『日蝕の砂塵衝』の気配が満ちていく…！",
+    exp: 2650,
+    gold: 2500,
+    equip_drop_rate: 1.0,
+    preferred_drops: { weapon_types: ["sword", "bow", "gun"], slots: ["body", "head"], label: "剣・弓・銃・防具", weightRatio: 0.6 },
+    material_drops: [{ material_id: "mat_dg_zahar_gold_sand", chance: 1.0 }],
+    skills: ["skill_enemy_fire_breath", "skill_enemy_sand_storm"]
+  },
+  {
+    id: "boss_origin_astral",
+    name: "原初星環の超越者",
+    level: 75,
+    is_boss: true,
+    element: "holy",
+    weaknesses: ["dark"],
+    resistances: ["holy", "fire", "ice", "thunder"],
+    description: "原初星環の深淵に佇む最上位の存在。極限まで鍛え上げたパーティのみが挑みうる究極の試練。",
+    stats: { HP: 36000, MP: 320, ATK: 720, DEF: 480, MATK: 740, MDEF: 465, SPD: 54, TEC: 58 },
+    charge_interval: 3,
+    charge_skill_id: "skill_boss_eternal_collapse",
+    charge_warning: "原初星環の超越者が創世の星陣を展開し、『星環崩壊』が迫っている…！",
+    exp: 7200,
+    gold: 6800,
+    equip_drop_rate: 1.0,
+    preferred_drops: { weapon_types: ["greatsword", "staff", "spear"], slots: ["sub_weapon", "accessory_b"], label: "大剣・杖・槍・サブ", weightRatio: 0.6 },
+    material_drops: [{ material_id: "mat_dg_aeterna_ether", chance: 1.0 }],
+    skills: ["skill_enemy_dark_bolt", "skill_enemy_shock_sting", "skill_enemy_wind_cutter"]
+  },
+
   // === はぐれモンスター（レア敵枠：スポット推奨Lvに合わせてスケーリング出現） ===
   {
     id: "rare_metal_slime",
