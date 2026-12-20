@@ -14,6 +14,7 @@ import {
   getMaterialById
 } from "../../data/items.js";
 import {
+  MASTERIES,
   getMasteryById,
   computeMasteryPassiveValue,
   getPartyMasteryPassiveTotal
@@ -28,6 +29,12 @@ import {
 import {
   ADVENTURE_EXPLORE_EVENTS,
   COMBAT_TRAINING_EVENTS,
+  WEAPON_ELEMENT_TRAINING_TEXTS,
+  PARTY_COOP_EVENTS,
+  REGION_PARTY_BANTER,
+  PAIR_SPARRING_TEMPLATES,
+  PAIR_TACTICS_TEMPLATES,
+  MENTOR_TRAINING_TEMPLATES,
   ENCOUNTER_PRELUDES,
   SPECIAL_EXPLORE_RATES,
   CHAIN_EXPLORE_EVENTS,
@@ -51,7 +58,12 @@ import {
   appendBattleLog,
   saveState
 } from "../state.js";
-import { processActionTags, grantJobExp, grantSkillExp } from "./growthEngine.js";
+import {
+  processActionTags,
+  grantMasteryExpById,
+  grantJobExp,
+  grantSkillExp
+} from "./growthEngine.js";
 import { processBattleLoot, rollEquipmentDrop } from "./lootEngine.js";
 import { addRegionContrib } from "./questEngine.js";
 
@@ -686,21 +698,144 @@ export class BattleEngine {
   /**
    * 熟練度上昇結果をコンパクトな表示用サマリ文字列へ整形する
    * @param {Array<object>} gainedList
+   * @param {{ isPartyAll?: boolean, isRareBonus?: boolean, sharedMasteryName?: string, perCharEntries?: Array<{ charName: string, items: Array<object> }> }} [options={}]
    * @returns {string}
    */
-  _formatMasteryGainSuffix(gainedList) {
-    if (
-      !Array.isArray(gainedList) ||
-      gainedList.length === 0 ||
-      this.state?.settings?.showMasteryGainLog === false
-    ) {
+  _formatMasteryGainSuffix(gainedList, options = {}) {
+    if (this.state?.settings?.showMasteryGainLog === false) {
+      return "";
+    }
+
+    const formatToken = (name, exp) => {
+      const highlight = exp >= 2 || (options.isRareBonus && exp >= 2);
+      return highlight ? `★${name}+${exp}` : `${name}+${exp}`;
+    };
+
+    if (Array.isArray(options.perCharEntries) && options.perCharEntries.length > 0) {
+      if (options.sharedMasteryName) {
+        const parts = options.perCharEntries
+          .filter((entry) => Array.isArray(entry.items) && entry.items.length > 0)
+          .map((entry) => {
+            const exp = Math.max(...entry.items.map((g) => g.exp || 0));
+            return `${entry.charName}${exp >= 2 ? `★+${exp}` : `+${exp}`}`;
+          });
+        if (parts.length === 0) return "";
+        return ` 〔${options.sharedMasteryName} ${parts.join(" / ")}〕`;
+      }
+
+      const charParts = [];
+      for (const entry of options.perCharEntries) {
+        const unique = new Map();
+        for (const g of entry.items || []) {
+          const prev = unique.get(g.id);
+          if (!prev || (g.exp || 0) > prev.exp) {
+            unique.set(g.id, { name: g.name, exp: g.exp || 1 });
+          }
+        }
+        if (unique.size === 0) continue;
+        const inner = Array.from(unique.values())
+          .map((v) => formatToken(v.name, v.exp))
+          .join("・");
+        charParts.push(`${entry.charName}:${inner}`);
+      }
+      if (charParts.length === 0) return "";
+      return ` 〔${charParts.join(" / ")}〕`;
+    }
+
+    if (!Array.isArray(gainedList) || gainedList.length === 0) {
       return "";
     }
     const unique = new Map();
     for (const g of gainedList) {
-      unique.set(g.id, `${g.name}+${g.exp}`);
+      const prev = unique.get(g.id);
+      if (!prev || (g.exp || 0) > prev.exp) {
+        unique.set(g.id, { name: g.name, exp: g.exp || 1 });
+      }
     }
-    return ` 〔${Array.from(unique.values()).join("・")}〕`;
+    const body = Array.from(unique.values())
+      .map((v) => formatToken(v.name, v.exp))
+      .join("・");
+    const prefix = options.isPartyAll && (this.state.party?.length || 0) >= 2 ? "全員 " : "";
+    return ` 〔${prefix}${body}〕`;
+  }
+
+  /**
+   * パーティから異なる2名をランダムに選出する
+   * @param {Array<object>} party
+   * @returns {[object, object] | null}
+   */
+  _pickTwoDistinctMembers(party) {
+    if (!Array.isArray(party) || party.length < 2) return null;
+    const i1 = Math.floor(Math.random() * party.length);
+    let i2 = Math.floor(Math.random() * (party.length - 1));
+    if (i2 >= i1) i2 += 1;
+    return [party[i1], party[i2]];
+  }
+
+  /**
+   * キャラクターの装備状況から鍛錬用の名称と行動タグ配列を返す
+   * @param {object} char
+   * @returns {{ label: string, tags: Array<string> }}
+   */
+  _getCharWeaponTrainingInfo(char) {
+    const mainW = char?.equipment?.main_weapon;
+    const subW = char?.equipment?.sub_weapon;
+    const tagSet = new Set();
+    let label = "素手";
+    if (mainW) {
+      label = mainW.name || "武器";
+      for (const t of mainW.tags || []) tagSet.add(t);
+      const weaponEl = getEquipmentElement(mainW);
+      if (weaponEl && weaponEl !== "none") {
+        tagSet.add(`element:${weaponEl}`);
+      }
+    } else {
+      tagSet.add("action:martial");
+    }
+    if (subW) {
+      for (const t of subW.tags || []) tagSet.add(t);
+    }
+    if (tagSet.size === 0) {
+      tagSet.add("action:martial");
+    }
+    return { label, tags: Array.from(tagSet) };
+  }
+
+  /**
+   * 道中イベントのプチ報酬（素材・ゴールド・地域貢献度）を付与して表示文言配列を返す
+   * @param {object|undefined} rewardSpec
+   * @param {object|undefined} region
+   * @param {object|undefined} spot
+   * @returns {Array<string>}
+   */
+  _grantExploreMiniRewards(rewardSpec, region, spot) {
+    const rewards = [];
+    if (!rewardSpec) return rewards;
+    if (rewardSpec.materialChance && Math.random() < rewardSpec.materialChance) {
+      const matPool = region?.gather_materials || ["mat_ancient_shard"];
+      const matId = matPool[Math.floor(Math.random() * matPool.length)];
+      const qty = rewardSpec.materialQty || 1;
+      if (!this.state.inventory) {
+        this.state.inventory = { equipment: [], materials: {}, affixShards: {}, keyItems: [] };
+      }
+      this.state.inventory.materials[matId] =
+        (this.state.inventory.materials[matId] || 0) + qty;
+      const mat = getMaterialById(matId);
+      rewards.push(`${mat ? mat.name : matId}×${qty}`);
+    }
+    if (rewardSpec.goldMult) {
+      const gold = Math.max(
+        4,
+        Math.round((spot?.recommended_lv || 1) * 2.5 * rewardSpec.goldMult)
+      );
+      this.state.gold += gold;
+      rewards.push(`+${gold} G`);
+    }
+    if (rewardSpec.contribGain && region?.id) {
+      addRegionContrib(this.state, region.id, rewardSpec.contribGain);
+      rewards.push(`貢献度+${rewardSpec.contribGain}`);
+    }
+    return rewards;
   }
 
   /**
@@ -821,12 +956,35 @@ export class BattleEngine {
       }
       appendBattleLog(this.state, text, "explore");
     } else if (this.exploreStep === 2) {
-      text = this._runAdventureExploreEvent(region, spot);
+      const partyLen = (this.state.party || []).length;
+      if (partyLen >= 2 && Math.random() < 0.42) {
+        text =
+          Math.random() < 0.65
+            ? this._runPartyCoopEvent(region, spot)
+            : this._runRegionPartyBanter(region, spot);
+      } else {
+        text = this._runAdventureExploreEvent(region, spot);
+      }
     } else if (this.exploreStep === 3) {
-      text = this._runCombatTrainingEvent();
+      const partyLen = (this.state.party || []).length;
+      if (partyLen >= 2 && Math.random() < 0.42) {
+        text =
+          (Math.random() < 0.35 ? this._runMentorTrainingEvent() : null) ||
+          this._runPartyPairTrainingEvent();
+      } else {
+        text = this._runCombatTrainingEvent();
+      }
     } else {
       if (Math.random() < 0.5) {
-        text = this._runAdventureExploreEvent(region, spot);
+        const partyLen = (this.state.party || []).length;
+        if (partyLen >= 2 && Math.random() < 0.42) {
+          text =
+            Math.random() < 0.65
+              ? this._runPartyCoopEvent(region, spot)
+              : this._runRegionPartyBanter(region, spot);
+        } else {
+          text = this._runAdventureExploreEvent(region, spot);
+        }
       } else {
         text = ENCOUNTER_PRELUDES[Math.floor(Math.random() * ENCOUNTER_PRELUDES.length)];
         appendBattleLog(this.state, text, "explore");
@@ -859,10 +1017,11 @@ export class BattleEngine {
     const leadChar = party[Math.floor(Math.random() * party.length)];
 
     let gainedAll = [];
+    const stepExp = Math.max(1, step.exp || 1);
     if (step.tags && step.tags.length > 0 && party.length > 0) {
       const targets = step.allParty ? party : leadChar ? [leadChar] : [];
       for (const char of targets) {
-        const res = processActionTags(this.state, char, step.tags, 1, {
+        const res = processActionTags(this.state, char, step.tags, stepExp, {
           silentGainLog: true
         });
         gainedAll.push(...res);
@@ -870,7 +1029,10 @@ export class BattleEngine {
     }
 
     const baseText = step.text.replace("{name}", leadChar ? leadChar.name : "アレン");
-    const gainSuffix = this._formatMasteryGainSuffix(gainedAll);
+    const gainSuffix = this._formatMasteryGainSuffix(gainedAll, {
+      isPartyAll: Boolean(step.allParty) && party.length >= 2,
+      isRareBonus: true
+    });
 
     // 案B：最終段階が試練の幻影レア敵との戦闘になる分岐
     if (step.battleTrigger) {
@@ -947,12 +1109,13 @@ export class BattleEngine {
     const isFriendly = Math.random() < (pattern.friendlyRate ?? 0.4);
     if (isFriendly) {
       const gainedAll = [];
+      const friendlyExp = Math.max(1, pattern.friendlyExp || 4);
       for (const char of this.state.party || []) {
         const res = processActionTags(
           this.state,
           char,
           [pattern.friendlyTag || "adventure:appraise"],
-          1,
+          friendlyExp,
           { silentGainLog: true }
         );
         gainedAll.push(...res);
@@ -967,7 +1130,10 @@ export class BattleEngine {
         notes.push(`+${gold} G`);
       }
       const noteStr = notes.length > 0 ? `（${notes.join(" / ")}）` : "";
-      const gainSuffix = this._formatMasteryGainSuffix(gainedAll);
+      const gainSuffix = this._formatMasteryGainSuffix(gainedAll, {
+        isPartyAll: (this.state.party?.length || 0) >= 2,
+        isRareBonus: true
+      });
       const msg = `${pattern.icon}【友好】${pattern.friendlyText}${noteStr}${gainSuffix}`;
       appendBattleLog(this.state, msg, "special");
       return msg;
@@ -1008,31 +1174,7 @@ export class BattleEngine {
       silentGainLog: true
     });
 
-    const rewards = [];
-    if (tier.materialChance && Math.random() < tier.materialChance) {
-      const matPool = region?.gather_materials || ["mat_ancient_shard"];
-      const matId = matPool[Math.floor(Math.random() * matPool.length)];
-      const qty = tier.materialQty || 1;
-      if (!this.state.inventory) {
-        this.state.inventory = { equipment: [], materials: {}, affixShards: {}, keyItems: [] };
-      }
-      this.state.inventory.materials[matId] =
-        (this.state.inventory.materials[matId] || 0) + qty;
-      const mat = getMaterialById(matId);
-      rewards.push(`${mat ? mat.name : matId}×${qty}`);
-    }
-    if (tier.goldMult) {
-      const gold = Math.max(
-        4,
-        Math.round((spot?.recommended_lv || 1) * 2.5 * tier.goldMult)
-      );
-      this.state.gold += gold;
-      rewards.push(`+${gold} G`);
-    }
-    if (tier.contribGain && region?.id) {
-      addRegionContrib(this.state, region.id, tier.contribGain);
-      rewards.push(`貢献度+${tier.contribGain}`);
-    }
+    const rewards = this._grantExploreMiniRewards(tier, region, spot);
 
     const body = tier.text.replace("{name}", char.name);
     const rewardSuffix = rewards.length > 0 ? `（${rewards.join(" / ")}）` : "";
@@ -1043,7 +1185,176 @@ export class BattleEngine {
   }
 
   /**
-   * 戦闘・魔法・上位複合熟練度に連動した道中の鍛錬フレーバーを実行する
+   * 複数パーティ（2人以上）で発生する全員協力の道中コモンイベントを実行する
+   * @param {object|undefined} region
+   * @param {object|undefined} spot
+   * @returns {string}
+   */
+  _runPartyCoopEvent(region, spot) {
+    const party = this.state.party || [];
+    if (party.length < 2) {
+      return this._runAdventureExploreEvent(region, spot);
+    }
+
+    const totalW = PARTY_COOP_EVENTS.reduce((s, e) => s + (e.weight || 1), 0);
+    let roll = Math.random() * totalW;
+    let ev = PARTY_COOP_EVENTS[0];
+    for (const entry of PARTY_COOP_EVENTS) {
+      roll -= entry.weight || 1;
+      if (roll <= 0) {
+        ev = entry;
+        break;
+      }
+    }
+
+    const gainedAll = [];
+    for (const char of party) {
+      const res = processActionTags(this.state, char, ev.triggerTags || [], 1, {
+        silentGainLog: true
+      });
+      gainedAll.push(...res);
+    }
+
+    const lead = party[Math.floor(Math.random() * party.length)];
+    const template = ev.texts[Math.floor(Math.random() * ev.texts.length)];
+    const body = template.replace("{lead}", lead ? lead.name : "一行");
+    const rewards = this._grantExploreMiniRewards(ev.reward, region, spot);
+    const rewardSuffix = rewards.length > 0 ? `（${rewards.join(" / ")}）` : "";
+    const gainSuffix = this._formatMasteryGainSuffix(gainedAll, { isPartyAll: true });
+    const msg = `${ev.icon} ${body}${rewardSuffix}${gainSuffix}`;
+    appendBattleLog(this.state, msg, "explore");
+    return msg;
+  }
+
+  /**
+   * 滞在国ごとのご当地パーティ掛け合いイベント（2人以上）を実行する
+   * @param {object|undefined} region
+   * @param {object|undefined} spot
+   * @returns {string}
+   */
+  _runRegionPartyBanter(region, spot) {
+    const party = this.state.party || [];
+    const pair = this._pickTwoDistinctMembers(party);
+    if (!pair) {
+      return this._runAdventureExploreEvent(region, spot);
+    }
+    const regionId = region?.id || "arcadia";
+    const pool = REGION_PARTY_BANTER[regionId] || REGION_PARTY_BANTER.arcadia;
+    const entry = pool[Math.floor(Math.random() * pool.length)];
+
+    const gainedAll = [];
+    for (const char of party) {
+      const res = processActionTags(this.state, char, entry.triggerTags || [], 1, {
+        silentGainLog: true
+      });
+      gainedAll.push(...res);
+    }
+
+    const spotName = spot?.name || region?.name || "街道";
+    const body = entry.text
+      .replace("{name1}", pair[0].name)
+      .replace("{name2}", pair[1].name)
+      .replace("{spot}", spotName);
+    const rewards = this._grantExploreMiniRewards(entry.reward, region, spot);
+    const rewardSuffix = rewards.length > 0 ? `（${rewards.join(" / ")}）` : "";
+    const gainSuffix = this._formatMasteryGainSuffix(gainedAll, { isPartyAll: true });
+    const msg = `${entry.icon || "🤝"} ${body}${rewardSuffix}${gainSuffix}`;
+    appendBattleLog(this.state, msg, "explore");
+    return msg;
+  }
+
+  /**
+   * 2人ペアの掛け合い鍛錬（模擬戦／連携打ち合わせ）を実行する
+   * @returns {string}
+   */
+  _runPartyPairTrainingEvent() {
+    const pair = this._pickTwoDistinctMembers(this.state.party || []);
+    if (!pair) {
+      return this._runCombatTrainingEvent();
+    }
+    const [c1, c2] = pair;
+    const w1 = this._getCharWeaponTrainingInfo(c1);
+    const w2 = this._getCharWeaponTrainingInfo(c2);
+    const isTactics = Math.random() < 0.35;
+
+    const tags1 = isTactics ? Array.from(new Set([...w1.tags, "action:reaction"])) : w1.tags;
+    const tags2 = isTactics ? Array.from(new Set([...w2.tags, "action:reaction"])) : w2.tags;
+
+    const g1 = processActionTags(this.state, c1, tags1, 1, { silentGainLog: true });
+    const g2 = processActionTags(this.state, c2, tags2, 1, { silentGainLog: true });
+
+    const templates = isTactics ? PAIR_TACTICS_TEMPLATES : PAIR_SPARRING_TEMPLATES;
+    const body = templates[Math.floor(Math.random() * templates.length)]
+      .replace("{name1}", c1.name)
+      .replace("{name2}", c2.name)
+      .replace("{weapon1}", w1.label)
+      .replace("{weapon2}", w2.label);
+    const gainSuffix = this._formatMasteryGainSuffix([], {
+      perCharEntries: [
+        { charName: c1.name, items: g1 },
+        { charName: c2.name, items: g2 }
+      ]
+    });
+    const msg = `🤝 ${body}${gainSuffix}`;
+    appendBattleLog(this.state, msg, "explore");
+    return msg;
+  }
+
+  /**
+   * 熟練度ランク差（師弟関係）を活かした教え合いイベントを実行する（候補なし時はnull）
+   * @returns {string | null}
+   */
+  _runMentorTrainingEvent() {
+    const party = this.state.party || [];
+    if (party.length < 2) return null;
+
+    const baseMasteries = MASTERIES.filter((m) => !m.unlock_conditions);
+    const candidates = [];
+    for (const masteryDef of baseMasteries) {
+      for (const mentor of party) {
+        const mentorRank = mentor.masteries?.[masteryDef.id]?.rank || 0;
+        if (mentorRank < 3) continue;
+        for (const student of party) {
+          if (student.id === mentor.id) continue;
+          const studentRank = student.masteries?.[masteryDef.id]?.rank || 1;
+          if (mentorRank - studentRank >= 2) {
+            candidates.push({ mentor, student, masteryDef });
+          }
+        }
+      }
+    }
+
+    if (candidates.length === 0) return null;
+    const picked = candidates[Math.floor(Math.random() * candidates.length)];
+    const { mentor, student, masteryDef } = picked;
+
+    const gMentor = grantMasteryExpById(this.state, mentor, masteryDef.id, 1, {
+      silentGainLog: true
+    });
+    const gStudent = grantMasteryExpById(this.state, student, masteryDef.id, 2, {
+      silentGainLog: true
+    });
+
+    const catKey = masteryDef.category === "adventure" ? "adventure" : "combat";
+    const templates = MENTOR_TRAINING_TEMPLATES[catKey];
+    const body = templates[Math.floor(Math.random() * templates.length)]
+      .replace("{mentor}", mentor.name)
+      .replace("{student}", student.name)
+      .replace("{mastery}", masteryDef.name);
+    const gainSuffix = this._formatMasteryGainSuffix([], {
+      sharedMasteryName: masteryDef.name,
+      perCharEntries: [
+        { charName: mentor.name, items: gMentor ? [gMentor] : [] },
+        { charName: student.name, items: gStudent ? [gStudent] : [] }
+      ]
+    });
+    const msg = `🤝 ${body}${gainSuffix}`;
+    appendBattleLog(this.state, msg, "explore");
+    return msg;
+  }
+
+  /**
+   * 戦闘・魔法・上位複合熟練度に連動した道中の鍛錬フレーバーを実行する（属性武器対応）
    * @returns {string}
    */
   _runCombatTrainingEvent() {
@@ -1051,10 +1362,41 @@ export class BattleEngine {
     const char = party[Math.floor(Math.random() * party.length)];
     if (!char) return "⚔️ 武器と呼吸を整え、次の遭遇に備えた。";
 
+    const mainWeapon = char.equipment?.main_weapon;
+    const weaponEl = getEquipmentElement(mainWeapon);
+    if (
+      mainWeapon &&
+      weaponEl &&
+      weaponEl !== "none" &&
+      WEAPON_ELEMENT_TRAINING_TEXTS[weaponEl] &&
+      Math.random() < 0.45
+    ) {
+      const elEntry = WEAPON_ELEMENT_TRAINING_TEXTS[weaponEl];
+      const info = this._getCharWeaponTrainingInfo(char);
+      const gained = processActionTags(this.state, char, info.tags, 1, {
+        silentGainLog: true
+      });
+      const template = elEntry.texts[Math.floor(Math.random() * elEntry.texts.length)];
+      const body = template.replace("{name}", char.name).replace("{weapon}", info.label);
+      const gainSuffix = this._formatMasteryGainSuffix(gained);
+      const msg = `${elEntry.icon} ${body}${gainSuffix}`;
+      appendBattleLog(this.state, msg, "explore");
+      return msg;
+    }
+
+    const equipTagSet = new Set(this._getCharWeaponTrainingInfo(char).tags);
     const matching = COMBAT_TRAINING_EVENTS.filter(
       (ev) => (char.masteries?.[ev.masteryId]?.rank || 0) >= 1
     );
-    const pool = matching.length > 0 ? matching : [COMBAT_TRAINING_EVENTS[0]];
+    const equippedMatching = matching.filter((ev) =>
+      (ev.triggerTags || []).some((t) => equipTagSet.has(t))
+    );
+    const pool =
+      equippedMatching.length > 0 && Math.random() < 0.55
+        ? equippedMatching
+        : matching.length > 0
+          ? matching
+          : [COMBAT_TRAINING_EVENTS[0]];
     const ev = pool[Math.floor(Math.random() * pool.length)];
     const gained = processActionTags(this.state, char, ev.triggerTags, 1, {
       silentGainLog: true
@@ -2660,19 +3002,23 @@ export class BattleEngine {
       const region = getRegionById(regionId);
       const trialNotes = this._grantChainOrTrialReward(trialReward, region, spot);
       const gainedTrialMasteries = [];
+      const trialExp = Math.max(1, trialReward.masteryExp || 5);
       if (Array.isArray(trialReward.masteryTags) && trialReward.masteryTags.length > 0) {
         for (const char of this.state.party || []) {
           const res = processActionTags(
             this.state,
             char,
             trialReward.masteryTags,
-            1,
+            trialExp,
             { silentGainLog: true }
           );
           gainedTrialMasteries.push(...res);
         }
       }
-      const gainSuffix = this._formatMasteryGainSuffix(gainedTrialMasteries);
+      const gainSuffix = this._formatMasteryGainSuffix(gainedTrialMasteries, {
+        isPartyAll: (this.state.party?.length || 0) >= 2,
+        isRareBonus: true
+      });
       const rwText = trialNotes.length > 0 ? trialNotes.join(" / ") : "試練の証";
       appendBattleLog(
         this.state,
@@ -2712,9 +3058,26 @@ export class BattleEngine {
             );
           }
           if (rEnemy.templateId === "rare_mirage_phoenix") {
+            const phoenixGained = [];
             for (const char of this.state.party || []) {
-              processActionTags(this.state, char, ["adventure:appraise", "adventure:gather"], 1);
+              const res = processActionTags(
+                this.state,
+                char,
+                ["adventure:appraise", "adventure:gather"],
+                4,
+                { silentGainLog: true }
+              );
+              phoenixGained.push(...res);
             }
+            const gainSuffix = this._formatMasteryGainSuffix(phoenixGained, {
+              isPartyAll: (this.state.party?.length || 0) >= 2,
+              isRareBonus: true
+            });
+            appendBattleLog(
+              this.state,
+              `🐦‍🔥【レア敵報酬】はぐれ陽炎の雛鳥の温もりが一行に閃きを与えた！${gainSuffix}`,
+              "special"
+            );
           }
         }
       }

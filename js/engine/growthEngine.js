@@ -341,6 +341,82 @@ export function processActionTags(state, character, tags, expGain = 1, options =
 }
 
 /**
+ * 指定した熟練度IDへ直接EXPを加算し、ランクアップ・上位派生を判定する（師弟イベント等で利用）
+ * @param {object} state
+ * @param {object} character
+ * @param {string} masteryId
+ * @param {number} [expGain=1]
+ * @param {{ silentGainLog?: boolean }} [options={}]
+ * @returns {{ id: string, name: string, exp: number, rank: number, rankedUp: boolean } | null}
+ */
+export function grantMasteryExpById(state, character, masteryId, expGain = 1, options = {}) {
+  if (!character || !masteryId) return null;
+  const masteryDef = getMasteryById(masteryId);
+  if (!masteryDef) return null;
+  if (!character.masteries) {
+    character.masteries = {};
+  }
+
+  const isUnlocked =
+    character.masteries[masteryDef.id]?.rank >= 1 || isMasteryUnlocked(character, masteryDef);
+  if (!isUnlocked) return null;
+
+  if (!character.masteries[masteryDef.id]) {
+    character.masteries[masteryDef.id] = { rank: 1, exp: 0 };
+  }
+
+  const blessingMult =
+    state?.exploreBlessing?.remainingBattles > 0 && state.exploreBlessing.effects?.masteryExpMult
+      ? state.exploreBlessing.effects.masteryExpMult
+      : 1;
+  const effectiveExp = Math.max(1, Math.round(expGain * blessingMult));
+
+  const entry = character.masteries[masteryDef.id];
+  entry.exp += effectiveExp;
+
+  let rankedUp = false;
+  while (entry.exp >= getRequiredMasteryExp(entry.rank, masteryDef)) {
+    entry.exp -= getRequiredMasteryExp(entry.rank, masteryDef);
+    entry.rank += 1;
+    rankedUp = true;
+
+    const bonusSummary = Object.entries(masteryDef.stat_per_rank || {})
+      .map(([k, v]) => `${k}+${v}`)
+      .join(", ");
+
+    appendBattleLog(
+      state,
+      `★ ${character.name} の【${masteryDef.name}】が Rank ${entry.rank} に上がった！（${
+        bonusSummary || (masteryDef.passive_bonus_per_rank ? "パッシブ効果強化" : "熟練度上昇")
+      }）`,
+      "levelup"
+    );
+  }
+
+  const result = {
+    id: masteryDef.id,
+    name: masteryDef.name,
+    exp: effectiveExp,
+    rank: entry.rank,
+    rankedUp
+  };
+
+  if (rankedUp) {
+    checkAndUnlockMasteries(state, character);
+  }
+
+  if (state?.settings?.showMasteryGainLog !== false && !options?.silentGainLog) {
+    appendBattleLog(
+      state,
+      `📘 熟練度：${character.name}［${result.name} +${result.exp}］`,
+      "mastery"
+    );
+  }
+
+  return result;
+}
+
+/**
  * 現在のジョブ経験値を加算し、ジョブレベルアップを判定する
  * @param {object} state
  * @param {object} character

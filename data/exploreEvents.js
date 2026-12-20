@@ -52,21 +52,21 @@ export const ADVENTURE_EXPLORE_EVENTS = [
       {
         minRank: 0,
         text: "{name} は道端の茂みや岩陰を調べ、使えそうな素材を探した。",
-        exp: 2,
+        exp: 1,
         materialChance: 0.25,
         materialQty: 1
       },
       {
         minRank: 5,
         text: "{name} は熟練の勘で岩の割れ目を見抜き、良質な素材を採取した！",
-        exp: 3,
+        exp: 1,
         materialChance: 0.48,
         materialQty: 1
       },
       {
         minRank: 10,
         text: "{name} は達人の眼力で隠し鉱脈を発見し、手際よく素材を回収した！",
-        exp: 4,
+        exp: 1,
         materialChance: 0.65,
         materialQty: 2
       }
@@ -82,19 +82,19 @@ export const ADVENTURE_EXPLORE_EVENTS = [
       {
         minRank: 0,
         text: "{name} は路傍に放置された古びた小箱の錠を慎重に外してみた。",
-        exp: 2,
+        exp: 1,
         goldMult: 1.0
       },
       {
         minRank: 5,
         text: "{name} は仕掛けられた簡易罠を見破り、宝箱の錠前を鮮やかに解除した！",
-        exp: 3,
+        exp: 1,
         goldMult: 1.6
       },
       {
         minRank: 10,
         text: "{name} は古の封印箱を音もなく開錠し、隠し財宝を手に入れた！",
-        exp: 4,
+        exp: 1,
         goldMult: 2.2,
         materialChance: 0.3,
         materialQty: 1
@@ -111,18 +111,18 @@ export const ADVENTURE_EXPLORE_EVENTS = [
       {
         minRank: 0,
         text: "{name} は歩きながら野草を摘み、薬瓶の配合バランスを確認した。",
-        exp: 2
+        exp: 1
       },
       {
         minRank: 5,
         text: "{name} は採取した薬草をその場で精製し、旅の備蓄薬を整えた！",
-        exp: 3,
+        exp: 1,
         goldMult: 0.8
       },
       {
         minRank: 10,
         text: "{name} は高純度の秘薬調合に成功し、余剰の試薬を旅費に換えた！",
-        exp: 4,
+        exp: 1,
         goldMult: 1.4,
         materialChance: 0.2,
         materialQty: 1
@@ -139,19 +139,19 @@ export const ADVENTURE_EXPLORE_EVENTS = [
       {
         minRank: 0,
         text: "{name} は瓦礫の中に光る遺物を拾い上げ、真贋をじっくり確かめた。",
-        exp: 2,
+        exp: 1,
         goldMult: 0.9
       },
       {
         minRank: 5,
         text: "{name} は見落とされていた古銭の価値を見抜き、迷わず懐へ収めた！",
-        exp: 3,
+        exp: 1,
         goldMult: 1.5
       },
       {
         minRank: 10,
         text: "{name} の鑑定眼が輝き、埋もれていた掘り出し物の希少品を見つけた！",
-        exp: 4,
+        exp: 1,
         goldMult: 2.2,
         materialChance: 0.25,
         materialQty: 1
@@ -168,20 +168,20 @@ export const ADVENTURE_EXPLORE_EVENTS = [
       {
         minRank: 0,
         text: "{name} はすれ違った行商人と街道の安全や相場の話を交わした。",
-        exp: 2,
+        exp: 1,
         contribGain: 1
       },
       {
         minRank: 5,
         text: "{name} は旅商人に地域の最新情報を教え、お礼のチップを受け取った！",
-        exp: 3,
+        exp: 1,
         goldMult: 1.2,
         contribGain: 1
       },
       {
         minRank: 10,
         text: "{name} は巧みな交渉でキャラバンの物資を有利に融通し、利益を得た！",
-        exp: 4,
+        exp: 1,
         goldMult: 1.8,
         contribGain: 2
       }
@@ -360,8 +360,301 @@ export const COMBAT_TRAINING_EVENTS = [
     texts: [
       "{name} は大盾の構えから重火器を撃ち出す姿勢を確かめ、反動制御を磨いた。"
     ]
+  },
+  {
+    masteryId: "staff_wand_arts",
+    triggerTags: ["weapon:staff"],
+    icon: "🪄",
+    texts: [
+      "{name} は魔導具の結晶に魔力を循環させ、詠唱の淀みを取り除いた。",
+      "{name} は歩きながら杖先の魔力集束を整え、術式の安定感を高めた。"
+    ]
+  },
+  {
+    masteryId: "guard_evasion_arts",
+    triggerTags: ["action:guard"],
+    icon: "🔰",
+    texts: [
+      "{name} は不意の襲撃を想定し、咄嗟に身を捌いて受け流す姿勢を反復した。",
+      "{name} は周囲の死角を確認しながら重心を落とし、守りの呼吸を整えた。"
+    ]
+  },
+  {
+    masteryId: "tactics_combo_arts",
+    triggerTags: ["action:reaction"],
+    icon: "🧭",
+    texts: [
+      "{name} はこれまでの戦いを振り返り、敵の弱点と属性連携の組み立てを整理した。",
+      "{name} は技の繋ぎと起爆のタイミングを頭の中で描き、戦術眼を研ぎ澄ませた。"
+    ]
   }
 ];
+
+/**
+ * 属性武器の単独鍛錬フレーバー（全8属性）
+ */
+export const WEAPON_ELEMENT_TRAINING_TEXTS = {
+  fire: {
+    icon: "🔥",
+    texts: [
+      "{name} は『{weapon}』に宿る炎熱の魔力を巡らせ、軌跡と熱量の制御を確かめた。",
+      "{name} は『{weapon}』の切っ先に火の粉を走らせ、斬撃と灼熱の同調を研ぎ澄ませた。"
+    ]
+  },
+  water: {
+    icon: "💧",
+    texts: [
+      "{name} は『{weapon}』から溢れる清流の魔力を感じ取り、滑らかな連撃の呼吸を整えた。",
+      "{name} は『{weapon}』に薄い水膜を纏わせ、しなるような運びと魔力伝導を磨いた。"
+    ]
+  },
+  ice: {
+    icon: "❄️",
+    texts: [
+      "{name} は『{weapon}』が放つ澄んだ冷気を静かに抑え込み、冴え渡る一撃の感覚を研いだ。",
+      "{name} は『{weapon}』の表面に結ぶ氷紋を確かめ、凍気と武器術の噛み合わせを調整した。"
+    ]
+  },
+  thunder: {
+    icon: "⚡",
+    texts: [
+      "{name} は『{weapon}』に走る微かな紫電を飼い馴らし、閃くような初動の速さを確かめた。",
+      "{name} は『{weapon}』の帯電具合を確かめ、迅雷を乗せた踏み込みのリズムを刻んだ。"
+    ]
+  },
+  wind: {
+    icon: "🌪️",
+    texts: [
+      "{name} は『{weapon}』に寄り添う疾風の流れを読み、空気抵抗を裂く軽やかな振りを反復した。",
+      "{name} は『{weapon}』が奏でる風切り音に耳を澄ませ、加速と間合いの感覚を整えた。"
+    ]
+  },
+  earth: {
+    icon: "🪨",
+    texts: [
+      "{name} は『{weapon}』に宿る重厚な地脈の気配を受け止め、大地に根ざす腰の入れ方を磨いた。",
+      "{name} は『{weapon}』の重みと岩魔力を噛み合わせ、衝撃を逃がさぬ一撃を確かめた。"
+    ]
+  },
+  holy: {
+    icon: "✨",
+    texts: [
+      "{name} は『{weapon}』から滲む柔らかな聖光へ祈りを乗せ、澄み渡る構えを整えた。",
+      "{name} は『{weapon}』に宿る浄化の輝きを確かめ、邪を払う軌道と集中力を高めた。"
+    ]
+  },
+  dark: {
+    icon: "🌑",
+    texts: [
+      "{name} は『{weapon}』に潜む闇の魔素を静かに手繰り、隙のない軌道を研ぎ澄ませた。",
+      "{name} は『{weapon}』の影を揺らしながら魔力を循環させ、鋭い急所狙いの感覚を磨いた。"
+    ]
+  }
+};
+
+/**
+ * 複数パーティ（2人以上）で発生する全員協力の道中コモンイベント（全6種）
+ */
+export const PARTY_COOP_EVENTS = [
+  {
+    id: "coop_gather",
+    masteryId: "gathering_excavation",
+    triggerTags: ["adventure:gather"],
+    icon: "🤝",
+    weight: 1.1,
+    texts: [
+      "一行は二手に分かれて周囲の茂みと岩肌を調べ、手際よく採取を済ませた！",
+      "{lead} の呼びかけで全員が協力し、街道脇の薬草と鉱石を効率よく集めた。"
+    ],
+    reward: { materialChance: 0.45, materialQty: 1 }
+  },
+  {
+    id: "coop_alchemy",
+    masteryId: "alchemy_potion",
+    triggerTags: ["adventure:potion"],
+    icon: "🤝",
+    weight: 1.0,
+    texts: [
+      "小休止の焚き火を全員で囲み、温かい炊事と携帯薬の調合を手分けして進めた。",
+      "{lead} が調合の配分をまとめ、仲間みんなで旅の備蓄薬を丁寧に補充した。"
+    ],
+    reward: { goldMult: 0.7 }
+  },
+  {
+    id: "coop_lockpick",
+    masteryId: "lockpick_trap",
+    triggerTags: ["adventure:lockpick"],
+    icon: "🤝",
+    weight: 1.0,
+    texts: [
+      "先導役と警戒役が息を合わせ、古道に放置された仕掛け箱の罠を安全に解除した！",
+      "全員で周囲の糸や圧板を確認しながら進み、見つけた小箱の錠を連携して開けた。"
+    ],
+    reward: { goldMult: 1.2 }
+  },
+  {
+    id: "coop_appraise",
+    masteryId: "appraisal_treasure",
+    triggerTags: ["adventure:appraise"],
+    icon: "🤝",
+    weight: 1.0,
+    texts: [
+      "道端で拾った古びた遺物を全員で見比べ、それぞれの知識を持ち寄って鑑定した！",
+      "{lead} が中心となって掘り出し物を調べ上げ、確かな値打ちを見極めた。"
+    ],
+    reward: { goldMult: 1.1 }
+  },
+  {
+    id: "coop_trade",
+    masteryId: "trade_negotiation",
+    triggerTags: ["adventure:trade"],
+    icon: "🤝",
+    weight: 0.9,
+    texts: [
+      "すれ違った隊商と全員で挨拶を交わし、各地の相場や安全な交易ルートを語り合った。",
+      "仲間同士で荷物の見直しと情報交換を行い、行商人との商談を有利にまとめた！"
+    ],
+    reward: { goldMult: 0.9, contribGain: 1 }
+  },
+  {
+    id: "coop_watch",
+    masteryId: "guard_evasion_arts",
+    triggerTags: ["action:guard", "adventure:explore"],
+    icon: "🤝",
+    weight: 1.0,
+    texts: [
+      "一行は立ち止まって地図を広げ、見張りの交代と防具の点検を協力して済ませた。",
+      "{lead} の合図で陣形と死角を確かめ合い、不意の奇襲へ備える意識を高めた。"
+    ],
+    reward: {}
+  }
+];
+
+/**
+ * 滞在国ごとのご当地パーティ掛け合い（全6か国×各2種、2人以上で発生）
+ */
+export const REGION_PARTY_BANTER = {
+  arcadia: [
+    {
+      icon: "🤝",
+      text: "{name1} と {name2} は{spot}の草原で小さな焚き火を囲み、これからの旅路について語り合った。",
+      triggerTags: ["adventure:explore", "action:guard"],
+      reward: {}
+    },
+    {
+      icon: "🤝",
+      text: "街道脇で見つけた薬草を巡り、{name1} と {name2} が楽しそうに野草摘み競争を始めた！",
+      triggerTags: ["adventure:gather"],
+      reward: { materialChance: 0.35, materialQty: 1 }
+    }
+  ],
+  beluga: [
+    {
+      icon: "🤝",
+      text: "運河沿いの魚市場を覗きながら、{name1} と {name2} が名産や船旅の相場で大いに盛り上がった。",
+      triggerTags: ["adventure:trade"],
+      reward: { contribGain: 1 }
+    },
+    {
+      icon: "🤝",
+      text: "{spot}の潮風を受けながら、{name1} たちは岸辺の漂流物を手分けして見比べ、目利きを競った。",
+      triggerTags: ["adventure:appraise"],
+      reward: { goldMult: 1.0 }
+    }
+  ],
+  gearheim: [
+    {
+      icon: "🤝",
+      text: "鋳造街の路地裏で、{name1} と {name2} は蒸気機関や複雑な歯車の構造について熱心に語り合った。",
+      triggerTags: ["adventure:lockpick"],
+      reward: { goldMult: 1.0 }
+    },
+    {
+      icon: "🤝",
+      text: "遠くの工房の煙を眺めながら、一行は互いの武器の噛み合わせや手入れのコツを教え合った。",
+      triggerTags: ["adventure:smith"],
+      reward: {}
+    }
+  ],
+  zahar: [
+    {
+      icon: "🤝",
+      text: "オアシスの涼しい木陰で、{name1} と {name2} が星図と砂漠ルートを広げて作戦会議を開いた。",
+      triggerTags: ["adventure:explore", "action:reaction"],
+      reward: {}
+    },
+    {
+      icon: "🤝",
+      text: "陽炎の揺れる砂丘で、一行は半ば埋もれていた古代の欠片を力を合わせて掘り起こした！",
+      triggerTags: ["adventure:gather"],
+      reward: { materialChance: 0.4, materialQty: 1 }
+    }
+  ],
+  nornheim: [
+    {
+      icon: "🤝",
+      text: "{spot}の凍てつく吹雪をしのぎつつ、{name1} と {name2} は焚き火のそばで防寒具と薬瓶を点検した。",
+      triggerTags: ["adventure:potion", "action:guard"],
+      reward: {}
+    },
+    {
+      icon: "🤝",
+      text: "氷壁に反射する淡い光の中、{name1} と {name2} は互いの呼吸と魔力の巡りを確かめ合った。",
+      triggerTags: ["adventure:appraise", "action:reaction"],
+      reward: {}
+    }
+  ],
+  aeterna: [
+    {
+      icon: "🤝",
+      text: "雲海と星環を見下ろしながら、{name1} と {name2} はこれまでの旅路と仲間との絆を確かめ合った。",
+      triggerTags: ["adventure:explore", "action:reaction"],
+      reward: {}
+    },
+    {
+      icon: "🤝",
+      text: "浮遊石柱が放つ淡い残響を全員で感じ取り、{spot}に眠る秘宝の手掛かりを語り合った！",
+      triggerTags: ["adventure:appraise", "adventure:gather"],
+      reward: {}
+    }
+  ]
+};
+
+/**
+ * ペア掛け合い鍛錬（模擬戦・間合い確認）テンプレート
+ */
+export const PAIR_SPARRING_TEMPLATES = [
+  "{name1}（{weapon1}）と {name2}（{weapon2}）は道中の空き地で軽く手合わせをし、互いの間合いを確かめた！",
+  "{name1} が {weapon1} を構え、{name2} の {weapon2} と短い模擬戦を交わして実戦感覚を研ぎ澄ませた。",
+  "歩幅を合わせながら、{name1} と {name2} は互いの武器の癖や踏み込みの速さについて意見を交わした。",
+  "{name1} と {name2} は交代で攻守役を務め、それぞれの武器術に磨きをかけた！"
+];
+
+/**
+ * ペア連携打ち合わせ（戦術学も成長）テンプレート
+ */
+export const PAIR_TACTICS_TEMPLATES = [
+  "{name1} と {name2} はお互いの技を繋ぐタイミングを相談し、属性連携の手順を整理した！",
+  "次の強敵を想定し、{name1} が隙を作り {name2} が弱点を突く連携パターンを打ち合わせた。",
+  "{name1} と {name2} は歩きながら視線の合図を確認し、反応技の起爆順を息ぴったりに擦り合わせた！",
+  "先ほどの戦いを振り返りながら、{name1} と {name2} はより鮮やかな連携の流れを見出した。"
+];
+
+/**
+ * 師弟・教え合いイベントテンプレート（高ランクが低ランクへ伝授）
+ */
+export const MENTOR_TRAINING_TEMPLATES = {
+  combat: [
+    "{mentor} は {student} の構えを見て気づいたコツを伝え、【{mastery}】の重心移動を丁寧に伝授した！",
+    "{student} の動きを見守っていた {mentor} が実践的な助言を送り、【{mastery}】の感覚が一気に噛み合った！",
+    "小休止の合間、{mentor} が手本を見せて {student} と【{mastery}】の稽古に励んだ。"
+  ],
+  adventure: [
+    "{mentor} はこれまでの旅の経験をもとに、{student} へ【{mastery}】の見極め方をじっくり教え込んだ！",
+    "{student} の作業を手伝いながら、{mentor} が【{mastery}】の失敗しないコツを伝授した。",
+    "道中のひとこま、{mentor} と {student} が並んで【{mastery}】の知恵を共有し、仲間の腕前が一段と伸びた！"
+  ]
+};
 
 /**
  * 魔物遭遇直前の前兆テキスト
@@ -461,7 +754,7 @@ export const CHAIN_EXPLORE_EVENTS = [
         icon: "🌌",
         text: "{name} はふと足を止め、澄み渡った夜空を見上げた…",
         tags: ["adventure:appraise"],
-        exp: 3,
+        exp: 2,
         allParty: false,
         continueChance: 0.45,
         endText: "雲が流れ、静かな星空のもとで心身を休めて先へ進んだ。"
@@ -470,7 +763,7 @@ export const CHAIN_EXPLORE_EVENTS = [
         icon: "✨",
         text: "空一面に星屑が瞬き、息を呑むような星降る夜が広がった！",
         tags: ["adventure:appraise", "element:holy"],
-        exp: 6,
+        exp: 3,
         allParty: true,
         continueChance: 0.35,
         endText: "満天の星光に照らされながら、旅の感覚が研ぎ澄まされた。"
@@ -479,7 +772,7 @@ export const CHAIN_EXPLORE_EVENTS = [
         icon: "🌠",
         text: "ひと筋の流れ星が近くに落ちた！ 駆け寄ると輝く星辰の秘宝が眠っていた！",
         tags: ["adventure:gather", "adventure:appraise"],
-        exp: 10,
+        exp: 4,
         allParty: true,
         continueChance: 0.14,
         continueText: "──さらに夜空一面が白銀に輝き、大流星群の予兆が満ちていく…！",
@@ -494,7 +787,7 @@ export const CHAIN_EXPLORE_EVENTS = [
         icon: "💫",
         text: "夜空を覆う『大流星群』が降り注ぎ、星辰の遺産と奇跡の加護がキャラバンへ降り立った！",
         tags: ["adventure:gather", "adventure:appraise", "element:holy"],
-        exp: 18,
+        exp: 5,
         allParty: true,
         reward: {
           minRarity: "legendary",
@@ -519,7 +812,7 @@ export const CHAIN_EXPLORE_EVENTS = [
         icon: "🪨",
         text: "{name} は遺跡の壁に刻まれた未知の古代碑文に気づき、指でなぞった…",
         tags: ["adventure:gather"],
-        exp: 3,
+        exp: 2,
         allParty: false,
         continueChance: 0.42,
         endText: "碑文の一部を読み解き、古代の知識に触れた。"
@@ -528,7 +821,7 @@ export const CHAIN_EXPLORE_EVENTS = [
         icon: "💠",
         text: "碑文が青白く共鳴し、地面に隠されていた古代魔導陣が静かに起動した！",
         tags: ["adventure:appraise", "action:magic"],
-        exp: 6,
+        exp: 3,
         allParty: true,
         continueChance: 0.32,
         endText: "魔導陣から溢れた残滓魔力を浴び、一行の感応力が高まった。"
@@ -537,7 +830,7 @@ export const CHAIN_EXPLORE_EVENTS = [
         icon: "🏛️",
         text: "封印されていた小宝物庫の扉が開き、古代遺物と銘の欠片が現れた！",
         tags: ["adventure:lockpick", "adventure:appraise"],
-        exp: 8,
+        exp: 4,
         allParty: true,
         reward: {
           minRarity: "rare",
@@ -561,7 +854,7 @@ export const CHAIN_EXPLORE_EVENTS = [
         icon: "🔔",
         text: "{name} の耳に、霧や陽炎の彼方から澄んだ鈴の音が届いた…",
         tags: ["adventure:trade"],
-        exp: 3,
+        exp: 2,
         allParty: false,
         continueChance: 0.42,
         endText: "鈴の音はやがて風にかき消え、穏やかな気配だけが残った。"
@@ -570,7 +863,7 @@ export const CHAIN_EXPLORE_EVENTS = [
         icon: "🐪",
         text: "陽炎の向こうから現れた幻の旅商人と、各地の珍品について言葉を交わした！",
         tags: ["adventure:trade"],
-        exp: 6,
+        exp: 3,
         allParty: true,
         contribGain: 5,
         continueChance: 0.32,
@@ -580,7 +873,7 @@ export const CHAIN_EXPLORE_EVENTS = [
         icon: "💎",
         text: "旅商人は笑みを浮かべ、別れ際に秘蔵の銘品と旅の支援物資、幸運の護符を託してくれた！",
         tags: ["adventure:trade", "adventure:appraise"],
-        exp: 8,
+        exp: 4,
         allParty: true,
         reward: {
           minRarity: "epic",
@@ -605,7 +898,7 @@ export const CHAIN_EXPLORE_EVENTS = [
         icon: "🧚",
         text: "{name} の前を小さな光の精霊が舞い、森や雪原の奥へと誘っている…",
         tags: ["adventure:potion"],
-        exp: 3,
+        exp: 2,
         allParty: false,
         continueChance: 0.42,
         endText: "精霊の案内で清らかな湧き水を見つけ、喉を潤した。"
@@ -614,7 +907,7 @@ export const CHAIN_EXPLORE_EVENTS = [
         icon: "💧",
         text: "光を湛えた精霊の秘泉へ辿り着き、穏やかな魔力が仲間全員を包み込んだ！",
         tags: ["adventure:potion", "element:holy"],
-        exp: 6,
+        exp: 3,
         allParty: true,
         continueChance: 0.32,
         endText: "澄んだ泉のほとりで英気を養い、次なる戦いに備えた。"
@@ -623,7 +916,7 @@ export const CHAIN_EXPLORE_EVENTS = [
         icon: "🌟",
         text: "泉の精霊王が一行を認め、武器と技の祝福および秘宝を授けてくれた！",
         tags: ["adventure:potion", "adventure:gather", "weapon:sword", "action:magic"],
-        exp: 14,
+        exp: 4,
         allParty: true,
         reward: {
           minRarity: "rare",
@@ -648,7 +941,7 @@ export const CHAIN_EXPLORE_EVENTS = [
         icon: "🗡️",
         text: "{name} は草原の小高い丘で、風化した古い騎士剣の道標を見つけた…",
         tags: ["adventure:appraise"],
-        exp: 4,
+        exp: 2,
         allParty: false,
         continueChance: 0.45,
         endText: "古騎士たちの旅路に思いを馳せながら先を急いだ。"
@@ -657,7 +950,7 @@ export const CHAIN_EXPLORE_EVENTS = [
         icon: "🍃",
         text: "吹き抜ける緑風とともに古騎士団の鍛錬の軌跡が脳裏へ蘇り、太刀筋が研ぎ澄まされた！",
         tags: ["weapon:sword", "weapon:shield"],
-        exp: 7,
+        exp: 3,
         allParty: true,
         continueChance: 0.35,
         endText: "剣と盾の理を感じ取り、仲間の練度が一段と上がった。"
@@ -666,7 +959,7 @@ export const CHAIN_EXPLORE_EVENTS = [
         icon: "🪙",
         text: "塚の根元に隠されていた古騎士の宝箱を発掘した！",
         tags: ["adventure:lockpick", "adventure:gather"],
-        exp: 8,
+        exp: 4,
         allParty: true,
         contribGain: 6,
         continueChance: 0.22,
@@ -682,7 +975,7 @@ export const CHAIN_EXPLORE_EVENTS = [
         icon: "⚔️",
         text: "剣気の中から『古騎士の幻影』が姿を現し、一行の腕前を試すべく刃を構えた！",
         tags: ["weapon:sword"],
-        exp: 6,
+        exp: 5,
         allParty: true,
         battleTrigger: {
           enemyId: "rare_phantom_knight",
@@ -691,7 +984,7 @@ export const CHAIN_EXPLORE_EVENTS = [
             rarityBonusPct: 160,
             slotFilter: "main_weapon",
             masteryTags: ["weapon:sword", "weapon:shield", "weapon:spear", "weapon:dagger"],
-            masteryExp: 16,
+            masteryExp: 5,
             contribGain: 8,
             blessingId: "blessing_knight"
           }
@@ -712,7 +1005,7 @@ export const CHAIN_EXPLORE_EVENTS = [
         icon: "⛵",
         text: "{name} は引き潮の海面から、古びた帆船のマストが突き出しているのを発見した…",
         tags: ["adventure:gather"],
-        exp: 4,
+        exp: 2,
         allParty: false,
         continueChance: 0.42,
         endText: "潮が満ち始める前に浜辺へ引き返した。"
@@ -721,7 +1014,7 @@ export const CHAIN_EXPLORE_EVENTS = [
         icon: "📜",
         text: "傾いた船長室へ踏み込み、塩害に耐えた航海日誌と封蝋の箱を見つけた！",
         tags: ["adventure:lockpick", "adventure:appraise"],
-        exp: 6,
+        exp: 3,
         allParty: true,
         continueChance: 0.32,
         endText: "航海の記録を読み解き、海上の勘を養った。"
@@ -730,7 +1023,7 @@ export const CHAIN_EXPLORE_EVENTS = [
         icon: "🗝️",
         text: "錆びた錠前を器用に外し、海賊の金庫からご当地素材と金貨を回収した！",
         tags: ["adventure:lockpick", "adventure:trade"],
-        exp: 9,
+        exp: 4,
         allParty: true,
         continueChance: 0.16,
         continueText: "──金庫の底にさらに精巧な二重底の仕掛けを見つけた！",
@@ -745,7 +1038,7 @@ export const CHAIN_EXPLORE_EVENTS = [
         icon: "👑",
         text: "二重底の先に隠されていた『海賊王の秘蔵箱』を開放し、眩い秘宝を手に入れた！",
         tags: ["adventure:lockpick", "adventure:appraise"],
-        exp: 14,
+        exp: 5,
         allParty: true,
         reward: {
           minRarity: "epic",
@@ -770,7 +1063,7 @@ export const CHAIN_EXPLORE_EVENTS = [
         icon: "⚙️",
         text: "{name} は鋳造街の路地裏で、駆動を止めた古い自動人形が座り込んでいるのを見つけた…",
         tags: ["adventure:lockpick"],
-        exp: 4,
+        exp: 2,
         allParty: false,
         continueChance: 0.42,
         endText: "小さな部品だけ回収し、作業音の中を先へ進んだ。"
@@ -779,7 +1072,7 @@ export const CHAIN_EXPLORE_EVENTS = [
         icon: "🔧",
         text: "噛み合った歯車と蒸気圧を慎重に調律すると、自動人形がカチリと音を立てて再起動した！",
         tags: ["adventure:lockpick", "adventure:gather"],
-        exp: 7,
+        exp: 3,
         allParty: true,
         continueChance: 0.32,
         endText: "精密な機構の構造を学び、手先の器用さが磨かれた。"
@@ -788,7 +1081,7 @@ export const CHAIN_EXPLORE_EVENTS = [
         icon: "🔩",
         text: "感謝した自動人形が隠し格納庫を開き、銘の欠片と希少な機工素材を差し出してくれた！",
         tags: ["adventure:lockpick", "adventure:appraise"],
-        exp: 10,
+        exp: 4,
         allParty: true,
         continueChance: 0.16,
         continueText: "──自動人形の胸部コアが共鳴し、奥義整備コードが起動した！",
@@ -802,7 +1095,7 @@ export const CHAIN_EXPLORE_EVENTS = [
         icon: "🛠️",
         text: "封印格納区画から、工房秘蔵の試作銘品と保護石がキャラバンへ託された！",
         tags: ["adventure:lockpick", "adventure:trade"],
-        exp: 14,
+        exp: 5,
         allParty: true,
         reward: {
           minRarity: "epic",
@@ -826,7 +1119,7 @@ export const CHAIN_EXPLORE_EVENTS = [
         icon: "🏜️",
         text: "{name} は砂嵐が過ぎたばかりの砂丘で、埋もれていた黄金の尖塔が顔を出しているのに気づいた…",
         tags: ["adventure:gather"],
-        exp: 4,
+        exp: 2,
         allParty: false,
         continueChance: 0.42,
         endText: "風向きが変わる前に砂丘を降り、先へと向かった。"
@@ -835,7 +1128,7 @@ export const CHAIN_EXPLORE_EVENTS = [
         icon: "🕯️",
         text: "再び砂に飲まれる前に内部へ滑り込み、古代の太陽壁画を素早く解読した！",
         tags: ["adventure:gather", "adventure:appraise"],
-        exp: 7,
+        exp: 3,
         allParty: true,
         continueChance: 0.32,
         endText: "砂漠の古代知識に触れ、発掘の勘がさらに研ぎ澄まされた。"
@@ -844,7 +1137,7 @@ export const CHAIN_EXPLORE_EVENTS = [
         icon: "☀️",
         text: "太陽琥珀の祭壇が起動し、王家の秘蔵品と護りの石が姿を現した！",
         tags: ["adventure:gather", "adventure:appraise"],
-        exp: 10,
+        exp: 4,
         allParty: true,
         continueChance: 0.15,
         continueText: "──祭壇の奥から重厚な石扉が開き、太陽王の隠し宝物庫が現れた！",
@@ -859,7 +1152,7 @@ export const CHAIN_EXPLORE_EVENTS = [
         icon: "🏺",
         text: "砂漠の地下に眠っていた『太陽王の秘宝庫』から伝説級の遺物と保護石を掘り当てた！",
         tags: ["adventure:gather", "adventure:lockpick", "adventure:appraise"],
-        exp: 16,
+        exp: 5,
         allParty: true,
         reward: {
           minRarity: "epic",
@@ -883,7 +1176,7 @@ export const CHAIN_EXPLORE_EVENTS = [
         icon: "❄️",
         text: "{name} が歩みを緩めた瞬間、吹雪がふっと止み、凍てつく空に淡い光の帯が揺らめき始めた…",
         tags: ["adventure:appraise"],
-        exp: 4,
+        exp: 2,
         allParty: false,
         continueChance: 0.45,
         endText: "儚い光の帯を見送り、白銀の雪原を踏みしめた。"
@@ -892,7 +1185,7 @@ export const CHAIN_EXPLORE_EVENTS = [
         icon: "🌌",
         text: "空一面に壮大な極光（オーロラ）が広がり、氷晶が星のように舞って魔力が高まっていく！",
         tags: ["element:ice", "element:holy", "action:magic"],
-        exp: 10,
+        exp: 3,
         allParty: true,
         continueChance: 0.35,
         endText: "極光の冷気に澄んだ魔力を感じ取り、魔法制御が向上した。"
@@ -901,7 +1194,7 @@ export const CHAIN_EXPLORE_EVENTS = [
         icon: "💠",
         text: "極光の真下に凍てつく星結晶が結晶化し、希少素材と極光の加護が一行へ宿った！",
         tags: ["adventure:gather", "adventure:appraise", "element:ice"],
-        exp: 11,
+        exp: 4,
         allParty: true,
         continueChance: 0.18,
         continueText: "──極光のカーテンから蒼氷の戦乙女幻影が舞い降り、一行へ試練を告げた！",
@@ -916,7 +1209,7 @@ export const CHAIN_EXPLORE_EVENTS = [
         icon: "🗡️",
         text: "氷光を纏った『極光の戦乙女幻影』が立ち塞がり、真なる力を示すよう試練を課してきた！",
         tags: ["element:ice", "action:magic"],
-        exp: 8,
+        exp: 5,
         allParty: true,
         battleTrigger: {
           enemyId: "rare_phantom_valkyrie",
@@ -925,7 +1218,7 @@ export const CHAIN_EXPLORE_EVENTS = [
             rarityBonusPct: 190,
             shardCount: 2,
             masteryTags: ["element:ice", "element:holy", "action:magic"],
-            masteryExp: 20
+            masteryExp: 5
           }
         }
       }
@@ -944,7 +1237,7 @@ export const CHAIN_EXPLORE_EVENTS = [
         icon: "✨",
         text: "{name} の周囲に、古代人たちの記憶を映した光の粒子が静かに浮かび上がった…",
         tags: ["adventure:appraise"],
-        exp: 5,
+        exp: 2,
         allParty: false,
         continueChance: 0.45,
         endText: "淡い残響が雲海へ溶けて消えた。"
@@ -953,7 +1246,7 @@ export const CHAIN_EXPLORE_EVENTS = [
         icon: "🔭",
         text: "光の粒子が空中に巨大な星図を描き、失われた技と理の記憶が全員の脳裏へ流れ込んだ！",
         tags: ["element:holy", "element:dark", "action:magic", "weapon:sword"],
-        exp: 12,
+        exp: 3,
         allParty: true,
         continueChance: 0.35,
         endText: "古代星図の片鱗を読み解き、一行の技量が研ぎ澄まされた。"
@@ -962,7 +1255,7 @@ export const CHAIN_EXPLORE_EVENTS = [
         icon: "🌟",
         text: "残響が収束し、古代文明の遺産と星辰の啓示が一行のもとへ実体化した！",
         tags: ["adventure:appraise", "adventure:gather"],
-        exp: 14,
+        exp: 4,
         allParty: true,
         continueChance: 0.18,
         continueText: "──星図の中心から古代の守護記憶が具現化し、最後の試練が幕を開けた！",
@@ -978,7 +1271,7 @@ export const CHAIN_EXPLORE_EVENTS = [
         icon: "☄️",
         text: "『星環の古代裁定者』が光の翼を広げ、終着点の旅人に相応しいか最終試練を挑んできた！",
         tags: ["element:holy", "element:dark"],
-        exp: 10,
+        exp: 5,
         allParty: true,
         battleTrigger: {
           enemyId: "rare_astral_arbiter",
@@ -987,7 +1280,7 @@ export const CHAIN_EXPLORE_EVENTS = [
             rarityBonusPct: 240,
             protectStoneChance: 1.0,
             masteryTags: ["adventure:appraise", "adventure:gather", "element:holy", "element:dark"],
-            masteryExp: 22
+            masteryExp: 5
           }
         }
       }
@@ -1009,7 +1302,7 @@ export const STRAY_MONSTER_PATTERNS = [
     discoverText: "道端で白銀に光る『はぐれメタルスライム』がぴょこぴょこ跳ねているのを見つけた…",
     friendlyText: "はぐれメタルスライムは警戒を解き、身を震わせて輝きを分けてから去っていった！",
     friendlyTag: "adventure:appraise",
-    friendlyExp: 14,
+    friendlyExp: 4,
     friendlyGoldMult: 3,
     hostileText: "はぐれメタルスライムがギラリと身構え、突撃してきた！"
   },
@@ -1023,7 +1316,7 @@ export const STRAY_MONSTER_PATTERNS = [
     discoverText: "大きな黄金袋を引きずる『はぐれ黄金ゴブリン』が道に迷ってきょろきょろしている…",
     friendlyText: "道を教えてやると、黄金ゴブリンはお礼に小判と商談のコツを譲ってくれた！",
     friendlyTag: "adventure:trade",
-    friendlyExp: 14,
+    friendlyExp: 4,
     friendlyGoldMult: 5,
     hostileText: "黄金ゴブリンは宝を取られると勘違いし、金棒を振り回して襲いかかってきた！"
   },
@@ -1037,7 +1330,7 @@ export const STRAY_MONSTER_PATTERNS = [
     discoverText: "群れからはぐれた美しい『はぐれ星晶狼』がこちらをじっと見つめている…",
     friendlyText: "星晶狼は一行の強さを認め、遠吠えとともに狩りの歩法と気迫を示して駆け去った！",
     friendlyTag: "adventure:gather",
-    friendlyExp: 15,
+    friendlyExp: 4,
     friendlyGoldMult: 2,
     hostileText: "星晶狼は低く唸り、鋭い牙を剥いて飛びかかってきた！"
   },
@@ -1051,7 +1344,7 @@ export const STRAY_MONSTER_PATTERNS = [
     discoverText: "路傍に不自然なほど精巧な『はぐれ機工ミミック』がぽつんと置かれている…",
     friendlyText: "そっと錠前を調整してやると機工ミミックはご満悦で蓋を開き、謝礼の部品を吐き出した！",
     friendlyTag: "adventure:lockpick",
-    friendlyExp: 15,
+    friendlyExp: 4,
     friendlyGoldMult: 4,
     hostileText: "近づいた瞬間、機工ミミックの歯車が唸り、牙の生えた蓋を鳴らして襲いかかってきた！"
   },
@@ -1065,7 +1358,7 @@ export const STRAY_MONSTER_PATTERNS = [
     discoverText: "温かな火の粉を纏った『はぐれ陽炎の雛鳥』が肩の近くへ舞い降りてきた…",
     friendlyText: "雛鳥は心地よさそうにさえずり、癒やしの温もりと熟練の閃きを授けて飛び立った！",
     friendlyTag: "adventure:potion",
-    friendlyExp: 16,
+    friendlyExp: 4,
     friendlyGoldMult: 2,
     hostileText: "雛鳥は驚いて炎の羽を逆立て、火の粉を散らして威嚇攻撃してきた！"
   },
@@ -1079,7 +1372,7 @@ export const STRAY_MONSTER_PATTERNS = [
     discoverText: "淡く明滅する『はぐれ星屑精霊』がキャラバンの行く先にふわりと現れた…",
     friendlyText: "星屑精霊は優雅に一礼し、世界の理を映す星の輝きを一行へ授けて消えていった！",
     friendlyTag: "adventure:appraise",
-    friendlyExp: 18,
+    friendlyExp: 4,
     friendlyGoldMult: 3,
     hostileText: "星屑精霊は試練の光を放ち、聖なる裁きで力を試してきた！"
   }
