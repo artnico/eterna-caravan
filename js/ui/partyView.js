@@ -9,6 +9,7 @@ import {
   RARITY_META,
   formatModifierLabelValue,
   formatEquipmentName,
+  getEquipmentElement,
   getMaterialById,
   getAffixById
 } from "../../data/items.js";
@@ -269,6 +270,17 @@ function formatStatModPairs(statsObj, modsObj) {
 }
 
 /**
+ * メイン武器の付与属性バッジHTMLを返す（無属性時は空文字）
+ * @param {object|null|undefined} item
+ * @returns {string}
+ */
+export function formatEquipElementBadge(item) {
+  const el = getEquipmentElement(item);
+  if (!el || el === "none") return "";
+  return `<span class="badge-elem elem-${el}">${ELEMENT_LABELS[el] || el}</span>`;
+}
+
+/**
  * 装備のステータス・OP表示（簡易1行 ⇔ 由来別詳細内訳）HTMLを生成する
  * @param {object} item
  * @param {boolean} isDetailed
@@ -463,6 +475,7 @@ export function renderPartyView(container, state, handlers = {}) {
             <span class="equip-item-name ${item ? "rarity-" + item.rarity : "empty-slot"}">
               ${item ? `[${rMeta.label}] ${formatEquipmentName(item)}` : "未装備"}
             </span>
+            ${item ? formatEquipElementBadge(item) : ""}
             ${item?.isUniqueDrop ? `<span class="badge badge-unique">★固有</span>` : ""}
             ${
               item
@@ -818,6 +831,7 @@ function renderInventorySection(state, selectedChar) {
                   <div class="inv-item-top">
                     <span class="equip-item-name rarity-${item.rarity}">[${rMeta.label}] ${formatEquipmentName(item)}</span>
                     <span>
+                      ${formatEquipElementBadge(item)}
                       ${item.isUniqueDrop ? `<span class="badge badge-unique">★固有</span>` : ""}
                       <span class="badge badge-subtle">${item.sub_category || "その他"}</span>
                     </span>

@@ -292,6 +292,7 @@ export const BASE_ITEMS = [
   {
     id: "sword_lightning_rod",
     name: "ベルーガの避雷針剣",
+    element: "thunder",
     slot: "main_weapon",
     weapon_type: "sword",
     sub_category: "剣",
@@ -305,6 +306,7 @@ export const BASE_ITEMS = [
   {
     id: "staff_coral",
     name: "珊瑚の水魔杖",
+    element: "water",
     slot: "main_weapon",
     weapon_type: "staff",
     sub_category: "杖",
@@ -318,6 +320,7 @@ export const BASE_ITEMS = [
   {
     id: "gun_steam_rifle",
     name: "ギアヘイム式蒸気銃",
+    element: "fire",
     slot: "main_weapon",
     weapon_type: "gun",
     sub_category: "魔導銃",
@@ -331,6 +334,7 @@ export const BASE_ITEMS = [
   {
     id: "spear_steam_lance",
     name: "蒸気竜騎槍",
+    element: "wind",
     slot: "main_weapon",
     weapon_type: "spear",
     sub_category: "槍",
@@ -344,6 +348,7 @@ export const BASE_ITEMS = [
   {
     id: "axe_blazing",
     name: "業火の戦斧",
+    element: "fire",
     slot: "main_weapon",
     weapon_type: "axe",
     sub_category: "斧",
@@ -357,6 +362,7 @@ export const BASE_ITEMS = [
   {
     id: "sword_desert_scimitar",
     name: "砂塵の曲刀",
+    element: "earth",
     slot: "main_weapon",
     weapon_type: "sword",
     sub_category: "剣",
@@ -383,6 +389,7 @@ export const BASE_ITEMS = [
   {
     id: "mace_sun_scepter",
     name: "太陽王の聖杖鎚",
+    element: "holy",
     slot: "main_weapon",
     weapon_type: "mace",
     sub_category: "メイス",
@@ -396,6 +403,7 @@ export const BASE_ITEMS = [
   {
     id: "wand_obsidian_curse",
     name: "黒曜の呪杖",
+    element: "dark",
     slot: "main_weapon",
     weapon_type: "wand",
     sub_category: "ワンド",
@@ -411,6 +419,7 @@ export const BASE_ITEMS = [
   {
     id: "greatsword_frost_dragon",
     name: "蒼氷竜の大剣",
+    element: "ice",
     slot: "main_weapon",
     weapon_type: "greatsword",
     sub_category: "大剣",
@@ -424,6 +433,7 @@ export const BASE_ITEMS = [
   {
     id: "dagger_shadow_fang",
     name: "影縫いの暗殺刃",
+    element: "dark",
     slot: "main_weapon",
     weapon_type: "dagger",
     sub_category: "短剣",
@@ -437,6 +447,7 @@ export const BASE_ITEMS = [
   {
     id: "spear_glacial_dragon",
     name: "氷結の竜槍",
+    element: "ice",
     slot: "main_weapon",
     weapon_type: "spear",
     sub_category: "槍",
@@ -450,6 +461,7 @@ export const BASE_ITEMS = [
   {
     id: "gun_railgun",
     name: "高圧電磁レールガン",
+    element: "thunder",
     slot: "main_weapon",
     weapon_type: "gun",
     sub_category: "魔導銃",
@@ -463,6 +475,7 @@ export const BASE_ITEMS = [
   {
     id: "staff_glacial_sage",
     name: "氷晶の賢者杖",
+    element: "ice",
     slot: "main_weapon",
     weapon_type: "staff",
     sub_category: "杖",
@@ -476,6 +489,7 @@ export const BASE_ITEMS = [
   {
     id: "sword_astral_star",
     name: "星屑の聖剣",
+    element: "holy",
     slot: "main_weapon",
     weapon_type: "sword",
     sub_category: "剣",
@@ -489,6 +503,7 @@ export const BASE_ITEMS = [
   {
     id: "bow_astral_sky",
     name: "星環の天弓",
+    element: "wind",
     slot: "main_weapon",
     weapon_type: "bow",
     sub_category: "弓",
@@ -502,6 +517,7 @@ export const BASE_ITEMS = [
   {
     id: "gun_astral_cannon",
     name: "星環魔導砲",
+    element: "thunder",
     slot: "main_weapon",
     weapon_type: "gun",
     sub_category: "魔導銃",
@@ -1010,6 +1026,7 @@ export const BASE_ITEMS = [
   {
     id: "sword_zahar_vampire",
     name: "砂漠王の吸血曲刀",
+    element: "fire",
     slot: "main_weapon",
     weapon_type: "sword",
     sub_category: "剣",
@@ -1050,6 +1067,7 @@ export const BASE_ITEMS = [
   {
     id: "spear_norn_valkyrie",
     name: "白銀戦乙女の氷槍",
+    element: "ice",
     slot: "main_weapon",
     weapon_type: "spear",
     sub_category: "槍",
@@ -1177,6 +1195,7 @@ export const BASE_ITEMS = [
   {
     id: "uniq_warden_holy_sword",
     name: "守護騎士の聖誓剣",
+    element: "holy",
     slot: "main_weapon",
     weapon_type: "sword",
     sub_category: "剣",
@@ -1220,6 +1239,7 @@ export const BASE_ITEMS = [
   {
     id: "uniq_jelly_storm_wand",
     name: "雷雲クラゲの放電ワンド",
+    element: "thunder",
     slot: "main_weapon",
     weapon_type: "wand",
     sub_category: "ワンド",
@@ -1235,6 +1255,7 @@ export const BASE_ITEMS = [
   {
     id: "uniq_sahuagin_trident",
     name: "深海兵の三叉槍",
+    element: "water",
     slot: "main_weapon",
     weapon_type: "spear",
     sub_category: "槍",
@@ -1250,6 +1271,7 @@ export const BASE_ITEMS = [
   {
     id: "uniq_kraken_abyss_staff",
     name: "深海王の蒼淵杖",
+    element: "water",
     slot: "main_weapon",
     weapon_type: "staff",
     sub_category: "杖",
@@ -1321,6 +1343,7 @@ export const BASE_ITEMS = [
   {
     id: "uniq_drone_arc_gun",
     name: "高圧ドローンの電磁魔導銃",
+    element: "thunder",
     slot: "main_weapon",
     weapon_type: "gun",
     sub_category: "魔導銃",
@@ -1394,6 +1417,7 @@ export const BASE_ITEMS = [
   {
     id: "uniq_jackal_obsidian_axe",
     name: "黒曜砂狼の断骨斧",
+    element: "dark",
     slot: "main_weapon",
     weapon_type: "axe",
     sub_category: "斧",
@@ -1465,6 +1489,7 @@ export const BASE_ITEMS = [
   {
     id: "uniq_sovereign_genesis_blade",
     name: "星環の創世大剣",
+    element: "holy",
     slot: "main_weapon",
     weapon_type: "greatsword",
     sub_category: "大剣",
@@ -1554,6 +1579,7 @@ export const BASE_ITEMS = [
   {
     id: "uniq_wraith_prayer_mace",
     name: "亡霊司祭の鎮魂槌",
+    element: "holy",
     slot: "main_weapon",
     weapon_type: "mace",
     sub_category: "メイス",
@@ -1585,6 +1611,7 @@ export const BASE_ITEMS = [
   {
     id: "uniq_coral_greatsword",
     name: "岩礁巨人の珊瑚大剣",
+    element: "water",
     slot: "main_weapon",
     weapon_type: "greatsword",
     sub_category: "大剣",
@@ -1643,6 +1670,7 @@ export const BASE_ITEMS = [
   {
     id: "uniq_boiler_iron_axe",
     name: "ボイラー兵の蒸気戦斧",
+    element: "fire",
     slot: "main_weapon",
     weapon_type: "axe",
     sub_category: "斧",
@@ -1658,6 +1686,7 @@ export const BASE_ITEMS = [
   {
     id: "uniq_clockbat_wing_bow",
     name: "歯車翼の連射弓",
+    element: "wind",
     slot: "main_weapon",
     weapon_type: "bow",
     sub_category: "弓",
@@ -1688,6 +1717,7 @@ export const BASE_ITEMS = [
   {
     id: "uniq_bandit_sand_bow",
     name: "紅砂盗賊の曲弓",
+    element: "earth",
     slot: "main_weapon",
     weapon_type: "bow",
     sub_category: "弓",
@@ -1717,6 +1747,7 @@ export const BASE_ITEMS = [
   {
     id: "uniq_mummy_ankh_staff",
     name: "黄金ミイラの聖呪杖",
+    element: "dark",
     slot: "main_weapon",
     weapon_type: "staff",
     sub_category: "杖",
@@ -1732,6 +1763,7 @@ export const BASE_ITEMS = [
   {
     id: "uniq_sentinel_obsidian_spear",
     name: "黒曜守護像の冥槍",
+    element: "dark",
     slot: "main_weapon",
     weapon_type: "spear",
     sub_category: "槍",
@@ -1762,6 +1794,7 @@ export const BASE_ITEMS = [
   {
     id: "uniq_frostmage_icicle_wand",
     name: "霜魔導師の氷晶ワンド",
+    element: "ice",
     slot: "main_weapon",
     weapon_type: "wand",
     sub_category: "ワンド",
@@ -1848,6 +1881,7 @@ export const BASE_ITEMS = [
   {
     id: "uniq_stardrake_halberd",
     name: "星屑竜兵の星辰戟",
+    element: "holy",
     slot: "main_weapon",
     weapon_type: "spear",
     sub_category: "槍",
@@ -2110,6 +2144,7 @@ export const AFFIXES = [
     id: "prefix_blazing",
     type: "prefix",
     name: "業火の",
+    grant_element: "fire",
     weight_by_region: { zahar: 2.5, gearheim: 1.5, default: 1.0 },
     flat_stats: { ATK: [2, 6] },
     modifiers: { fire_dmg_pct: [12, 24] }
@@ -2118,6 +2153,7 @@ export const AFFIXES = [
     id: "prefix_gale",
     type: "prefix",
     name: "疾風の",
+    grant_element: "wind",
     weight_by_region: { arcadia: 1.8, aeterna: 1.8, default: 1.0 },
     flat_stats: { SPD: [3, 8], TEC: [2, 5] },
     modifiers: { wind_dmg_pct: [10, 18] }
@@ -2150,6 +2186,7 @@ export const AFFIXES = [
     id: "prefix_thunder",
     type: "prefix",
     name: "雷鳴の",
+    grant_element: "thunder",
     weight_by_region: { beluga: 1.8, gearheim: 1.8, default: 1.0 },
     flat_stats: { MATK: [2, 6], SPD: [2, 5] },
     modifiers: { thunder_dmg_pct: [12, 22] }
@@ -2166,6 +2203,7 @@ export const AFFIXES = [
     id: "prefix_earth",
     type: "prefix",
     name: "大地の",
+    grant_element: "earth",
     weight_by_region: { zahar: 2.2, default: 1.0 },
     flat_stats: { DEF: [4, 9], HP: [15, 32] },
     modifiers: { earth_dmg_pct: [12, 22] }
@@ -2174,6 +2212,7 @@ export const AFFIXES = [
     id: "prefix_glacial",
     type: "prefix",
     name: "氷結の",
+    grant_element: "ice",
     weight_by_region: { nornheim: 2.5, default: 1.0 },
     flat_stats: { MATK: [4, 9], MDEF: [3, 8] },
     modifiers: { ice_dmg_pct: [12, 24] }
@@ -2182,6 +2221,7 @@ export const AFFIXES = [
     id: "prefix_holy",
     type: "prefix",
     name: "聖光の",
+    grant_element: "holy",
     weight_by_region: { aeterna: 2.4, zahar: 1.5, default: 1.0 },
     flat_stats: { MATK: [4, 9], MDEF: [4, 9] },
     modifiers: { holy_dmg_pct: [12, 22] }
@@ -2190,9 +2230,19 @@ export const AFFIXES = [
     id: "prefix_abyss",
     type: "prefix",
     name: "深淵の",
+    grant_element: "dark",
     weight_by_region: { beluga: 1.6, zahar: 1.6, default: 1.0 },
     flat_stats: { MATK: [4, 8], TEC: [3, 7] },
     modifiers: { dark_dmg_pct: [12, 22] }
+  },
+  {
+    id: "prefix_ocean",
+    type: "prefix",
+    name: "蒼海の",
+    grant_element: "water",
+    weight_by_region: { beluga: 2.4, nornheim: 1.3, default: 1.0 },
+    flat_stats: { MATK: [2, 6], MDEF: [2, 6] },
+    modifiers: { water_dmg_pct: [12, 22] }
   },
   {
     id: "suffix_plunderer",
@@ -2507,6 +2557,40 @@ export function getItemById(itemId) {
  */
 export function getMaterialById(materialId) {
   return MATERIALS.find((mat) => mat.id === materialId);
+}
+
+/**
+ * 属性武器で無属性スキル・通常攻撃を行った際の低確率（5%）状態異常付与テーブル
+ * 魔法職の役割を損なわないよう控えめな確率に設定
+ */
+export const WEAPON_ELEMENT_STATUS = {
+  fire: { id: "burn", chance: 0.05, duration: 2 },
+  water: { id: "wet", chance: 0.05, duration: 2 },
+  thunder: { id: "shock", chance: 0.05, duration: 2 },
+  ice: { id: "freeze", chance: 0.05, duration: 2 },
+  dark: { id: "poison", chance: 0.05, duration: 2 },
+  earth: { id: "slow", chance: 0.05, duration: 2 }
+};
+
+/**
+ * メイン武器インスタンスの実効付与属性を返す（ベース固有属性 → 接頭辞属性 → 保存済みelement → "none"）
+ * @param {object|null|undefined} item
+ * @returns {string}
+ */
+export function getEquipmentElement(item) {
+  if (!item || item.slot !== "main_weapon") return "none";
+  const baseDef = item.baseId ? getItemById(item.baseId) : null;
+  if (baseDef?.element && baseDef.element !== "none") {
+    return baseDef.element;
+  }
+  const prefixDef = item.prefixId ? getAffixById(item.prefixId) : null;
+  if (prefixDef?.grant_element && prefixDef.grant_element !== "none") {
+    return prefixDef.grant_element;
+  }
+  if (item.element && item.element !== "none") {
+    return item.element;
+  }
+  return "none";
 }
 
 /**

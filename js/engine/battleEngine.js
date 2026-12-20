@@ -6,7 +6,13 @@
 import { getRegionById, getSpotById } from "../../data/regions.js";
 import { getEnemyById } from "../../data/enemies.js";
 import { getJobById } from "../../data/jobs.js";
-import { AFFIXES, RARITY_META, getMaterialById } from "../../data/items.js";
+import {
+  AFFIXES,
+  RARITY_META,
+  WEAPON_ELEMENT_STATUS,
+  getEquipmentElement,
+  getMaterialById
+} from "../../data/items.js";
 import {
   getMasteryById,
   computeMasteryPassiveValue,
@@ -1630,6 +1636,80 @@ export class BattleEngine {
   }
 
   /**
+   * 属性武器の付与属性による低確率（基本5%）状態異常付与を試みる
+   * 魔法職の役割を残すため補正影響も控えめ・ボス/格上耐性あり
+   * @param {object} actor
+   * @param {object} target
+   * @param {{ id: string, chance?: number, duration?: number }} wStatus
+   */
+  _tryApplyWeaponElementStatus(actor, target, wStatus) {
+    if (!wStatus || !target || target.hp <= 0) return;
+    const bonusPct =
+      actor.stats?.statusChanceBonusPct !== undefined
+        ? actor.stats.statusChanceBonusPct
+        : Math.min(20, Math.max(0, ((actor.stats?.TEC || 10) - 10) * 0.5));
+    let finalChance = Math.min(
+      0.12,
+      (wStatus.chance ?? 0.05) + (Math.max(0, bonusPct) / 100) * 0.2
+    );
+    if (target.side === "enemy") {
+      if (target.isBoss) {
+        finalChance *= 0.65;
+      }
+      const lvDiff = (target.level || 1) - (actor.level || 1);
+      if (lvDiff > 0) {
+        finalChance *= Math.max(0.5, 1 - lvDiff * 0.04);
+      }
+    }
+    if (Math.random() < finalChance) {
+      this._applyStatusToUnit(target, wStatus.id, wStatus.duration || 2);
+    }
+  }
+
+  /**
+   * 味方攻撃スキルへメイン武器の付与属性（無属性時）または同一属性共鳴（+10%）を適用する
+   * @param {object|undefined} charModel
+   * @param {object} skill
+   * @returns {object}
+   */
+  _resolveAllyAttackSkill(charModel, skill) {
+    if (!skill) return skill;
+    const weaponElement = getEquipmentElement(charModel?.equipment?.main_weapon);
+    const rawElement = skill.element || "none";
+    if (rawElement === "none" && weaponElement !== "none") {
+      return {
+        ...skill,
+        element: weaponElement,
+        tags: Array.from(new Set([...(skill.tags || []), `element:${weaponElement}`])),
+        _isWeaponImbued: true,
+        _isResonance: false
+      };
+    }
+    if (rawElement !== "none" && weaponElement === rawElement) {
+      return {
+        ...skill,
+        _isWeaponImbued: false,
+        _isResonance: true
+      };
+    }
+    return skill;
+  }
+
+  /**
+   * ダメージ計算結果からログ用の弱点・耐性・共鳴タグ文字列を生成する
+   * @param {{ affinity?: string, isResonance?: boolean }} result
+   * @returns {string}
+   */
+  _formatAffinityLogTag(result) {
+    if (!result) return "";
+    let tag = "";
+    if (result.isResonance) tag += "【共鳴】";
+    if (result.affinity === "weak") tag += "【弱点!】";
+    else if (result.affinity === "resist") tag += "【耐性】";
+    return tag;
+  }
+
+  /**
    * ユニットに状態異常を付与（または持続延長）してログを出力する
    * @param {object} unit
    * @param {string} statusId
@@ -1670,16 +1750,27 @@ export class BattleEngine {
 
     const charModel = this.state.party.find((c) => c.id === actor.id);
 
-    const combineCharTags = (baseTags = []) => {
+    const combineCharTags = (baseTags = [], includeWeaponElement = false) => {
       if (!charModel) return baseTags;
       const nonWeaponSkillTags = (baseTags || []).filter((t) => !t.startsWith("weapon:"));
       const wTags = charModel.equipment?.main_weapon?.tags || [];
       const sTags = charModel.equipment?.sub_weapon?.tags || [];
+      const weaponEl = includeWeaponElement
+        ? getEquipmentElement(charModel.equipment?.main_weapon)
+        : "none";
+      const weaponElTags = weaponEl !== "none" ? [`element:${weaponEl}`] : [];
       const unarmedTags = !charModel.equipment?.main_weapon ? ["action:martial"] : [];
       const lowHpTags =
         actor.hp > 0 && actor.hp <= actor.maxHp * 0.35 ? ["action:low_hp"] : [];
       return Array.from(
-        new Set([...nonWeaponSkillTags, ...wTags, ...sTags, ...unarmedTags, ...lowHpTags])
+        new Set([
+          ...nonWeaponSkillTags,
+          ...wTags,
+          ...sTags,
+          ...weaponElTags,
+          ...unarmedTags,
+          ...lowHpTags
+        ])
       );
     };
 
@@ -1755,24 +1846,26 @@ export class BattleEngine {
       return;
     }
 
+    const effectiveSkill = this._resolveAllyAttackSkill(charModel, skill);
+
     const targets =
-      skill.target === "all"
+      effectiveSkill.target === "all"
         ? aliveEnemies.filter((e) => e.hp > 0)
-        : [this._pickAllyTarget(aliveEnemies, skill, Boolean(forcedSkill))];
+        : [this._pickAllyTarget(aliveEnemies, effectiveSkill, Boolean(forcedSkill))];
 
     const mpGain = (skill.mp_recover || 0) + 1;
     actor.mp = Math.min(actor.maxMp, actor.mp + mpGain);
 
-    // 行動タグ＋装備武器/盾タグで熟練度EXPを加算＆スキル使い込み成長
+    // 行動タグ＋装備武器/盾タグ＋武器付与属性タグで熟練度EXPを加算＆スキル使い込み成長
     if (charModel) {
-      processActionTags(this.state, charModel, combineCharTags(skill.tags || []), 1);
+      processActionTags(this.state, charModel, combineCharTags(effectiveSkill.tags || [], true), 1);
       this._grantUsedSkillExp(actor, charModel, skill);
       actor.stats = calculateCharacterStats(charModel);
     }
 
     const elemTag =
-      skill.element && skill.element !== "none"
-        ? `[${ELEMENT_LABELS[skill.element] || skill.element}]`
+      effectiveSkill.element && effectiveSkill.element !== "none"
+        ? `[${ELEMENT_LABELS[effectiveSkill.element] || effectiveSkill.element}]`
         : "";
 
     let totalDealtDmg = 0;
@@ -1781,10 +1874,11 @@ export class BattleEngine {
     for (const target of targets) {
       if (target.hp <= 0) continue;
       const wasAlive = target.hp > 0;
-      const reaction = this._findReaction(target, skill);
-      const result = this._calculateDamage(actor, target, skill, reaction);
+      const reaction = this._findReaction(target, effectiveSkill);
+      const result = this._calculateDamage(actor, target, effectiveSkill, reaction);
       totalDealtDmg += Math.min(target.hp, result.damage);
       target.hp = Math.max(0, target.hp - result.damage);
+      const affText = this._formatAffinityLogTag(result);
       const critText = result.isCrit ? "【会心!】" : "";
 
       if (reaction) {
@@ -1811,7 +1905,7 @@ export class BattleEngine {
 
         appendBattleLog(
           this.state,
-          `${reaction.icon || "⚡"}【連携発動：${reaction.name}】${actor.name} の【${skill.name}】！ ${critText}${target.name} に ${result.damage} ダメージ！（残HP:${target.hp}）`,
+          `${reaction.icon || "⚡"}【連携発動：${reaction.name}】${actor.name} の${elemTag}【${skill.name}】！ ${affText}${critText}${target.name} に ${result.damage} ダメージ！（残HP:${target.hp}）`,
           "reaction"
         );
 
@@ -1888,7 +1982,7 @@ export class BattleEngine {
       } else {
         appendBattleLog(
           this.state,
-          `${actor.name} の${elemTag}【${skill.name}】！ ${critText}${target.name} に ${result.damage} ダメージ！（残HP:${target.hp}）`,
+          `${actor.name} の${elemTag}【${skill.name}】！ ${affText}${critText}${target.name} に ${result.damage} ダメージ！（残HP:${target.hp}）`,
           "player"
         );
       }
@@ -1897,8 +1991,14 @@ export class BattleEngine {
         killedCount += 1;
       }
 
-      // 状態異常付与判定
+      // 状態異常付与判定（スキル固有の異常がなければ、武器付与属性の低確率5%異常を判定）
       this._tryApplyStatus(actor, target, skill);
+      if (effectiveSkill._isWeaponImbued && !skill.apply_status && target.hp > 0) {
+        const wStatus = WEAPON_ELEMENT_STATUS[effectiveSkill.element];
+        if (wStatus) {
+          this._tryApplyWeaponElementStatus(actor, target, wStatus);
+        }
+      }
     }
 
     // 装備OP「連撃手」などによる追撃判定（生存している主対象へ1回）
@@ -1906,16 +2006,17 @@ export class BattleEngine {
     const followUpPct = actor.stats.followUpPct || 0;
     if (followTarget && followUpPct > 0 && Math.random() * 100 < followUpPct) {
       const followWasAlive = followTarget.hp > 0;
-      const followSkill = { ...skill, power_rate: (skill.power_rate || 1.0) * 0.55 };
+      const followSkill = { ...effectiveSkill, power_rate: (effectiveSkill.power_rate || 1.0) * 0.55 };
       const followRes = this._calculateDamage(actor, followTarget, followSkill, null);
       totalDealtDmg += Math.min(followTarget.hp, followRes.damage);
       followTarget.hp = Math.max(0, followTarget.hp - followRes.damage);
       if (followWasAlive && followTarget.hp <= 0) {
         killedCount += 1;
       }
+      const followAff = this._formatAffinityLogTag(followRes);
       appendBattleLog(
         this.state,
-        `↳ ${actor.name} の追撃！ ${followTarget.name} に ${followRes.damage} ダメージ！（残HP:${followTarget.hp}）`,
+        `↳ ${actor.name} の追撃！ ${followAff}${followTarget.name} に ${followRes.damage} ダメージ！（残HP:${followTarget.hp}）`,
         "player"
       );
     }
@@ -2114,6 +2215,7 @@ export class BattleEngine {
       const finalDmg = Math.max(1, Math.round(result.damage * defendMult * dmgCutMult));
       target.hp = Math.max(0, target.hp - finalDmg);
 
+      const affText = this._formatAffinityLogTag(result);
       const critText = result.isCrit ? "【痛恨!】" : "";
       const defText = target.defending ? "[防御軽減]" : "";
       if (rawReaction) {
@@ -2124,7 +2226,7 @@ export class BattleEngine {
         }
         appendBattleLog(
           this.state,
-          `⚠️【敵の連携：${rawReaction.name}】${actor.name} の【${skill.name}】！ ${critText}${defText}${target.name} に ${finalDmg} ダメージ！（残HP:${target.hp}/${target.maxHp}）`,
+          `⚠️【敵の連携：${rawReaction.name}】${actor.name} の【${skill.name}】！ ${affText}${critText}${defText}${target.name} に ${finalDmg} ダメージ！（残HP:${target.hp}/${target.maxHp}）`,
           "warning"
         );
         const resistMult = 1 - Math.min(85, target.stats?.statusResistPct || 0) / 100;
@@ -2169,7 +2271,7 @@ export class BattleEngine {
       } else {
         appendBattleLog(
           this.state,
-          `${actor.name} の【${skill.name}】！ ${critText}${defText}${target.name} に ${finalDmg} ダメージ！（残HP:${target.hp}/${target.maxHp}）`,
+          `${actor.name} の【${skill.name}】！ ${affText}${critText}${defText}${target.name} に ${finalDmg} ダメージ！（残HP:${target.hp}/${target.maxHp}）`,
           "enemy"
         );
       }
@@ -2202,15 +2304,25 @@ export class BattleEngine {
           stat_type: "ATK",
           element: "none"
         };
-        const counterSkill = { ...baseAttack, power_rate: 0.75 };
+        const counterSkill = this._resolveAllyAttackSkill(targetModel, {
+          ...baseAttack,
+          power_rate: 0.75
+        });
         const counterRes = this._calculateDamage(target, actor, counterSkill, null);
         const dealtCounter = Math.min(actor.hp, counterRes.damage);
         actor.hp = Math.max(0, actor.hp - counterRes.damage);
+        const counterAff = this._formatAffinityLogTag(counterRes);
         appendBattleLog(
           this.state,
-          `⚔️ ${target.name} の反撃！ ${counterRes.isCrit ? "【会心!】" : ""}${actor.name} に ${counterRes.damage} ダメージ！（残HP:${actor.hp}）`,
+          `⚔️ ${target.name} の反撃！ ${counterAff}${counterRes.isCrit ? "【会心!】" : ""}${actor.name} に ${counterRes.damage} ダメージ！（残HP:${actor.hp}）`,
           "player"
         );
+        if (counterSkill._isWeaponImbued && actor.hp > 0) {
+          const wStatus = WEAPON_ELEMENT_STATUS[counterSkill.element];
+          if (wStatus) {
+            this._tryApplyWeaponElementStatus(target, actor, wStatus);
+          }
+        }
 
         const lifestealPct = Math.min(35, target.stats?.lifestealPct || 0);
         if (dealtCounter > 0 && lifestealPct > 0 && target.hp < target.maxHp) {
@@ -2387,16 +2499,20 @@ export class BattleEngine {
       (80 / (80 + effectiveDef));
 
     let elementMult = 1.0;
+    let affinity = "neutral";
     if (skill.element && skill.element !== "none") {
       if ((defender.weaknesses || []).includes(skill.element)) {
         elementMult = 1.3;
+        affinity = "weak";
       } else if ((defender.resistances || []).includes(skill.element)) {
         elementMult = 0.7;
+        affinity = "resist";
       }
       const elemBonusPct = attacker.stats.elementDmgPct?.[skill.element] || 0;
       elementMult *= 1 + elemBonusPct / 100;
     }
 
+    const resonanceMult = skill._isResonance ? 1.1 : 1.0;
     const reactionMult = reaction
       ? (reaction.damage_multiplier || 1.0) * (1 + (attacker.stats?.reactionDmgPct || 0) / 100)
       : 1.0;
@@ -2411,10 +2527,18 @@ export class BattleEngine {
 
     const finalDamage = Math.max(
       1,
-      Math.round(baseDamage * elementMult * reactionMult * bossMult * critMult * rand)
+      Math.round(
+        baseDamage * elementMult * resonanceMult * reactionMult * bossMult * critMult * rand
+      )
     );
 
-    return { damage: finalDamage, isCrit, elementMult };
+    return {
+      damage: finalDamage,
+      isCrit,
+      elementMult,
+      affinity,
+      isResonance: Boolean(skill._isResonance)
+    };
   }
 
   /**

@@ -499,6 +499,7 @@ export function rollReforgePreview(state, uid, mode, regionId) {
       rarity: rolled.rarity,
       prefixId: rolled.prefixId,
       suffixId: rolled.suffixId,
+      element: rolled.element || "none",
       enhanceLevel: enhanceLv,
       baseRolledStats: rolled.baseRolledStats,
       statSources: rolled.statSources,
@@ -613,6 +614,10 @@ export function rollReforgePreview(state, uid, mode, regionId) {
       rarity: item.rarity,
       prefixId: item.prefixId,
       suffixId: item.suffixId,
+      element:
+        item.slot === "main_weapon"
+          ? baseDef?.element || newPrefixSource?.grant_element || getAffixById(item.prefixId)?.grant_element || "none"
+          : "none",
       enhanceLevel: enhanceLv,
       baseRolledStats: newBaseRolledStats,
       statSources: {
@@ -663,6 +668,9 @@ export function applyReforgePreview(state, preview) {
   item.rarity = preview.rarity;
   item.prefixId = preview.prefixId;
   item.suffixId = preview.suffixId;
+  if (preview.element !== undefined) {
+    item.element = preview.element;
+  }
   item.enhanceLevel = preview.enhanceLevel;
   item.baseRolledStats = { ...preview.baseRolledStats };
   if (preview.statSources) {
@@ -871,6 +879,10 @@ export function imprintAffixShard(state, uid, affixId) {
   item.rarity = info.nextRarity;
   item.prefixId = info.nextPrefixId;
   item.suffixId = info.nextSuffixId;
+  item.element =
+    item.slot === "main_weapon"
+      ? baseDef.element || nextPrefix?.grant_element || "none"
+      : "none";
   item.enhanceLevel = info.nextLevel;
   item.baseRolledStats = newBaseRolledStats;
   item.statSources = {

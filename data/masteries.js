@@ -181,9 +181,9 @@ export const MASTERIES = [
     category: "combat",
     unlock_conditions: null,
     trigger_tags_all: ["element:fire"],
-    trigger_tags_any: ["action:magic", "action:spellblade", "action:ranged"],
+    trigger_tags_any: [],
     stat_per_rank: { MATK: 1 },
-    description: "火属性スキルや魔法で成長。魔法攻撃力を少しずつ永続強化する。"
+    description: "火属性スキルや属性武器での攻撃で成長。魔法攻撃力を少しずつ永続強化する。"
   },
   {
     id: "thunder_magic",
@@ -191,9 +191,9 @@ export const MASTERIES = [
     category: "combat",
     unlock_conditions: null,
     trigger_tags_all: ["element:thunder"],
-    trigger_tags_any: ["action:magic", "action:spellblade", "action:ranged"],
+    trigger_tags_any: [],
     stat_per_rank: { SPD: 1 },
-    description: "雷属性スキルや魔法で成長。行動速度を少しずつ永続強化する。"
+    description: "雷属性スキルや属性武器での攻撃で成長。行動速度を少しずつ永続強化する。"
   },
   {
     id: "water_ice_magic",

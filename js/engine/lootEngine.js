@@ -224,6 +224,10 @@ export function createEquipmentInstance(baseId, options = {}) {
     rarity,
     prefixId,
     suffixId,
+    element:
+      base.slot === "main_weapon"
+        ? base.element || options.prefix?.grant_element || "none"
+        : "none",
     enhanceLevel: 0,
     baseRolledStats: { ...stats },
     statSources: {

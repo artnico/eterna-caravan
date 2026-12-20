@@ -1109,6 +1109,65 @@ body {
   font-size: 10px;
 }
 
+.badge-elem {
+  display: inline-block;
+  padding: 0 5px;
+  border-radius: 3px;
+  font-size: 10px;
+  font-weight: 700;
+  line-height: 1.45;
+  vertical-align: middle;
+  border: 1px solid transparent;
+}
+
+.elem-fire {
+  background: rgba(255, 102, 74, 0.2);
+  border-color: rgba(255, 102, 74, 0.55);
+  color: #ff9c88;
+}
+
+.elem-water {
+  background: rgba(74, 168, 255, 0.2);
+  border-color: rgba(74, 168, 255, 0.55);
+  color: #8fd0ff;
+}
+
+.elem-wind {
+  background: rgba(94, 214, 152, 0.2);
+  border-color: rgba(94, 214, 152, 0.55);
+  color: #8ef0bb;
+}
+
+.elem-earth {
+  background: rgba(204, 156, 86, 0.22);
+  border-color: rgba(204, 156, 86, 0.55);
+  color: #e6c289;
+}
+
+.elem-thunder {
+  background: rgba(248, 214, 72, 0.2);
+  border-color: rgba(248, 214, 72, 0.55);
+  color: #ffea85;
+}
+
+.elem-ice {
+  background: rgba(114, 224, 248, 0.2);
+  border-color: rgba(114, 224, 248, 0.55);
+  color: #a6f0ff;
+}
+
+.elem-holy {
+  background: rgba(255, 240, 178, 0.22);
+  border-color: rgba(255, 240, 178, 0.55);
+  color: #fff2b2;
+}
+
+.elem-dark {
+  background: rgba(176, 118, 245, 0.22);
+  border-color: rgba(176, 118, 245, 0.55);
+  color: #d6afff;
+}
+
 .rarity-common {
   color: #eef2f7;
 }

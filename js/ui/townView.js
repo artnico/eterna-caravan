@@ -38,7 +38,7 @@ import {
   getMaterialMarketInfo,
   getTownShopStatus
 } from "../engine/townEngine.js";
-import { renderEquipStatsBlock } from "./partyView.js";
+import { renderEquipStatsBlock, formatEquipElementBadge } from "./partyView.js";
 
 let rumorOffset = 0;
 let lastTownFeedback = "";
@@ -236,6 +236,7 @@ function renderForgeSubTab(state, region) {
                 <div class="forge-target-top">
                   <span class="equip-item-name rarity-${item.rarity}">[${rMeta.label}] ${formatEquipmentName(item)}</span>
                   <span>
+                    ${formatEquipElementBadge(item)}
                     ${item.isUniqueDrop ? `<span class="badge badge-unique">★固有</span>` : ""}
                     <span class="badge badge-subtle">${label}</span>
                   </span>
@@ -345,12 +346,12 @@ function renderForgeSubTab(state, region) {
           <div class="breakdown-subhead">リフォージ結果の確認（採用すると上書きされます）</div>
           <div class="compare-box">
             <div class="compare-label">変更前（現在）</div>
-            <div class="equip-item-name rarity-${before.rarity}">[${beforeMeta.label}] ${formatEquipmentName(before)}</div>
+            <div class="equip-item-name rarity-${before.rarity}">[${beforeMeta.label}] ${formatEquipmentName(before)} ${formatEquipElementBadge(before)}</div>
             ${renderEquipStatsBlock(before, true, { interactive: false, align: "left" })}
           </div>
           <div class="compare-box compare-after">
             <div class="compare-label">変更後（候補）</div>
-            <div class="equip-item-name rarity-${after.rarity}">[${afterMeta.label}] ${formatEquipmentName(after)}</div>
+            <div class="equip-item-name rarity-${after.rarity}">[${afterMeta.label}] ${formatEquipmentName(after)} ${formatEquipElementBadge(after)}</div>
             ${renderEquipStatsBlock(after, true, { interactive: false, align: "left" })}
           </div>
           <div class="btn-group" style="margin-top:8px;">
@@ -464,6 +465,7 @@ function renderForgeSubTab(state, region) {
             <button type="button" class="btn btn-mini btn-toggle-equip-detail ${globalDetailed ? "btn-primary" : ""}">
               ${globalDetailed ? "📋 内訳: 詳細" : "📋 内訳: 簡易"}
             </button>
+            ${formatEquipElementBadge(item)}
             ${item.isUniqueDrop ? `<span class="badge badge-unique">★固有</span>` : ""}
             <span class="badge ${isOvertuneStage ? "badge-boom" : "badge-subtle"}">Lv.+${curLv}</span>
           </span>
