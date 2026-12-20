@@ -1672,12 +1672,15 @@ export class BattleEngine {
 
     const combineCharTags = (baseTags = []) => {
       if (!charModel) return baseTags;
+      const nonWeaponSkillTags = (baseTags || []).filter((t) => !t.startsWith("weapon:"));
       const wTags = charModel.equipment?.main_weapon?.tags || [];
       const sTags = charModel.equipment?.sub_weapon?.tags || [];
       const unarmedTags = !charModel.equipment?.main_weapon ? ["action:martial"] : [];
       const lowHpTags =
         actor.hp > 0 && actor.hp <= actor.maxHp * 0.35 ? ["action:low_hp"] : [];
-      return Array.from(new Set([...baseTags, ...wTags, ...sTags, ...unarmedTags, ...lowHpTags]));
+      return Array.from(
+        new Set([...nonWeaponSkillTags, ...wTags, ...sTags, ...unarmedTags, ...lowHpTags])
+      );
     };
 
     // 防御スキルの処理
