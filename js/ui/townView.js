@@ -15,9 +15,12 @@ import { getMasteryById } from "../../data/masteries.js";
 import {
   PARTY_LIMITS,
   SCOUT_JOB_STARTERS,
+  SCOUT_TRAIT_PASSIVES,
   EXPEDITION_COURSES,
   getScoutOriginProfile,
-  getExpeditionCourseById
+  getExpeditionCourseById,
+  getInnatePassiveById,
+  pickRandomScoutTrait
 } from "../../data/companions.js";
 import { getEnemyById } from "../../data/enemies.js";
 import {
@@ -57,7 +60,8 @@ import {
 import {
   getAllMembers,
   getCompletedExpeditionCount,
-  isMemberOnExpedition
+  isMemberOnExpedition,
+  isTavernUnlocked
 } from "../state.js";
 import {
   getAvailableExpeditionSpots,
@@ -78,6 +82,7 @@ const mapExpandedState = new Map();
 // 酒場・遠征フォーム状態
 let scoutNameDraft = "";
 let scoutJobDraft = "warrior";
+let scoutTraitDraft = "random";
 let expRegionDraft = null;
 let expSpotDraft = null;
 let expCourseDraft = "short";
@@ -800,6 +805,7 @@ export function renderTownView(container, state, handlers = {}) {
         }</div>`;
 
   const completedExpCount = getCompletedExpeditionCount(state);
+  const tavernUnlocked = isTavernUnlocked(state);
   const subTabs = [
     { id: "guild", label: "📜 ギルド" },
     { id: "forge", label: "🔨 鍛冶" },
@@ -807,7 +813,11 @@ export function renderTownView(container, state, handlers = {}) {
     { id: "market", label: "⚖️ 交易" },
     {
       id: "tavern",
-      label: completedExpCount > 0 ? `🍻 酒場(${completedExpCount})` : "🍻 酒場"
+      label: !tavernUnlocked
+        ? "🔒 酒場"
+        : completedExpCount > 0
+          ? `🍻 酒場(${completedExpCount})`
+          : "🍻 酒場"
     }
   ];
 
@@ -1046,6 +1056,20 @@ export function renderTownView(container, state, handlers = {}) {
       scoutJobDraft = e.target.value;
     });
   }
+  const scoutTraitSel = container.querySelector("#select-scout-trait");
+  if (scoutTraitSel) {
+    scoutTraitSel.addEventListener("change", (e) => {
+      scoutTraitDraft = e.target.value;
+      renderTownView(container, state, handlers);
+    });
+  }
+  const randomTraitBtn = container.querySelector("#btn-scout-random-trait");
+  if (randomTraitBtn) {
+    randomTraitBtn.addEventListener("click", () => {
+      scoutTraitDraft = pickRandomScoutTrait().id;
+      renderTownView(container, state, handlers);
+    });
+  }
   const scoutBtn = container.querySelector("#btn-scout-companion");
   if (scoutBtn) {
     scoutBtn.addEventListener("click", () => {
@@ -1053,11 +1077,13 @@ export function renderTownView(container, state, handlers = {}) {
         const res = handlers.onScoutCompanion({
           regionId: region.id,
           name: scoutNameDraft,
-          jobId: scoutJobDraft
+          jobId: scoutJobDraft,
+          traitId: scoutTraitDraft
         });
         lastTownFeedback = res?.message || "";
         if (res?.ok) {
           scoutNameDraft = "";
+          scoutTraitDraft = "random";
         }
         renderTownView(container, state, handlers);
       }
@@ -1159,6 +1185,30 @@ export function renderTownView(container, state, handlers = {}) {
  * @returns {string}
  */
 function renderTavernSubTab(state, region) {
+  if (!isTavernUnlocked(state)) {
+    const unlockedCount = (state.unlockedRegions || []).length;
+    return `
+      <section class="card">
+        <div class="section-header-row">
+          <h2>🔒 酒場・遠征ギルド（未解放）</h2>
+          <span class="badge badge-subtle">ザハール到達で解放</span>
+        </div>
+        <p class="spot-desc" style="margin:6px 0;">
+          オリジナル仲間の勧誘と、控えメンバーの遠征（ディスパッチ）は<strong>『砂塵の皇国ザハール』</strong>へ到達すると解放されます。
+        </p>
+        <div class="hint-text" style="margin:4px 0 8px;">
+          旅の拡大ステップ：アルカディア（1人旅）→ ベルーガ（2人旅）→ ギアヘイム（3人旅）→ <strong>ザハール（4人旅＆酒場・遠征解放）</strong>
+          （現在到達済み：${unlockedCount}か国）
+        </div>
+        <div class="chip-wrap">
+          <span class="chip">🍻 オリジナル仲間スカウト（全6か国出身）</span>
+          <span class="chip">✦ 素質パッシブ選択（全10種）</span>
+          <span class="chip">🧭 控え遠征（15 / 30 / 60戦）</span>
+        </div>
+      </section>
+    `;
+  }
+
   const expeditions = state.expeditions || [];
   const idleReserves = getIdleReserveMembers(state);
   const idleIds = new Set(idleReserves.map((m) => m.id));
@@ -1338,6 +1388,18 @@ function renderTavernSubTab(state, region) {
       return `<option value="${jId}" ${jId === scoutJobDraft ? "selected" : ""}>${j ? j.name : jId}（${j ? j.role : ""}）</option>`;
     })
     .join("");
+  const traitOptions = [
+    `<option value="random" ${scoutTraitDraft === "random" ? "selected" : ""}>🎲 ランダム（おまかせ）</option>`,
+    ...SCOUT_TRAIT_PASSIVES.map(
+      (t) =>
+        `<option value="${t.id}" ${t.id === scoutTraitDraft ? "selected" : ""}>${t.name}（${t.description}）</option>`
+    )
+  ].join("");
+  const previewTrait =
+    scoutTraitDraft && scoutTraitDraft !== "random" ? getInnatePassiveById(scoutTraitDraft) : null;
+  const traitPreviewHtml = previewTrait
+    ? `<div class="innate-passive-banner" style="margin-top:0;">✦ 素質パッシブ【${previewTrait.name}】：${previewTrait.description}</div>`
+    : `<div class="hint-text" style="margin:0;">※ 勧誘時に全10種の素質パッシブからランダムで1つ付与されます（🎲ボタンで事前に引くことも可能）。</div>`;
   const canScout = totalMembers < maxTotalMembers && (state.gold || 0) >= originProfile.hireCost;
   const escapedDraft = scoutNameDraft.replace(/"/g, "&quot;");
 
@@ -1369,6 +1431,11 @@ function renderTavernSubTab(state, region) {
           <button type="button" class="btn btn-small" id="btn-scout-random-name">🎲 名前</button>
         </div>
         <select id="select-scout-job" class="strategy-select" style="width:100%;">${jobOptions}</select>
+        <div class="tavern-form-row">
+          <select id="select-scout-trait" class="strategy-select" style="flex:1 1 180px;">${traitOptions}</select>
+          <button type="button" class="btn btn-small" id="btn-scout-random-trait">🎲 素質</button>
+        </div>
+        ${traitPreviewHtml}
         <button type="button" class="btn btn-primary" id="btn-scout-companion" style="width:100%;" ${canScout ? "" : "disabled"}>
           🍻 仲間を勧誘する（${originProfile.hireCost.toLocaleString()} G）
         </button>

@@ -13,6 +13,11 @@ export const PARTY_LIMITS = {
 };
 
 /**
+ * 酒場スカウト＆遠征（ディスパッチ）の解放リージョンID（砂塵の皇国ザハール到達で解放）
+ */
+export const TAVERN_UNLOCK_REGION_ID = "zahar";
+
+/**
  * ネームド仲間の固有パッシブ定義（主人公＋3名）
  */
 export const NAMED_INNATE_PASSIVES = [
@@ -43,6 +48,92 @@ export const NAMED_INNATE_PASSIVES = [
     description: "TEC+5% / 防御貫通+8% / 追撃発生率+5%",
     stat_pct_bonus: { TEC: 0.05 },
     modifiers: { def_pen_pct: 8, follow_up_pct: 5 }
+  }
+];
+
+/**
+ * オリジナル仲間（キャラメイク）の素質パッシブ定義（全10種）
+ */
+export const SCOUT_TRAIT_PASSIVES = [
+  {
+    id: "trait_swift_stride",
+    name: "韋駄天の脚",
+    description: "SPD+5% / 戦闘開始CT+10%",
+    stat_pct_bonus: { SPD: 0.05 },
+    modifiers: { init_ct_pct: 10 },
+    isTrait: true
+  },
+  {
+    id: "trait_iron_will",
+    name: "鉄壁の覚悟",
+    description: "HP+5% / 被ダメ軽減+5% / 状態異常耐性+8%",
+    stat_pct_bonus: { HP: 0.05 },
+    modifiers: { dmg_cut_pct: 5, status_resist_pct: 8 },
+    isTrait: true
+  },
+  {
+    id: "trait_fierce_blade",
+    name: "猛攻の気迫",
+    description: "ATK+5% / 会心ダメ+10%",
+    stat_pct_bonus: { ATK: 0.05 },
+    modifiers: { crit_dmg_pct: 10 },
+    isTrait: true
+  },
+  {
+    id: "trait_arcane_sense",
+    name: "魔導の天稟",
+    description: "MATK+5% / MP消費軽減+8%",
+    stat_pct_bonus: { MATK: 0.05 },
+    modifiers: { mp_cost_cut_pct: 8 },
+    isTrait: true
+  },
+  {
+    id: "trait_treasure_nose",
+    name: "トレハン気質",
+    description: "LUK+6% / ドロップ率+6% / レア素材率+5%",
+    stat_pct_bonus: { LUK: 0.06 },
+    modifiers: { drop_rate_pct: 6, rare_material_rate: 5 },
+    isTrait: true
+  },
+  {
+    id: "trait_keen_eye",
+    name: "急所見切り",
+    description: "TEC+5% / 会心率+4% / 異常付与率+4%",
+    stat_pct_bonus: { TEC: 0.05 },
+    modifiers: { crit_rate_pct: 4, status_chance_pct: 4 },
+    isTrait: true
+  },
+  {
+    id: "trait_combo_heart",
+    name: "連携の心得",
+    description: "連携ダメージ+10% / 追撃発生率+5%",
+    stat_pct_bonus: {},
+    modifiers: { reaction_dmg_pct: 10, follow_up_pct: 5 },
+    isTrait: true
+  },
+  {
+    id: "trait_vampiric_grit",
+    name: "不屈の闘志",
+    description: "HP+4% / 吸血+4% / 毎ターンHP再生+3%",
+    stat_pct_bonus: { HP: 0.04 },
+    modifiers: { lifesteal_pct: 4, hp_regen_pct: 3 },
+    isTrait: true
+  },
+  {
+    id: "trait_merchant_soul",
+    name: "商人の目利き",
+    description: "獲得G+10% / 獲得EXP+6%",
+    stat_pct_bonus: {},
+    modifiers: { gold_gain_pct: 10, exp_gain_pct: 6 },
+    isTrait: true
+  },
+  {
+    id: "trait_boss_hunter",
+    name: "巨獣狩り",
+    description: "ボス特効+10% / 防御貫通+6%",
+    stat_pct_bonus: {},
+    modifiers: { boss_dmg_pct: 10, def_pen_pct: 6 },
+    isTrait: true
   }
 ];
 
@@ -267,12 +358,23 @@ export const EXPEDITION_COURSES = [
 ];
 
 /**
- * ネームド固有パッシブをIDから取得する
+ * ネームド固有パッシブ／オリジナル素質パッシブをIDから取得する
  * @param {string} id
  * @returns {object|undefined}
  */
 export function getInnatePassiveById(id) {
-  return NAMED_INNATE_PASSIVES.find((p) => p.id === id);
+  return (
+    NAMED_INNATE_PASSIVES.find((p) => p.id === id) ||
+    SCOUT_TRAIT_PASSIVES.find((p) => p.id === id)
+  );
+}
+
+/**
+ * オリジナル仲間の素質パッシブをランダムに1種選ぶ
+ * @returns {object}
+ */
+export function pickRandomScoutTrait() {
+  return SCOUT_TRAIT_PASSIVES[Math.floor(Math.random() * SCOUT_TRAIT_PASSIVES.length)];
 }
 
 /**

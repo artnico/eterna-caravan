@@ -26,7 +26,8 @@ import {
   getAllMembers,
   getCompletedExpeditionCount,
   getMemberExpedition,
-  getRequiredExp
+  getRequiredExp,
+  isTavernUnlocked
 } from "../state.js";
 import {
   canEquipWeapon,
@@ -583,11 +584,14 @@ export function renderPartyView(container, state, handlers = {}) {
 
   const inventoryHtml = renderInventorySection(state, selectedChar, isOnExpedition);
 
-  const innateHtml = stats.innatePassive
-    ? `<div class="innate-passive-banner">✦ 固有パッシブ【${stats.innatePassive.name}】：${stats.innatePassive.description}</div>`
-    : selectedChar.originRegionId && !selectedChar.isNamed
-      ? `<div class="hint-text" style="margin:4px 0 0;">出身：${getScoutOriginProfile(selectedChar.originRegionId).label}（オリジナル仲間）</div>`
+  const originLabel =
+    selectedChar.originRegionId && !selectedChar.isNamed
+      ? `<div class="hint-text" style="margin:3px 0 0;">出身：${getScoutOriginProfile(selectedChar.originRegionId).label}（オリジナル仲間）</div>`
       : "";
+  const passiveLabel = selectedChar.isNamed ? "固有パッシブ" : "素質パッシブ";
+  const innateHtml = stats.innatePassive
+    ? `<div class="innate-passive-banner">✦ ${passiveLabel}【${stats.innatePassive.name}】：${stats.innatePassive.description}</div>${originLabel}`
+    : originLabel;
 
   let formationActionHtml = "";
   if (isOnExpedition) {
@@ -643,7 +647,11 @@ export function renderPartyView(container, state, handlers = {}) {
         <div>一軍：<strong>${activeParty.length} / ${PARTY_LIMITS.maxActiveParty}人</strong> ｜ 控え：<strong>${reserveParty.length} / ${PARTY_LIMITS.maxReserveParty}人</strong>${
           onExpeditionCount > 0 ? `（うち遠征中 <strong>${onExpeditionCount}人</strong>）` : ""
         }</div>
-        <div class="hint-text">控えメンバーは「街・ギルド ＞ 酒場」で遠征（戦闘回数連動）へ派遣できます。</div>
+        <div class="hint-text">${
+          isTavernUnlocked(state)
+            ? "控えメンバーは「街・ギルド ＞ 酒場」で遠征（戦闘回数連動）へ派遣できます。"
+            : "砂塵の皇国ザハール到達で『酒場スカウト＆控え遠征』が解放されます。"
+        }</div>
       </section>
       ${returnedExpeditionBannerHtml}
       ${memberTabsHtml}

@@ -13,7 +13,11 @@ import {
 } from "../data/items.js";
 import { REGIONS } from "../data/regions.js";
 import { RELICS } from "../data/relics.js";
-import { getInnatePassiveById } from "../data/companions.js";
+import {
+  getInnatePassiveById,
+  TAVERN_UNLOCK_REGION_ID,
+  SCOUT_TRAIT_PASSIVES
+} from "../data/companions.js";
 
 const NAMED_META_DEFAULTS = {
   hero_allen: {
@@ -330,12 +334,23 @@ function migrateState(state) {
     const rawInherited = Array.isArray(char.inheritedSkills) ? char.inheritedSkills : [];
     const inheritedSkills = [rawInherited[0] || null, rawInherited[1] || null];
     const namedDefaults = NAMED_META_DEFAULTS[char.id] || null;
+    const isNamed = namedDefaults ? true : Boolean(char.isNamed);
+    let innatePassiveId = char.innatePassiveId || namedDefaults?.innatePassiveId || null;
+    // すでに作成済みのオリジナル仲間に素質パッシブが未設定なら、IDから決定論的に補完する
+    if (!isNamed && !innatePassiveId && SCOUT_TRAIT_PASSIVES.length > 0) {
+      const idStr = String(char.id || "");
+      let hash = 0;
+      for (let i = 0; i < idStr.length; i++) {
+        hash = (hash * 31 + idStr.charCodeAt(i)) >>> 0;
+      }
+      innatePassiveId = SCOUT_TRAIT_PASSIVES[hash % SCOUT_TRAIT_PASSIVES.length].id;
+    }
 
     return {
       ...char,
-      isNamed: namedDefaults ? true : Boolean(char.isNamed),
+      isNamed,
       originRegionId: char.originRegionId || namedDefaults?.originRegionId || null,
-      innatePassiveId: char.innatePassiveId || namedDefaults?.innatePassiveId || null,
+      innatePassiveId,
       jobId,
       jobLevels,
       jobSkillLoadouts: char.jobSkillLoadouts ? { ...char.jobSkillLoadouts } : {},
@@ -1047,6 +1062,18 @@ export function isMemberOnExpedition(state, charId) {
  */
 export function getCompletedExpeditionCount(state) {
   return (state?.expeditions || []).filter((exp) => exp.completed).length;
+}
+
+/**
+ * 酒場スカウト＆控え遠征が解放済みか判定する（ザハール到達 or デバッグモードON）
+ * @param {object} state
+ * @returns {boolean}
+ */
+export function isTavernUnlocked(state) {
+  return (
+    (state?.unlockedRegions || []).includes(TAVERN_UNLOCK_REGION_ID) ||
+    Boolean(state?.settings?.debugMode)
+  );
 }
 
 /**

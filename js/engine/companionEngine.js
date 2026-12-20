@@ -8,9 +8,11 @@ import { AFFIXES, RARITY_META, getMaterialById } from "../../data/items.js";
 import {
   PARTY_LIMITS,
   SCOUT_JOB_STARTERS,
+  SCOUT_TRAIT_PASSIVES,
   EXPEDITION_COURSES,
   getScoutOriginProfile,
-  getExpeditionCourseById
+  getExpeditionCourseById,
+  pickRandomScoutTrait
 } from "../../data/companions.js";
 import {
   appendBattleLog,
@@ -20,6 +22,7 @@ import {
   getAllMembers,
   getRequiredExp,
   isMemberOnExpedition,
+  isTavernUnlocked,
   saveState
 } from "../state.js";
 import { grantJobExp, processActionTags } from "./growthEngine.js";
@@ -56,6 +59,12 @@ export function pickRandomScoutName(regionId, state = null) {
  * @returns {{ ok: boolean, message: string, member?: object, placement?: "party"|"reserve" }}
  */
 export function scoutOriginalCompanion(state, options = {}) {
+  if (!isTavernUnlocked(state)) {
+    return {
+      ok: false,
+      message: "酒場スカウトは『砂塵の皇国ザハール』へ到達すると解放されます。"
+    };
+  }
   const regionId = options.regionId || state.currentRegionId || "arcadia";
   const profile = getScoutOriginProfile(regionId);
   const maxTotal = PARTY_LIMITS.maxActiveParty + PARTY_LIMITS.maxReserveParty;
@@ -138,12 +147,17 @@ export function scoutOriginalCompanion(state, options = {}) {
     equipment[slotId] = buildStarterEquipInstance(itemId);
   }
 
+  const chosenTrait =
+    !options.traitId || options.traitId === "random"
+      ? pickRandomScoutTrait()
+      : SCOUT_TRAIT_PASSIVES.find((t) => t.id === options.traitId) || pickRandomScoutTrait();
+
   const newMember = {
     id: `scout_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 6)}`,
     name: charName,
     isNamed: false,
     originRegionId: regionId,
-    innatePassiveId: null,
+    innatePassiveId: chosenTrait.id,
     row: starter.row || "front",
     jobId,
     level: targetLevel,
@@ -178,7 +192,7 @@ export function scoutOriginalCompanion(state, options = {}) {
   }
 
   const placeLabel = placement === "party" ? "一軍パーティ" : "控えメンバー";
-  const msg = `🍻 ${profile.label}の【${job.name}】『${charName}』（Lv.${targetLevel}）を勧誘し、${placeLabel}へ加えた！`;
+  const msg = `🍻 ${profile.label}の【${job.name}】『${charName}』（Lv.${targetLevel} / 素質：${chosenTrait.name}）を勧誘し、${placeLabel}へ加えた！`;
   appendBattleLog(state, msg, "levelup");
   saveState(state);
 
@@ -342,6 +356,12 @@ export function getIdleReserveMembers(state) {
  * @returns {{ ok: boolean, message: string, expedition?: object }}
  */
 export function startExpedition(state, options = {}) {
+  if (!isTavernUnlocked(state)) {
+    return {
+      ok: false,
+      message: "遠征ギルドは『砂塵の皇国ザハール』へ到達すると解放されます。"
+    };
+  }
   if (!Array.isArray(state.expeditions)) {
     state.expeditions = [];
   }
