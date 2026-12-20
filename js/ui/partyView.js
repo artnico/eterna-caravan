@@ -19,7 +19,15 @@ import {
   getAffixById
 } from "../../data/items.js";
 import { getSkillById, ELEMENT_LABELS } from "../../data/skills.js";
-import { STAT_KEYS, calculateCharacterStats, getRequiredExp } from "../state.js";
+import { PARTY_LIMITS, getScoutOriginProfile } from "../../data/companions.js";
+import {
+  STAT_KEYS,
+  calculateCharacterStats,
+  getAllMembers,
+  getCompletedExpeditionCount,
+  getMemberExpedition,
+  getRequiredExp
+} from "../state.js";
 import {
   canEquipWeapon,
   getEquipIncompatibilityReason,
@@ -426,16 +434,24 @@ export function renderEquipStatsBlock(item, isDetailed, options = {}) {
  * @param {object} [handlers]
  */
 export function renderPartyView(container, state, handlers = {}) {
-  const party = state.party || [];
-  let selectedChar = party.find((c) => c.id === activeMemberId);
+  const activeParty = state.party || [];
+  const reserveParty = state.reserveParty || [];
+  const allMembers = getAllMembers(state);
+  let selectedChar = allMembers.find((c) => c.id === activeMemberId);
   if (!selectedChar) {
-    selectedChar = party[0];
+    selectedChar = activeParty[0] || allMembers[0];
     activeMemberId = selectedChar ? selectedChar.id : null;
   }
 
+  const isReserveSelected = reserveParty.some((c) => c.id === selectedChar?.id);
+  const activeExpedition = selectedChar ? getMemberExpedition(state, selectedChar.id) : null;
+  const isOnExpedition = Boolean(activeExpedition);
+  const onExpeditionCount = reserveParty.filter((c) => Boolean(getMemberExpedition(state, c.id))).length;
+  const completedExpeditions = getCompletedExpeditionCount(state);
+
   const memberTabsHtml =
-    party.length > 1
-      ? `<div class="member-tabs">${party
+    allMembers.length > 1
+      ? `<div class="member-tabs">${activeParty
           .map((c) => {
             const j = getJobById(c.jobId);
             return `
@@ -448,6 +464,42 @@ export function renderPartyView(container, state, handlers = {}) {
             `;
           })
           .join("")}</div>`
+      : "";
+
+  const reserveTabsHtml =
+    reserveParty.length > 0
+      ? `
+        <div class="reserve-member-section">
+          <div class="reserve-section-label">控えメンバー（${reserveParty.length} / ${PARTY_LIMITS.maxReserveParty}人）</div>
+          <div class="member-tabs member-tabs-wrap">
+            ${reserveParty
+              .map((c) => {
+                const j = getJobById(c.jobId);
+                const exp = getMemberExpedition(state, c.id);
+                const statusLabel = exp ? (exp.completed ? "🎁帰還" : "🧭遠征中") : "待機";
+                return `
+                  <button type="button" class="member-tab-btn member-tab-reserve ${
+                    c.id === selectedChar.id ? "active" : ""
+                  }" data-member-id="${c.id}">
+                    <span>${c.name}</span>
+                    <span class="hint-text">${j ? j.name : ""} Lv.${c.level}・${statusLabel}</span>
+                  </button>
+                `;
+              })
+              .join("")}
+          </div>
+        </div>
+      `
+      : "";
+
+  const returnedExpeditionBannerHtml =
+    completedExpeditions > 0
+      ? `
+        <div class="expedition-return-banner">
+          <span>🧭 帰還完了の遠征隊が <strong>${completedExpeditions}隊</strong> あります！</span>
+          <button type="button" class="btn btn-mini btn-primary" id="btn-goto-tavern">酒場で受取</button>
+        </div>
+      `
       : "";
 
   const job = getJobById(selectedChar.jobId);
@@ -512,7 +564,9 @@ export function renderPartyView(container, state, handlers = {}) {
             ${item?.isUniqueDrop ? `<span class="badge badge-unique">★固有</span>` : ""}
             ${
               item
-                ? `<button type="button" class="btn btn-mini btn-unequip" data-char-id="${selectedChar.id}" data-slot-id="${slot.id}">外す</button>`
+                ? `<button type="button" class="btn btn-mini btn-unequip" data-char-id="${selectedChar.id}" data-slot-id="${slot.id}" ${
+                    isOnExpedition ? "disabled" : ""
+                  }>外す</button>`
                 : ""
             }
           </div>
@@ -527,33 +581,93 @@ export function renderPartyView(container, state, handlers = {}) {
     `;
   }).join("");
 
-  const inventoryHtml = renderInventorySection(state, selectedChar);
+  const inventoryHtml = renderInventorySection(state, selectedChar, isOnExpedition);
+
+  const innateHtml = stats.innatePassive
+    ? `<div class="innate-passive-banner">✦ 固有パッシブ【${stats.innatePassive.name}】：${stats.innatePassive.description}</div>`
+    : selectedChar.originRegionId && !selectedChar.isNamed
+      ? `<div class="hint-text" style="margin:4px 0 0;">出身：${getScoutOriginProfile(selectedChar.originRegionId).label}（オリジナル仲間）</div>`
+      : "";
+
+  let formationActionHtml = "";
+  if (isOnExpedition) {
+    formationActionHtml = `<div class="expedition-lock-banner">🧭 遠征中（${activeExpedition.progressBattles} / ${activeExpedition.requiredBattles}戦）— 帰還まで編成・装備変更不可</div>`;
+  } else if (!isReserveSelected) {
+    if (selectedChar.id === "hero_allen") {
+      formationActionHtml = `<div class="formation-action-row"><span class="badge">★ 旅団リーダー（一軍固定）</span></div>`;
+    } else if (activeParty.length > 1) {
+      formationActionHtml = `
+        <div class="formation-action-row">
+          <span class="hint-text" style="margin:0;">一軍に編成中</span>
+          <button type="button" class="btn btn-mini" id="btn-move-to-reserve" data-char-id="${selectedChar.id}">控えへ移動</button>
+        </div>
+      `;
+    }
+  } else {
+    const swapCandidates = activeParty.filter((c) => c.id !== "hero_allen");
+    const canMoveDirect = activeParty.length < PARTY_LIMITS.maxActiveParty;
+    const dismissBtnHtml = !selectedChar.isNamed
+      ? `<button type="button" class="btn btn-mini btn-danger" id="btn-dismiss-companion" data-char-id="${selectedChar.id}">お別れ</button>`
+      : "";
+    if (canMoveDirect) {
+      formationActionHtml = `
+        <div class="formation-action-row">
+          <span class="badge badge-subtle">控え待機中</span>
+          <div class="btn-group">
+            <button type="button" class="btn btn-mini btn-primary" id="btn-move-to-active" data-char-id="${selectedChar.id}">一軍へ編成</button>
+            ${dismissBtnHtml}
+          </div>
+        </div>
+      `;
+    } else {
+      const swapOpts = swapCandidates
+        .map((c) => `<option value="${c.id}">${c.name}（Lv.${c.level}）</option>`)
+        .join("");
+      formationActionHtml = `
+        <div class="formation-action-row">
+          <div class="btn-group" style="flex-wrap:wrap;">
+            <select id="select-swap-target" class="strategy-select" aria-label="入れ替え対象">
+              ${swapOpts}
+            </select>
+            <button type="button" class="btn btn-mini btn-primary" id="btn-swap-to-active" data-char-id="${selectedChar.id}">一軍と入替</button>
+          </div>
+          ${dismissBtnHtml}
+        </div>
+      `;
+    }
+  }
 
   container.innerHTML = `
     <div class="stack-layout">
       <section class="card info-strip">
-        <div>編成枠：<strong>${party.length} / 4人</strong>（${
-    party.length === 1 ? "一人旅フェーズ" : "パーティ冒険中"
-  }）</div>
-        <div class="hint-text">陣形変更は戦闘前設定として反映されます（戦闘中の入れ替えなし）。</div>
+        <div>一軍：<strong>${activeParty.length} / ${PARTY_LIMITS.maxActiveParty}人</strong> ｜ 控え：<strong>${reserveParty.length} / ${PARTY_LIMITS.maxReserveParty}人</strong>${
+          onExpeditionCount > 0 ? `（うち遠征中 <strong>${onExpeditionCount}人</strong>）` : ""
+        }</div>
+        <div class="hint-text">控えメンバーは「街・ギルド ＞ 酒場」で遠征（戦闘回数連動）へ派遣できます。</div>
       </section>
+      ${returnedExpeditionBannerHtml}
       ${memberTabsHtml}
+      ${reserveTabsHtml}
       ${lastActionFeedback ? `<div class="feedback-banner">${lastActionFeedback}</div>` : ""}
 
       <section class="card">
         <div class="party-char-header">
           <div>
-            <span class="row-tag">${selectedChar.row === "front" ? "前衛" : "後衛"}</span>
+            <span class="row-tag">${isReserveSelected ? "控え" : selectedChar.row === "front" ? "前衛" : "後衛"}</span>
             <strong class="party-char-name">${selectedChar.name}</strong>
             <span class="party-char-job">${job ? job.name : "冒険者"}</span>
           </div>
           <div class="btn-group">
-            <button type="button" class="btn btn-mini" id="btn-toggle-row" data-char-id="${selectedChar.id}">
+            <button type="button" class="btn btn-mini" id="btn-toggle-row" data-char-id="${selectedChar.id}" ${
+              isOnExpedition ? "disabled" : ""
+            }>
               ${selectedChar.row === "front" ? "後衛へ" : "前衛へ"}
             </button>
             <span class="party-char-lv">Lv.${selectedChar.level}</span>
           </div>
         </div>
+        ${innateHtml}
+        ${formationActionHtml}
         <div class="bar-wrap">
           <div class="bar-label">
             <span>EXP</span>
@@ -587,7 +701,9 @@ export function renderPartyView(container, state, handlers = {}) {
             <button type="button" class="btn btn-mini btn-toggle-equip-detail ${globalDetailed ? "btn-primary" : ""}">
               ${globalDetailed ? "📋 内訳: 詳細" : "📋 内訳: 簡易"}
             </button>
-            <button type="button" class="btn btn-mini btn-recommend" id="btn-auto-equip" data-char-id="${selectedChar.id}">✨ おすすめ装備</button>
+            <button type="button" class="btn btn-mini btn-recommend" id="btn-auto-equip" data-char-id="${selectedChar.id}" ${
+              isOnExpedition ? "disabled" : ""
+            }>✨ おすすめ装備</button>
           </div>
         </div>
         <div class="equip-list">${equipRows}</div>
@@ -620,6 +736,60 @@ export function renderPartyView(container, state, handlers = {}) {
     closeBreakdownBtn.addEventListener("click", () => {
       selectedStatKey = null;
       renderPartyView(container, state, handlers);
+    });
+  }
+
+  // 帰還中遠征バナーの遷移ボタン
+  const gotoTavernBtn = container.querySelector("#btn-goto-tavern");
+  if (gotoTavernBtn) {
+    gotoTavernBtn.addEventListener("click", () => {
+      if (handlers.onGotoTownTavern) {
+        handlers.onGotoTownTavern();
+      }
+    });
+  }
+
+  // 一軍⇔控え編成・お別れ
+  const moveReserveBtn = container.querySelector("#btn-move-to-reserve");
+  if (moveReserveBtn) {
+    moveReserveBtn.addEventListener("click", () => {
+      if (handlers.onMoveToReserve) {
+        const res = handlers.onMoveToReserve(moveReserveBtn.dataset.charId);
+        lastActionFeedback = res?.message || "";
+      }
+    });
+  }
+  const moveActiveBtn = container.querySelector("#btn-move-to-active");
+  if (moveActiveBtn) {
+    moveActiveBtn.addEventListener("click", () => {
+      if (handlers.onMoveToActive) {
+        const res = handlers.onMoveToActive(moveActiveBtn.dataset.charId, null);
+        lastActionFeedback = res?.message || "";
+      }
+    });
+  }
+  const swapActiveBtn = container.querySelector("#btn-swap-to-active");
+  if (swapActiveBtn) {
+    swapActiveBtn.addEventListener("click", () => {
+      const targetSel = container.querySelector("#select-swap-target");
+      if (handlers.onMoveToActive && targetSel) {
+        const res = handlers.onMoveToActive(swapActiveBtn.dataset.charId, targetSel.value);
+        lastActionFeedback = res?.message || "";
+      }
+    });
+  }
+  const dismissBtn = container.querySelector("#btn-dismiss-companion");
+  if (dismissBtn) {
+    dismissBtn.addEventListener("click", () => {
+      const ok = window.confirm(
+        `${selectedChar.name} とお別れしますか？\n（装着中の全装備は自動的に所持品へ返却されます）`
+      );
+      if (!ok) return;
+      if (handlers.onDismissCompanion) {
+        const res = handlers.onDismissCompanion(dismissBtn.dataset.charId);
+        lastActionFeedback = res?.message || "";
+        activeMemberId = state.party?.[0]?.id || null;
+      }
     });
   }
 
@@ -757,7 +927,7 @@ export function renderPartyView(container, state, handlers = {}) {
  * @param {object} selectedChar
  * @returns {string}
  */
-function renderInventorySection(state, selectedChar) {
+function renderInventorySection(state, selectedChar, isOnExpedition = false) {
   const equipList = state.inventory?.equipment || [];
   const materials = state.inventory?.materials || {};
   const keyItems = state.inventory?.keyItems || [];
@@ -887,7 +1057,7 @@ function renderInventorySection(state, selectedChar) {
                     <span class="hint-text">売値 ${item.sellPrice} G${equipable ? "" : ` ・${incompatReason}`}</span>
                     <div class="btn-group">
                       <button type="button" class="btn btn-mini btn-equip-item" data-uid="${item.uid}" ${
-                        equipable ? "" : "disabled"
+                        equipable && !isOnExpedition ? "" : "disabled"
                       }>装備</button>
                       <button type="button" class="btn btn-mini btn-danger btn-sell-item" data-uid="${item.uid}">売却</button>
                     </div>

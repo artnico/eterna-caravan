@@ -2063,16 +2063,16 @@ body {
   font-weight: 600;
 }
 
-/* 街・ギルド 4サブタブ・鍛冶工房・クラフト・交易所 */
+/* 街・ギルド 5サブタブ・鍛冶工房・クラフト・交易所・酒場遠征 */
 .town-subtabs {
   margin-top: 10px;
   display: grid;
-  grid-template-columns: repeat(4, 1fr);
-  gap: 5px;
+  grid-template-columns: repeat(5, 1fr);
+  gap: 4px;
 }
 
 .town-subtab-btn {
-  padding: 7px 4px;
+  padding: 7px 2px;
   border-radius: 7px;
   border: 1px solid var(--border-color);
   background-color: var(--bg-card-sub);
@@ -2080,6 +2080,7 @@ body {
   font-size: 11px;
   font-weight: 600;
   cursor: pointer;
+  white-space: nowrap;
 }
 
 .town-subtab-btn.active {
@@ -2318,4 +2319,167 @@ body {
   align-items: center;
   gap: 4px;
   font-size: 12px;
+}
+
+/* 控えメンバー・固有パッシブ・編成アクション・遠征＆酒場 */
+.reserve-member-section {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.reserve-section-label {
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--text-muted);
+  padding: 0 2px;
+}
+
+.member-tabs-wrap {
+  flex-wrap: wrap;
+}
+
+.member-tab-reserve {
+  flex: 1 1 30%;
+  min-width: 96px;
+}
+
+.innate-passive-banner {
+  margin-top: 6px;
+  padding: 5px 8px;
+  border-radius: 6px;
+  border: 1px solid rgba(181, 137, 245, 0.45);
+  background-color: rgba(181, 137, 245, 0.12);
+  color: #e4d4ff;
+  font-size: 11px;
+  font-weight: 600;
+}
+
+.formation-action-row {
+  margin-top: 6px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.expedition-lock-banner {
+  padding: 7px 10px;
+  border-radius: 7px;
+  border: 1px solid rgba(82, 165, 245, 0.45);
+  background-color: rgba(82, 165, 245, 0.12);
+  color: #cbe5ff;
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.expedition-return-banner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 8px 10px;
+  border-radius: 8px;
+  border: 1px solid rgba(228, 184, 87, 0.65);
+  background-color: rgba(228, 184, 87, 0.14);
+  font-size: 12px;
+}
+
+.expedition-card {
+  padding: 9px 10px;
+  border-radius: 8px;
+  border: 1px solid var(--border-color);
+  background-color: var(--bg-card-sub);
+}
+
+.expedition-card.expedition-completed {
+  border-color: var(--accent-gold);
+  background-color: rgba(228, 184, 87, 0.1);
+}
+
+.expedition-report-card {
+  border-color: var(--accent-green);
+}
+
+.expedition-form,
+.tavern-scout-form {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.tavern-form-row {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+  flex-wrap: wrap;
+}
+
+.tavern-form-row > .filter-label {
+  flex: 1 1 140px;
+}
+
+.tavern-text-input {
+  flex: 1 1 160px;
+  padding: 6px 8px;
+  border-radius: 6px;
+  border: 1px solid var(--border-color);
+  background-color: var(--bg-card-sub);
+  color: var(--text-main);
+  font-size: 13px;
+}
+
+.exp-course-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 6px;
+}
+
+.exp-course-btn {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 1px;
+  padding: 6px 4px;
+  border-radius: 7px;
+  border: 1px solid var(--border-color);
+  background-color: var(--bg-card-sub);
+  color: var(--text-main);
+  font-size: 12px;
+  cursor: pointer;
+}
+
+.exp-course-btn.active {
+  border-color: var(--accent-gold);
+  background-color: rgba(228, 184, 87, 0.15);
+  color: var(--accent-gold);
+}
+
+.expedition-member-grid {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 6px;
+}
+
+.exp-member-tile {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 8px;
+  border-radius: 7px;
+  border: 1px solid var(--border-color);
+  background-color: var(--bg-card-sub);
+  font-size: 12px;
+  cursor: pointer;
+}
+
+.exp-member-tile.selected {
+  border-color: var(--accent-gold);
+  background-color: rgba(228, 184, 87, 0.12);
+}
+
+.exp-member-tile.disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
 }

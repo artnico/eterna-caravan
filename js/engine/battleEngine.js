@@ -71,6 +71,7 @@ import {
 } from "./growthEngine.js";
 import { processBattleLoot, rollEquipmentDrop } from "./lootEngine.js";
 import { addRegionContrib, getTownRankBonuses } from "./questEngine.js";
+import { advanceExpeditionsOnBattleWin } from "./companionEngine.js";
 
 export class BattleEngine {
   /**
@@ -3147,6 +3148,9 @@ export class BattleEngine {
     if (!trialReward?.blessingId) {
       this._consumeExploreBlessingBattle();
     }
+
+    // 戦闘勝利回数連動の控え遠征を進捗させる（フィールド・ダンジョン両対応）
+    advanceExpeditionsOnBattleWin(this.state);
 
     if (this.mode === "field") {
       saveState(this.state);

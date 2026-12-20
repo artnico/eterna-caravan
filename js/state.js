@@ -13,6 +13,30 @@ import {
 } from "../data/items.js";
 import { REGIONS } from "../data/regions.js";
 import { RELICS } from "../data/relics.js";
+import { getInnatePassiveById } from "../data/companions.js";
+
+const NAMED_META_DEFAULTS = {
+  hero_allen: {
+    isNamed: true,
+    originRegionId: "arcadia",
+    innatePassiveId: "innate_allen_caravan_lead"
+  },
+  ally_lyra: {
+    isNamed: true,
+    originRegionId: "beluga",
+    innatePassiveId: "innate_lyra_thunder_insight"
+  },
+  ally_gald: {
+    isNamed: true,
+    originRegionId: "gearheim",
+    innatePassiveId: "innate_gald_gentle_prayer"
+  },
+  ally_celes: {
+    isNamed: true,
+    originRegionId: "zahar",
+    innatePassiveId: "innate_celes_clockwork_tune"
+  }
+};
 
 export const SAVE_KEY = "eterna_caravan_save_v1";
 export const MAX_BATTLE_LOGS = 30;
@@ -71,7 +95,7 @@ export function buildStarterEquipInstance(baseId) {
  */
 export function createInitialState() {
   return {
-    version: 8,
+    version: 9,
     currentRegionId: "arcadia",
     currentSpotId: "arcadia_highway_1",
     gold: 0,
@@ -116,6 +140,9 @@ export function createInitialState() {
       {
         id: "hero_allen",
         name: "アレン",
+        isNamed: true,
+        originRegionId: "arcadia",
+        innatePassiveId: "innate_allen_caravan_lead",
         row: "front", // 前衛（front） / 後衛（back）
         jobId: "warrior",
         level: 1,
@@ -166,6 +193,8 @@ export function createInitialState() {
         }
       }
     ],
+    reserveParty: [],
+    expeditions: [],
     battleLogs: []
   };
 }
@@ -207,7 +236,7 @@ function migrateState(state) {
   const merged = {
     ...base,
     ...state,
-    version: 8,
+    version: 9,
     unreadLootCount: state.unreadLootCount || 0,
     exploreBlessing:
       state.exploreBlessing && state.exploreBlessing.remainingBattles > 0
@@ -264,7 +293,7 @@ function migrateState(state) {
     merged.settings.spdDynamicInterval = false;
   }
 
-  merged.party = merged.party.map((char) => {
+  const normalizeCharacter = (char) => {
     const jobId = char.jobId || "warrior";
     const jobLevels = char.jobLevels ? { ...char.jobLevels } : {};
     if (!jobLevels[jobId]) {
@@ -300,9 +329,13 @@ function migrateState(state) {
 
     const rawInherited = Array.isArray(char.inheritedSkills) ? char.inheritedSkills : [];
     const inheritedSkills = [rawInherited[0] || null, rawInherited[1] || null];
+    const namedDefaults = NAMED_META_DEFAULTS[char.id] || null;
 
     return {
       ...char,
+      isNamed: namedDefaults ? true : Boolean(char.isNamed),
+      originRegionId: char.originRegionId || namedDefaults?.originRegionId || null,
+      innatePassiveId: char.innatePassiveId || namedDefaults?.innatePassiveId || null,
       jobId,
       jobLevels,
       jobSkillLoadouts: char.jobSkillLoadouts ? { ...char.jobSkillLoadouts } : {},
@@ -313,7 +346,23 @@ function migrateState(state) {
       masteries: { ...(char.masteries || {}) },
       equipment: equip
     };
-  });
+  };
+
+  merged.party = merged.party.map(normalizeCharacter);
+  merged.reserveParty = Array.isArray(state.reserveParty)
+    ? state.reserveParty.map(normalizeCharacter)
+    : [];
+  merged.expeditions = Array.isArray(state.expeditions)
+    ? state.expeditions
+        .filter((exp) => exp && Array.isArray(exp.memberIds) && exp.memberIds.length > 0)
+        .map((exp) => ({
+          ...exp,
+          memberIds: [...exp.memberIds],
+          progressBattles: Math.max(0, Number(exp.progressBattles) || 0),
+          requiredBattles: Math.max(1, Number(exp.requiredBattles) || 15),
+          completed: Boolean(exp.completed || (exp.progressBattles || 0) >= (exp.requiredBattles || 15))
+        }))
+    : [];
 
   return merged;
 }
@@ -785,6 +834,23 @@ export function calculateCharacterStats(character) {
     }
   }
 
+  const innateDef = character.innatePassiveId
+    ? getInnatePassiveById(character.innatePassiveId)
+    : null;
+  if (innateDef) {
+    for (const [statKey, pct] of Object.entries(innateDef.stat_pct_bonus || {})) {
+      if (pctBonus[statKey] !== undefined) {
+        pctBonus[statKey] += pct;
+        passivePctMap[statKey] += Math.round(pct * 1000) / 10;
+      }
+    }
+    for (const [mKey, mVal] of Object.entries(innateDef.modifiers || {})) {
+      if (mods[mKey] !== undefined) {
+        mods[mKey] += Number(mVal) || 0;
+      }
+    }
+  }
+
   // 4. 最終ステータス算出＆内訳記録
   const finalStats = {};
   const breakdown = {};
@@ -920,8 +986,67 @@ export function calculateCharacterStats(character) {
     elementDmgPct: finalStats.elementDmgPct
   };
   finalStats.breakdown = breakdown;
+  finalStats.innatePassive = innateDef || null;
 
   return finalStats;
+}
+
+/**
+ * 一軍＋控えの全メンバー配列を返す
+ * @param {object} state
+ * @returns {Array<object>}
+ */
+export function getAllMembers(state) {
+  return [...(state?.party || []), ...(state?.reserveParty || [])];
+}
+
+/**
+ * IDで一軍または控えからメンバーを検索する
+ * @param {object} state
+ * @param {string} charId
+ * @returns {{ char: object, location: "party"|"reserve", index: number }|null}
+ */
+export function findMemberById(state, charId) {
+  if (!state || !charId) return null;
+  const pIdx = (state.party || []).findIndex((c) => c.id === charId);
+  if (pIdx !== -1) {
+    return { char: state.party[pIdx], location: "party", index: pIdx };
+  }
+  const rIdx = (state.reserveParty || []).findIndex((c) => c.id === charId);
+  if (rIdx !== -1) {
+    return { char: state.reserveParty[rIdx], location: "reserve", index: rIdx };
+  }
+  return null;
+}
+
+/**
+ * 指定メンバーが参加中の遠征オブジェクトを返す
+ * @param {object} state
+ * @param {string} charId
+ * @returns {object|null}
+ */
+export function getMemberExpedition(state, charId) {
+  if (!state || !charId) return null;
+  return (state.expeditions || []).find((exp) => exp.memberIds?.includes(charId)) || null;
+}
+
+/**
+ * 指定メンバーが現在遠征中かどうかを返す
+ * @param {object} state
+ * @param {string} charId
+ * @returns {boolean}
+ */
+export function isMemberOnExpedition(state, charId) {
+  return Boolean(getMemberExpedition(state, charId));
+}
+
+/**
+ * 帰還完了（報酬受取待ち）の遠征件数を返す
+ * @param {object} state
+ * @returns {number}
+ */
+export function getCompletedExpeditionCount(state) {
+  return (state?.expeditions || []).filter((exp) => exp.completed).length;
 }
 
 /**

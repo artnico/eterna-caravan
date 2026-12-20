@@ -11,9 +11,11 @@ import {
 } from "../../data/masteries.js";
 import { getSkillById, REACTIONS, SKILL_GROWTH_CONFIG } from "../../data/skills.js";
 import {
+  getAllMembers,
   getCharacterJobSkillLoadout,
   getCharacterInheritedSkills,
   getEquippedSkillIds,
+  getMemberExpedition,
   getSkillLevelInfo,
   getSkillMpReduction
 } from "../state.js";
@@ -54,16 +56,21 @@ const MASTERY_TABS = [
  * @param {object} [handlers]
  */
 export function renderJobView(container, state, handlers = {}) {
-  const party = state.party || [];
-  let selectedChar = party.find((c) => c.id === activeMemberId);
+  const activeParty = state.party || [];
+  const reserveParty = state.reserveParty || [];
+  const allMembers = getAllMembers(state);
+  let selectedChar = allMembers.find((c) => c.id === activeMemberId);
   if (!selectedChar) {
-    selectedChar = party[0];
+    selectedChar = activeParty[0] || allMembers[0];
     activeMemberId = selectedChar ? selectedChar.id : null;
   }
+  const activeExpedition = selectedChar ? getMemberExpedition(state, selectedChar.id) : null;
+  const isOnExpedition = Boolean(activeExpedition);
+  const isReserveSelected = reserveParty.some((c) => c.id === selectedChar?.id);
 
-  const memberTabsHtml =
-    party.length > 1
-      ? `<div class="member-tabs">${party
+  const activeTabsHtml =
+    allMembers.length > 1
+      ? `<div class="member-tabs">${activeParty
           .map((c) => {
             const j = getJobById(c.jobId);
             return `
@@ -77,6 +84,34 @@ export function renderJobView(container, state, handlers = {}) {
           })
           .join("")}</div>`
       : "";
+
+  const reserveTabsHtml =
+    reserveParty.length > 0
+      ? `
+        <div class="reserve-member-section">
+          <div class="reserve-section-label">控えメンバー（${reserveParty.length}人）</div>
+          <div class="member-tabs member-tabs-wrap">
+            ${reserveParty
+              .map((c) => {
+                const j = getJobById(c.jobId);
+                const exp = getMemberExpedition(state, c.id);
+                const statusTag = exp ? (exp.completed ? "🎁帰還" : "🧭遠征") : "待機";
+                return `
+                  <button type="button" class="member-tab-btn member-tab-reserve ${
+                    c.id === selectedChar.id ? "active" : ""
+                  }" data-member-id="${c.id}">
+                    <span>${c.name}</span>
+                    <span class="hint-text">${j ? j.name : ""}・${statusTag}</span>
+                  </button>
+                `;
+              })
+              .join("")}
+          </div>
+        </div>
+      `
+      : "";
+
+  const memberTabsHtml = activeTabsHtml + reserveTabsHtml;
 
   const currentJob = getJobById(selectedChar.jobId) || JOBS[0];
   const currentJobProg = selectedChar.jobLevels?.[currentJob.id] || { level: 1, exp: 0 };
@@ -149,7 +184,9 @@ export function renderJobView(container, state, handlers = {}) {
       return `
         <div class="skill-row">
           <div class="skill-row-top">
-            <select class="skill-slot-select" data-slot-index="${idx}" aria-label="ジョブスキル枠${idx + 1}">
+            <select class="skill-slot-select" data-slot-index="${idx}" aria-label="ジョブスキル枠${idx + 1}" ${
+              isOnExpedition ? "disabled" : ""
+            }>
               ${optionsHtml}
             </select>
             <span class="collapsible-header-meta">
@@ -209,7 +246,9 @@ export function renderJobView(container, state, handlers = {}) {
       return `
         <div class="skill-row">
           <div class="skill-row-top">
-            <select class="inherit-slot-select" data-slot-index="${idx}" aria-label="継承スキル枠${idx + 1}">
+            <select class="inherit-slot-select" data-slot-index="${idx}" aria-label="継承スキル枠${idx + 1}" ${
+              isOnExpedition ? "disabled" : ""
+            }>
               ${optionsHtml}
             </select>
             <span class="collapsible-header-meta">
@@ -304,6 +343,8 @@ export function renderJobView(container, state, handlers = {}) {
     let actionHtml = "";
     if (isCurrent) {
       actionHtml = `<span class="badge">現在のジョブ</span>`;
+    } else if (isOnExpedition) {
+      actionHtml = `<span class="badge badge-paused">遠征中</span>`;
     } else if (status.unlocked) {
       actionHtml = `<button type="button" class="btn btn-small btn-primary btn-change-job" data-job-id="${jobDef.id}">転職する</button>`;
     } else {
@@ -408,6 +449,13 @@ export function renderJobView(container, state, handlers = {}) {
   container.innerHTML = `
     <div class="stack-layout">
       ${memberTabsHtml}
+      ${
+        isOnExpedition
+          ? `<div class="expedition-lock-banner">🧭 ${selectedChar.name} は遠征中です（${activeExpedition.progressBattles}/${activeExpedition.requiredBattles}戦）。帰還まで転職・スキル変更はできません。</div>`
+          : isReserveSelected
+            ? `<div class="hint-text" style="margin:0 2px;">※ 控えメンバーを表示中（熟練度・スキル・転職の確認と準備ができます）</div>`
+            : ""
+      }
       ${lastJobFeedback ? `<div class="feedback-banner">${lastJobFeedback}</div>` : ""}
 
       <section class="card">

@@ -7,8 +7,18 @@ import {
   GUILD_QUESTS,
   BOARD_RUMORS,
   getRegionById,
+  getSpotById,
   getCompanionById
 } from "../../data/regions.js";
+import { getJobById } from "../../data/jobs.js";
+import { getMasteryById } from "../../data/masteries.js";
+import {
+  PARTY_LIMITS,
+  SCOUT_JOB_STARTERS,
+  EXPEDITION_COURSES,
+  getScoutOriginProfile,
+  getExpeditionCourseById
+} from "../../data/companions.js";
 import { getEnemyById } from "../../data/enemies.js";
 import {
   EQUIP_SLOTS,
@@ -44,16 +54,46 @@ import {
   getMaterialMarketInfo,
   getTownShopStatus
 } from "../engine/townEngine.js";
+import {
+  getAllMembers,
+  getCompletedExpeditionCount,
+  isMemberOnExpedition
+} from "../state.js";
+import {
+  getAvailableExpeditionSpots,
+  getIdleReserveMembers,
+  pickRandomScoutName
+} from "../engine/companionEngine.js";
 import { renderEquipStatsBlock, formatEquipElementBadge } from "./partyView.js";
 
 let rumorOffset = 0;
 let lastTownFeedback = "";
-let activeTownSubTab = "guild"; // guild | forge | craft | market
+let activeTownSubTab = "guild"; // guild | forge | craft | market | tavern
 let forgeSourceFilter = "equipped"; // equipped | inventory
 let selectedForgeUid = null;
 let pendingReforge = null; // { before: object, preview: object }
 let useProtectStoneState = false;
 const mapExpandedState = new Map();
+
+// 酒場・遠征フォーム状態
+let scoutNameDraft = "";
+let scoutJobDraft = "warrior";
+let expRegionDraft = null;
+let expSpotDraft = null;
+let expCourseDraft = "short";
+let expSelectedMemberIds = new Set();
+let lastExpeditionReport = null;
+
+/**
+ * 外部タブ（パーティ画面の帰還バナーなど）から街サブタブを指定して開く
+ * @param {"guild"|"forge"|"craft"|"market"|"tavern"} tabId
+ */
+export function setTownSubTab(tabId) {
+  if (["guild", "forge", "craft", "market", "tavern"].includes(tabId)) {
+    activeTownSubTab = tabId;
+    lastTownFeedback = "";
+  }
+}
 
 /**
  * アフィックスの効果プレビュー文字列を返す
@@ -105,13 +145,16 @@ function formatModsLine(modifiers) {
  */
 function collectForgeTargets(state) {
   const equipped = [];
-  for (const char of state.party || []) {
+  const activeIds = new Set((state.party || []).map((c) => c.id));
+  for (const char of getAllMembers(state)) {
+    if (isMemberOnExpedition(state, char.id)) continue;
+    const reserveTag = activeIds.has(char.id) ? "" : "[控え]";
     for (const slot of EQUIP_SLOTS) {
       const item = char.equipment?.[slot.id];
       if (!item) continue;
       equipped.push({
         item,
-        label: `${char.name}・${slot.label.replace("メイン武器", "武器").replace("サブ武器 / 盾", "盾・副").replace("クレスト（紋章）", "クレスト")}`
+        label: `${reserveTag}${char.name}・${slot.label.replace("メイン武器", "武器").replace("サブ武器 / 盾", "盾・副").replace("クレスト（紋章）", "クレスト")}`
       });
     }
   }
@@ -756,11 +799,16 @@ export function renderTownView(container, state, handlers = {}) {
             : ""
         }</div>`;
 
+  const completedExpCount = getCompletedExpeditionCount(state);
   const subTabs = [
     { id: "guild", label: "📜 ギルド" },
-    { id: "forge", label: "🔨 鍛冶・工房" },
-    { id: "craft", label: "⚒️ クラフト" },
-    { id: "market", label: "⚖️ 交易所" }
+    { id: "forge", label: "🔨 鍛冶" },
+    { id: "craft", label: "⚒️ 製作" },
+    { id: "market", label: "⚖️ 交易" },
+    {
+      id: "tavern",
+      label: completedExpCount > 0 ? `🍻 酒場(${completedExpCount})` : "🍻 酒場"
+    }
   ];
 
   const subTabsHtml = subTabs
@@ -779,6 +827,8 @@ export function renderTownView(container, state, handlers = {}) {
     subBodyHtml = renderCraftSubTab(state, region);
   } else if (activeTownSubTab === "market") {
     subBodyHtml = renderMarketSubTab(state, region);
+  } else if (activeTownSubTab === "tavern") {
+    subBodyHtml = renderTavernSubTab(state, region);
   } else {
     subBodyHtml = renderGuildSubTab(state, region);
   }
@@ -975,6 +1025,363 @@ export function renderTownView(container, state, handlers = {}) {
       }
     });
   }
+
+  // 酒場・遠征イベント
+  const scoutNameInput = container.querySelector("#input-scout-name");
+  if (scoutNameInput) {
+    scoutNameInput.addEventListener("input", (e) => {
+      scoutNameDraft = e.target.value;
+    });
+  }
+  const randomNameBtn = container.querySelector("#btn-scout-random-name");
+  if (randomNameBtn) {
+    randomNameBtn.addEventListener("click", () => {
+      scoutNameDraft = pickRandomScoutName(region.id, state);
+      renderTownView(container, state, handlers);
+    });
+  }
+  const scoutJobSel = container.querySelector("#select-scout-job");
+  if (scoutJobSel) {
+    scoutJobSel.addEventListener("change", (e) => {
+      scoutJobDraft = e.target.value;
+    });
+  }
+  const scoutBtn = container.querySelector("#btn-scout-companion");
+  if (scoutBtn) {
+    scoutBtn.addEventListener("click", () => {
+      if (handlers.onScoutCompanion) {
+        const res = handlers.onScoutCompanion({
+          regionId: region.id,
+          name: scoutNameDraft,
+          jobId: scoutJobDraft
+        });
+        lastTownFeedback = res?.message || "";
+        if (res?.ok) {
+          scoutNameDraft = "";
+        }
+        renderTownView(container, state, handlers);
+      }
+    });
+  }
+
+  const expRegionSel = container.querySelector("#select-exp-region");
+  if (expRegionSel) {
+    expRegionSel.addEventListener("change", (e) => {
+      expRegionDraft = e.target.value;
+      const avail = getAvailableExpeditionSpots(state, expRegionDraft);
+      expSpotDraft = avail[0]?.id || null;
+      renderTownView(container, state, handlers);
+    });
+  }
+  const expSpotSel = container.querySelector("#select-exp-spot");
+  if (expSpotSel) {
+    expSpotSel.addEventListener("change", (e) => {
+      expSpotDraft = e.target.value;
+      renderTownView(container, state, handlers);
+    });
+  }
+  for (const btn of container.querySelectorAll(".exp-course-btn")) {
+    btn.addEventListener("click", () => {
+      expCourseDraft = btn.dataset.courseId;
+      renderTownView(container, state, handlers);
+    });
+  }
+  for (const chk of container.querySelectorAll(".exp-member-checkbox")) {
+    chk.addEventListener("change", (e) => {
+      const mId = e.target.value;
+      if (e.target.checked) {
+        if (expSelectedMemberIds.size >= PARTY_LIMITS.maxMembersPerExpedition) {
+          e.target.checked = false;
+          return;
+        }
+        expSelectedMemberIds.add(mId);
+      } else {
+        expSelectedMemberIds.delete(mId);
+      }
+      renderTownView(container, state, handlers);
+    });
+  }
+  const startExpBtn = container.querySelector("#btn-start-expedition");
+  if (startExpBtn) {
+    startExpBtn.addEventListener("click", () => {
+      if (handlers.onStartExpedition) {
+        const res = handlers.onStartExpedition({
+          regionId: expRegionDraft || region.id,
+          spotId: expSpotDraft,
+          courseId: expCourseDraft,
+          memberIds: Array.from(expSelectedMemberIds)
+        });
+        lastTownFeedback = res?.message || "";
+        if (res?.ok) {
+          expSelectedMemberIds.clear();
+          lastExpeditionReport = null;
+        }
+        renderTownView(container, state, handlers);
+      }
+    });
+  }
+  for (const btn of container.querySelectorAll(".btn-claim-expedition")) {
+    btn.addEventListener("click", () => {
+      if (handlers.onClaimExpedition) {
+        const res = handlers.onClaimExpedition(btn.dataset.expId);
+        lastTownFeedback = res?.message || "";
+        if (res?.ok && res.report) {
+          lastExpeditionReport = res.report;
+        }
+        renderTownView(container, state, handlers);
+      }
+    });
+  }
+  for (const btn of container.querySelectorAll(".btn-cancel-expedition")) {
+    btn.addEventListener("click", () => {
+      const ok = window.confirm("この遠征隊を途中帰還させますか？（ペナルティはありません）");
+      if (!ok) return;
+      if (handlers.onCancelExpedition) {
+        const res = handlers.onCancelExpedition(btn.dataset.expId);
+        lastTownFeedback = res?.message || "";
+        renderTownView(container, state, handlers);
+      }
+    });
+  }
+  const closeReportBtn = container.querySelector("#btn-close-exp-report");
+  if (closeReportBtn) {
+    closeReportBtn.addEventListener("click", () => {
+      lastExpeditionReport = null;
+      renderTownView(container, state, handlers);
+    });
+  }
+}
+
+/**
+ * 酒場・遠征ギルドサブタブHTMLを生成する
+ * @param {object} state
+ * @param {object} region
+ * @returns {string}
+ */
+function renderTavernSubTab(state, region) {
+  const expeditions = state.expeditions || [];
+  const idleReserves = getIdleReserveMembers(state);
+  const idleIds = new Set(idleReserves.map((m) => m.id));
+  for (const id of Array.from(expSelectedMemberIds)) {
+    if (!idleIds.has(id)) expSelectedMemberIds.delete(id);
+  }
+
+  const unlockedRegionIds = state.unlockedRegions || ["arcadia"];
+  if (!expRegionDraft || !unlockedRegionIds.includes(expRegionDraft)) {
+    expRegionDraft = unlockedRegionIds.includes(region.id) ? region.id : unlockedRegionIds[0];
+  }
+  const availSpots = getAvailableExpeditionSpots(state, expRegionDraft);
+  if (!expSpotDraft || !availSpots.some((s) => s.id === expSpotDraft)) {
+    expSpotDraft = availSpots[0]?.id || null;
+  }
+
+  const reportHtml = lastExpeditionReport
+    ? `
+      <section class="card expedition-report-card">
+        <div class="section-header-row">
+          <h3>🎁 遠征帰還レポート：${lastExpeditionReport.spotName}</h3>
+          <button type="button" class="btn btn-mini" id="btn-close-exp-report">閉じる</button>
+        </div>
+        <div class="hint-text" style="margin:2px 0 6px;">${lastExpeditionReport.courseName}（${lastExpeditionReport.memberNames.join("・")}）</div>
+        <div class="breakdown-list">
+          <div class="breakdown-row"><span>ゴールド</span><strong>+${lastExpeditionReport.gainedGold.toLocaleString()} G${lastExpeditionReport.autoSoldGold > 0 ? `（自動売却 +${lastExpeditionReport.autoSoldGold}G）` : ""}</strong></div>
+          <div class="breakdown-row"><span>獲得素材</span><strong>${lastExpeditionReport.materials.join(" / ") || "なし"}</strong></div>
+          ${lastExpeditionReport.equips.length > 0 ? `<div class="breakdown-row"><span>発掘装備</span><strong>${lastExpeditionReport.equips.join(" / ")}</strong></div>` : ""}
+          ${lastExpeditionReport.bonusItems.length > 0 ? `<div class="breakdown-row"><span>希少副産物</span><strong>${lastExpeditionReport.bonusItems.join(" / ")}</strong></div>` : ""}
+          <div class="breakdown-row"><span>成長（各自）</span><strong>EXP +${lastExpeditionReport.expPerMember} / ジョブEXP +${lastExpeditionReport.jobExpPerMember}</strong></div>
+        </div>
+        <div class="chip-wrap" style="margin-top:6px;">
+          ${lastExpeditionReport.memberGrowth
+            .map((mg) => {
+              const lv = mg.levelUps > 0 ? ` Lv+${mg.levelUps}` : "";
+              const mUp = mg.masteriesUp.length > 0 ? ` 熟練[${mg.masteriesUp.join("/")}]↑` : "";
+              return `<span class="chip">${mg.name}${lv}${mUp}</span>`;
+            })
+            .join("")}
+        </div>
+      </section>
+    `
+    : "";
+
+  const activeExpHtml =
+    expeditions.length > 0
+      ? expeditions
+          .map((exp) => {
+            const spot = getSpotById(exp.spotId);
+            const course = getExpeditionCourseById(exp.courseId);
+            const expRegion = getRegionById(exp.regionId);
+            const names = exp.memberIds
+              .map((id) => getAllMembers(state).find((m) => m.id === id)?.name || id)
+              .join("・");
+            const pct = Math.min(
+              100,
+              Math.floor(((exp.progressBattles || 0) / Math.max(1, exp.requiredBattles || 1)) * 100)
+            );
+            return `
+              <div class="expedition-card ${exp.completed ? "expedition-completed" : ""}">
+                <div class="section-header-row">
+                  <strong>${exp.completed ? "🎁" : "🧭"} ${spot ? spot.name : exp.spotId}</strong>
+                  <span class="badge ${exp.completed ? "" : "badge-subtle"}">${course.name}</span>
+                </div>
+                <div class="hint-text" style="margin:2px 0;">${expRegion ? expRegion.name : ""} ／ 隊員：${names}</div>
+                <div class="bar-wrap bar-compact" style="margin:5px 0;">
+                  <div class="bar-label">
+                    <span>${exp.completed ? "帰還完了！" : "進行（メイン戦闘勝利連動）"}</span>
+                    <span>${exp.progressBattles} / ${exp.requiredBattles} 戦</span>
+                  </div>
+                  <div class="bar-track bar-track-sm"><div class="bar-fill ${exp.completed ? "bar-hp" : "bar-ct"}" style="width:${pct}%"></div></div>
+                </div>
+                <div class="btn-group" style="justify-content:flex-end;">
+                  ${
+                    exp.completed
+                      ? `<button type="button" class="btn btn-small btn-primary btn-claim-expedition" data-exp-id="${exp.id}">🎁 報酬を受け取る</button>`
+                      : `<button type="button" class="btn btn-mini btn-cancel-expedition" data-exp-id="${exp.id}">途中帰還</button>`
+                  }
+                </div>
+              </div>
+            `;
+          })
+          .join("")
+      : `<p class="hint-text">現在派遣中の遠征隊はありません。</p>`;
+
+  const canLaunchMore = expeditions.length < PARTY_LIMITS.maxExpeditionTeams;
+  const selectedCourse = getExpeditionCourseById(expCourseDraft);
+  const regionOptions = unlockedRegionIds
+    .map((rId) => {
+      const r = getRegionById(rId);
+      return `<option value="${rId}" ${rId === expRegionDraft ? "selected" : ""}>${r ? r.name : rId}</option>`;
+    })
+    .join("");
+  const spotOptions = availSpots
+    .map(
+      (s) =>
+        `<option value="${s.id}" ${s.id === expSpotDraft ? "selected" : ""}>${s.name}（推奨Lv.${s.recommended_lv || 1}）</option>`
+    )
+    .join("");
+  const courseBtns = EXPEDITION_COURSES.map(
+    (c) => `
+      <button type="button" class="exp-course-btn ${c.id === expCourseDraft ? "active" : ""}" data-course-id="${c.id}">
+        <strong>${c.name}</strong>
+        <span class="hint-text">${c.requiredBattles}戦</span>
+      </button>
+    `
+  ).join("");
+
+  const memberChecklistHtml =
+    idleReserves.length > 0
+      ? `
+        <div class="expedition-member-grid">
+          ${idleReserves
+            .map((char) => {
+              const j = getJobById(char.jobId);
+              const checked = expSelectedMemberIds.has(char.id);
+              const maxReached = !checked && expSelectedMemberIds.size >= PARTY_LIMITS.maxMembersPerExpedition;
+              return `
+                <label class="exp-member-tile ${checked ? "selected" : ""} ${maxReached ? "disabled" : ""}">
+                  <input type="checkbox" class="exp-member-checkbox" value="${char.id}" ${checked ? "checked" : ""} ${maxReached ? "disabled" : ""} />
+                  <span>
+                    <strong>${char.name}</strong>
+                    <span class="hint-text" style="display:block;margin:0;">${j ? j.name : ""} Lv.${char.level}</span>
+                  </span>
+                </label>
+              `;
+            })
+            .join("")}
+        </div>
+      `
+      : `<p class="hint-text">待機中の控えメンバーがいません。下の「酒場」で仲間を勧誘するか、「パーティ」タブでメンバーを控えへ回してください。</p>`;
+
+  const selectedSpotObj = availSpots.find((s) => s.id === expSpotDraft);
+  const canSubmitExp =
+    canLaunchMore &&
+    Boolean(selectedSpotObj) &&
+    expSelectedMemberIds.size > 0 &&
+    expSelectedMemberIds.size <= PARTY_LIMITS.maxMembersPerExpedition;
+
+  const dispatchFormHtml = canLaunchMore
+    ? `
+      <div class="expedition-form">
+        <div class="tavern-form-row">
+          <label class="filter-label"><span>派遣先の国</span>
+            <select id="select-exp-region" class="strategy-select">${regionOptions}</select>
+          </label>
+          <label class="filter-label"><span>狩場</span>
+            <select id="select-exp-spot" class="strategy-select">${spotOptions}</select>
+          </label>
+        </div>
+        <div class="exp-course-grid">${courseBtns}</div>
+        <div class="hint-text" style="margin:2px 0 6px;">${selectedCourse.description}（報酬倍率×${selectedCourse.rewardMult} / 装備発掘${Math.round(selectedCourse.equipChance * 100)}%${selectedCourse.protectStoneChance > 0 ? ` / 保護石${Math.round(selectedCourse.protectStoneChance * 100)}%` : ""}）</div>
+        <div class="reserve-section-label">隊員を選択（${expSelectedMemberIds.size} / ${PARTY_LIMITS.maxMembersPerExpedition}人）</div>
+        ${memberChecklistHtml}
+        <button type="button" class="btn btn-primary" id="btn-start-expedition" style="width:100%;margin-top:8px;" ${canSubmitExp ? "" : "disabled"}>
+          🧭 遠征へ出発する（${selectedCourse.requiredBattles}戦）
+        </button>
+      </div>
+    `
+    : `<p class="hint-text">遠征隊は最大 ${PARTY_LIMITS.maxExpeditionTeams} 隊まで同時に派遣できます。帰還を待ってから次を出発させてください。</p>`;
+
+  // 酒場スカウトセクション
+  const originProfile = getScoutOriginProfile(region.id);
+  const totalMembers = getAllMembers(state).length;
+  const maxTotalMembers = PARTY_LIMITS.maxActiveParty + PARTY_LIMITS.maxReserveParty;
+  const heroLv = state.party?.[0]?.level || 1;
+  const expectedJoinLv = Math.max(1, Math.ceil(heroLv * 0.75));
+  const masteryChips = Object.entries(originProfile.masteries || {})
+    .map(([mId, rank]) => {
+      const m = getMasteryById(mId);
+      return `<span class="chip">${m ? m.name : mId} R.${rank}</span>`;
+    })
+    .join("");
+  const jobOptions = Object.keys(SCOUT_JOB_STARTERS)
+    .map((jId) => {
+      const j = getJobById(jId);
+      return `<option value="${jId}" ${jId === scoutJobDraft ? "selected" : ""}>${j ? j.name : jId}（${j ? j.role : ""}）</option>`;
+    })
+    .join("");
+  const canScout = totalMembers < maxTotalMembers && (state.gold || 0) >= originProfile.hireCost;
+  const escapedDraft = scoutNameDraft.replace(/"/g, "&quot;");
+
+  return `
+    ${reportHtml}
+    <section class="card">
+      <div class="section-header-row">
+        <h2>🧭 遠征ギルド（ディスパッチ）</h2>
+        <span class="badge">${expeditions.length} / ${PARTY_LIMITS.maxExpeditionTeams} 隊</span>
+      </div>
+      <p class="hint-text" style="margin:2px 0 8px;">控えメンバーを訪問済みの狩場へ派遣。メインパーティの戦闘勝利回数に応じて帰還します。</p>
+      <div class="inv-list" style="margin-bottom:10px;">${activeExpHtml}</div>
+      ${dispatchFormHtml}
+    </section>
+
+    <section class="card">
+      <div class="section-header-row">
+        <h2>🍻 酒場・仲間スカウト</h2>
+        <span class="badge">総人数 ${totalMembers} / ${maxTotalMembers}</span>
+      </div>
+      <p class="spot-desc" style="margin:4px 0;"><strong>${originProfile.label}</strong> — ${originProfile.description}</p>
+      <div class="chip-wrap" style="margin-bottom:6px;">
+        <span class="chip">加入目安 Lv.${expectedJoinLv}</span>
+        ${masteryChips}
+      </div>
+      <div class="tavern-scout-form">
+        <div class="tavern-form-row">
+          <input type="text" id="input-scout-name" class="tavern-text-input" maxlength="10" placeholder="名前（空欄でランダム）" value="${escapedDraft}" />
+          <button type="button" class="btn btn-small" id="btn-scout-random-name">🎲 名前</button>
+        </div>
+        <select id="select-scout-job" class="strategy-select" style="width:100%;">${jobOptions}</select>
+        <button type="button" class="btn btn-primary" id="btn-scout-companion" style="width:100%;" ${canScout ? "" : "disabled"}>
+          🍻 仲間を勧誘する（${originProfile.hireCost.toLocaleString()} G）
+        </button>
+        ${
+          totalMembers >= maxTotalMembers
+            ? `<div class="hint-text">仲間枠がいっぱいです。控えのオリジナル仲間とお別れして枠を空けられます。</div>`
+            : (state.gold || 0) < originProfile.hireCost
+              ? `<div class="hint-text">ゴールドが不足しています（あと ${(originProfile.hireCost - (state.gold || 0)).toLocaleString()} G）。</div>`
+              : ""
+        }
+      </div>
+    </section>
+  `;
 }
 
 /**

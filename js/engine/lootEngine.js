@@ -20,7 +20,7 @@ import {
   getSubWeaponType
 } from "../../data/items.js";
 import { getJobById } from "../../data/jobs.js";
-import { appendBattleLog, saveState } from "../state.js";
+import { appendBattleLog, findMemberById, isMemberOnExpedition, saveState } from "../state.js";
 import { processActionTags } from "./growthEngine.js";
 
 /**
@@ -667,9 +667,13 @@ export function scoreEquipmentForCharacter(character, item) {
  * @returns {{ changedCount: number, message: string }}
  */
 export function autoEquipBest(state, charId) {
-  const char = state.party.find((c) => c.id === charId);
+  const found = findMemberById(state, charId);
+  const char = found?.char;
   if (!char) {
     return { changedCount: 0, message: "キャラクターが見つかりません。" };
+  }
+  if (isMemberOnExpedition(state, charId)) {
+    return { changedCount: 0, message: "遠征中のメンバーは装備を変更できません。" };
   }
   if (!state.inventory) {
     state.inventory = { equipment: [], materials: {}, keyItems: [] };
@@ -790,8 +794,12 @@ export function autoEquipBest(state, charId) {
  * @returns {{ ok: boolean, message: string }}
  */
 export function equipItem(state, charId, itemUid) {
-  const char = state.party.find((c) => c.id === charId);
+  const found = findMemberById(state, charId);
+  const char = found?.char;
   if (!char) return { ok: false, message: "キャラクターが見つかりません。" };
+  if (isMemberOnExpedition(state, charId)) {
+    return { ok: false, message: "遠征中のメンバーは装備を変更できません。" };
+  }
 
   const list = state.inventory?.equipment || [];
   const idx = list.findIndex((i) => i.uid === itemUid);
@@ -837,8 +845,12 @@ export function equipItem(state, charId, itemUid) {
  * @returns {{ ok: boolean }}
  */
 export function unequipSlot(state, charId, slotId) {
-  const char = state.party.find((c) => c.id === charId);
+  const found = findMemberById(state, charId);
+  const char = found?.char;
   if (!char || !char.equipment?.[slotId]) return { ok: false };
+  if (isMemberOnExpedition(state, charId)) {
+    return { ok: false, message: "遠征中のメンバーは装備を外せません。" };
+  }
   const item = char.equipment[slotId];
   char.equipment[slotId] = null;
   state.inventory.equipment.push(item);

@@ -13,6 +13,9 @@ import {
   resetState,
   saveState,
   getRequiredExp,
+  findMemberById,
+  getCompletedExpeditionCount,
+  isMemberOnExpedition,
   appendBattleLog
 } from "./state.js";
 import { BattleEngine } from "./engine/battleEngine.js";
@@ -43,10 +46,19 @@ import {
   sellMaterialAtMarket,
   buyTownShopItem
 } from "./engine/townEngine.js";
+import {
+  scoutOriginalCompanion,
+  moveMemberToReserve,
+  moveMemberToActiveParty,
+  dismissReserveCompanion,
+  startExpedition,
+  claimExpeditionReward,
+  cancelExpedition
+} from "./engine/companionEngine.js";
 import { createExploreView } from "./ui/exploreView.js";
 import { renderPartyView } from "./ui/partyView.js";
 import { renderJobView } from "./ui/jobView.js";
-import { renderTownView, renderWorldMapView } from "./ui/townView.js";
+import { renderTownView, renderWorldMapView, setTownSubTab } from "./ui/townView.js";
 import { renderSettingsModal } from "./ui/settingsView.js";
 
 let state = loadState();
@@ -59,6 +71,7 @@ const topGoldEl = document.getElementById("top-gold");
 const openSettingsBtnEl = document.getElementById("btn-open-settings");
 const settingsModalEl = document.getElementById("settings-modal");
 const lootBadgeEl = document.getElementById("nav-loot-badge");
+const townBadgeEl = document.getElementById("nav-town-badge");
 
 const tabPanels = {
   explore: document.getElementById("tab-explore"),
@@ -139,14 +152,39 @@ const partyHandlers = {
     return res;
   },
   onToggleRow: (charId) => {
-    const char = state.party.find((c) => c.id === charId);
-    if (!char) return;
-    char.row = char.row === "front" ? "back" : "front";
+    const found = findMemberById(state, charId);
+    if (!found || isMemberOnExpedition(state, charId)) return;
+    found.char.row = found.char.row === "front" ? "back" : "front";
     saveState(state);
-    if (battleEngine) {
+    if (found.location === "party" && battleEngine) {
       battleEngine.syncParty();
     }
     renderCurrentTab(battleEngine.getSnapshot());
+  },
+  onMoveToReserve: (charId) => {
+    const res = moveMemberToReserve(state, charId);
+    if (res.ok && battleEngine) {
+      battleEngine.syncParty();
+    }
+    renderCurrentTab(battleEngine.getSnapshot());
+    return res;
+  },
+  onMoveToActive: (charId, swapWithCharId) => {
+    const res = moveMemberToActiveParty(state, charId, swapWithCharId);
+    if (res.ok && battleEngine) {
+      battleEngine.syncParty();
+    }
+    renderCurrentTab(battleEngine.getSnapshot());
+    return res;
+  },
+  onDismissCompanion: (charId) => {
+    const res = dismissReserveCompanion(state, charId);
+    renderCurrentTab(battleEngine.getSnapshot());
+    return res;
+  },
+  onGotoTownTavern: () => {
+    setTownSubTab("tavern");
+    switchTab("town");
   },
   onSellItem: (itemUid) => {
     const gold = sellEquipment(state, itemUid);
@@ -167,35 +205,67 @@ const partyHandlers = {
     state.settings.showEquipDetailBreakdown = !state.settings.showEquipDetailBreakdown;
     saveState(state);
     renderCurrentTab(battleEngine.getSnapshot());
+  },
+  onScoutCompanion: (options) => {
+    const res = scoutOriginalCompanion(state, options);
+    if (res.ok && res.placement === "party" && battleEngine) {
+      battleEngine.syncParty();
+    }
+    updateTopBar();
+    return res;
+  },
+  onStartExpedition: (options) => {
+    const res = startExpedition(state, options);
+    updateTopBar();
+    return res;
+  },
+  onClaimExpedition: (expId) => {
+    const res = claimExpeditionReward(state, expId);
+    updateTopBar();
+    return res;
+  },
+  onCancelExpedition: (expId) => {
+    const res = cancelExpedition(state, expId);
+    updateTopBar();
+    return res;
   }
 };
 
 const jobHandlers = {
   onChangeJob: (charId, newJobId) => {
-    const char = state.party.find((c) => c.id === charId);
-    if (!char) return { ok: false, message: "キャラクターが見つかりません。" };
-    const res = changeCharacterJob(state, char, newJobId);
-    if (res.ok && battleEngine) {
+    const found = findMemberById(state, charId);
+    if (!found) return { ok: false, message: "キャラクターが見つかりません。" };
+    if (isMemberOnExpedition(state, charId)) {
+      return { ok: false, message: "遠征中のメンバーは転職できません。" };
+    }
+    const res = changeCharacterJob(state, found.char, newJobId);
+    if (res.ok && found.location === "party" && battleEngine) {
       battleEngine.syncParty();
     }
     renderCurrentTab(battleEngine.getSnapshot());
     return res;
   },
   onSetJobSkillSlot: (charId, slotIndex, skillId) => {
-    const char = state.party.find((c) => c.id === charId);
-    if (!char) return { ok: false, message: "キャラクターが見つかりません。" };
-    const res = setJobSkillSlot(state, char, slotIndex, skillId);
-    if (res.ok && battleEngine) {
+    const found = findMemberById(state, charId);
+    if (!found) return { ok: false, message: "キャラクターが見つかりません。" };
+    if (isMemberOnExpedition(state, charId)) {
+      return { ok: false, message: "遠征中のメンバーはスキル変更できません。" };
+    }
+    const res = setJobSkillSlot(state, found.char, slotIndex, skillId);
+    if (res.ok && found.location === "party" && battleEngine) {
       battleEngine.syncParty();
     }
     renderCurrentTab(battleEngine.getSnapshot());
     return res;
   },
   onSetInheritedSkillSlot: (charId, slotIndex, skillId) => {
-    const char = state.party.find((c) => c.id === charId);
-    if (!char) return { ok: false, message: "キャラクターが見つかりません。" };
-    const res = setInheritedSkillSlot(state, char, slotIndex, skillId);
-    if (res.ok && battleEngine) {
+    const found = findMemberById(state, charId);
+    if (!found) return { ok: false, message: "キャラクターが見つかりません。" };
+    if (isMemberOnExpedition(state, charId)) {
+      return { ok: false, message: "遠征中のメンバーはスキル変更できません。" };
+    }
+    const res = setInheritedSkillSlot(state, found.char, slotIndex, skillId);
+    if (res.ok && found.location === "party" && battleEngine) {
       battleEngine.syncParty();
     }
     renderCurrentTab(battleEngine.getSnapshot());
@@ -266,6 +336,29 @@ const townHandlers = {
     state.settings.showEquipDetailBreakdown = !state.settings.showEquipDetailBreakdown;
     saveState(state);
     renderCurrentTab(battleEngine.getSnapshot());
+  },
+  onScoutCompanion: (options) => {
+    const res = scoutOriginalCompanion(state, options);
+    if (res.ok && res.placement === "party" && battleEngine) {
+      battleEngine.syncParty();
+    }
+    updateTopBar();
+    return res;
+  },
+  onStartExpedition: (options) => {
+    const res = startExpedition(state, options);
+    updateTopBar();
+    return res;
+  },
+  onClaimExpedition: (expId) => {
+    const res = claimExpeditionReward(state, expId);
+    updateTopBar();
+    return res;
+  },
+  onCancelExpedition: (expId) => {
+    const res = cancelExpedition(state, expId);
+    updateTopBar();
+    return res;
   }
 };
 
@@ -582,6 +675,16 @@ function updateTopBar() {
       lootBadgeEl.hidden = false;
     } else {
       lootBadgeEl.hidden = true;
+    }
+  }
+
+  if (townBadgeEl) {
+    const completedExp = getCompletedExpeditionCount(state);
+    if (completedExp > 0) {
+      townBadgeEl.textContent = completedExp > 9 ? "9+" : String(completedExp);
+      townBadgeEl.hidden = false;
+    } else {
+      townBadgeEl.hidden = true;
     }
   }
 }

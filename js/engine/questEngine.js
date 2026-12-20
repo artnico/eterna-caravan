@@ -6,7 +6,8 @@ import { getQuestById, getCompanionById, getRegionById } from "../../data/region
 import { getJobById } from "../../data/jobs.js";
 import { AFFIXES } from "../../data/items.js";
 import { TOWN_RANK_CONFIG } from "../../data/town.js";
-import { appendBattleLog, buildStarterEquipInstance, saveState } from "../state.js";
+import { PARTY_LIMITS } from "../../data/companions.js";
+import { appendBattleLog, buildStarterEquipInstance, getAllMembers, saveState } from "../state.js";
 import { processActionTags } from "./growthEngine.js";
 
 /**
@@ -193,6 +194,9 @@ function createCompanionMember(compDef, targetLevel) {
   return {
     id: compDef.id,
     name: compDef.name,
+    isNamed: true,
+    originRegionId: compDef.originRegionId || null,
+    innatePassiveId: compDef.innatePassiveId || null,
     row: compDef.row || "back",
     jobId: compDef.jobId,
     level: targetLevel,
@@ -201,6 +205,9 @@ function createCompanionMember(compDef, targetLevel) {
     jobLevels: {
       [compDef.jobId]: { level: targetLevel, exp: 0 }
     },
+    jobSkillLoadouts: {},
+    inheritedSkills: [null, null],
+    skillProgress: {},
     baseStats: { ...compDef.baseStats },
     levelGrowth,
     masteries: JSON.parse(JSON.stringify(compDef.masteries || {})),
@@ -286,17 +293,28 @@ export function claimQuestReward(state, questId) {
   }
 
   let joinedCompanion = null;
+  let joinedPlacement = "party";
   if (rewards.companionId) {
-    const alreadyInParty = state.party.some((m) => m.id === rewards.companionId);
+    const alreadyOwned = getAllMembers(state).some((m) => m.id === rewards.companionId);
     const compDef = getCompanionById(rewards.companionId);
-    if (!alreadyInParty && compDef) {
+    if (!alreadyOwned && compDef) {
       const heroLv = state.party[0]?.level || 1;
       const newMember = createCompanionMember(compDef, heroLv);
-      state.party.push(newMember);
+      if (!Array.isArray(state.reserveParty)) {
+        state.reserveParty = [];
+      }
+      if ((state.party?.length || 0) < PARTY_LIMITS.maxActiveParty) {
+        state.party.push(newMember);
+        joinedPlacement = "party";
+      } else {
+        state.reserveParty.push(newMember);
+        joinedPlacement = "reserve";
+      }
       joinedCompanion = newMember;
+      const destLabel = joinedPlacement === "party" ? "パーティ" : "控えメンバー";
       appendBattleLog(
         state,
-        `★ ${compDef.title}『${compDef.name}』がパーティに仲間入りした！（Lv.${heroLv}）`,
+        `★ ${compDef.title}『${compDef.name}』が${destLabel}に仲間入りした！（Lv.${heroLv}）`,
         "levelup"
       );
     }
@@ -313,7 +331,9 @@ export function claimQuestReward(state, questId) {
   return {
     ok: true,
     message: joinedCompanion
-      ? `${summary} ／ ${joinedCompanion.name}が仲間になりました！`
+      ? `${summary} ／ ${joinedCompanion.name}が${
+          joinedPlacement === "party" ? "パーティ" : "控えメンバー"
+        }に加わりました！`
       : summary,
     joinedCompanion
   };

@@ -23,7 +23,14 @@ import {
   getCraftRecipeById,
   getTownShopItemById
 } from "../../data/town.js";
-import { appendBattleLog, saveState, isRelicActive } from "../state.js";
+import {
+  appendBattleLog,
+  findMemberById,
+  getAllMembers,
+  isMemberOnExpedition,
+  isRelicActive,
+  saveState
+} from "../state.js";
 import {
   getMasteryById,
   computeMasteryPassiveValue,
@@ -63,7 +70,7 @@ export function ensureEnhanceFields(item) {
  */
 export function findEquipmentRef(state, uid) {
   if (!state || !uid) return null;
-  for (const char of state.party || []) {
+  for (const char of getAllMembers(state)) {
     for (const [slotId, item] of Object.entries(char.equipment || {})) {
       if (item && item.uid === uid) {
         ensureEnhanceFields(item);
@@ -313,6 +320,9 @@ export function getMultiEnhancePlan(state, uid, steps, regionId) {
 export function enhanceEquipment(state, uid, steps, regionId, options = {}) {
   const ref = findEquipmentRef(state, uid);
   if (!ref) return { ok: false, message: "対象の装備が見つかりません。" };
+  if (ref.charId && isMemberOnExpedition(state, ref.charId)) {
+    return { ok: false, message: "遠征中のメンバーが装備中のアイテムは強化できません。" };
+  }
 
   const plan = getMultiEnhancePlan(state, uid, steps, regionId);
   if (!plan.possible) return { ok: false, message: plan.reason };
@@ -358,7 +368,7 @@ export function enhanceEquipment(state, uid, steps, regionId, options = {}) {
     // 破損：装備を削除し、付いていた接頭辞・接尾辞の両方の欠片を入手（案A）
     const origName = formatEquipmentName(item);
     if (ref.location === "equipped") {
-      const owner = (state.party || []).find((c) => c.id === ref.charId);
+      const owner = findMemberById(state, ref.charId)?.char;
       if (owner && owner.equipment) {
         owner.equipment[ref.slotId] = null;
       }
@@ -471,6 +481,9 @@ export function getReforgeCost(item, mode, regionId, state = null) {
 export function rollReforgePreview(state, uid, mode, regionId) {
   const ref = findEquipmentRef(state, uid);
   if (!ref) return { ok: false, message: "装備が見つかりません。" };
+  if (ref.charId && isMemberOnExpedition(state, ref.charId)) {
+    return { ok: false, message: "遠征中のメンバーが装備中のアイテムはリフォージできません。" };
+  }
   const item = ref.item;
   const cost = getReforgeCost(item, mode, regionId, state);
   if (!cost.allowed) return { ok: false, message: cost.reason || "実行できません。" };
@@ -776,6 +789,9 @@ export function getShardImprintInfo(state, uid, affixId) {
 export function imprintAffixShard(state, uid, affixId) {
   const ref = findEquipmentRef(state, uid);
   if (!ref) return { ok: false, message: "対象の装備が見つかりません。" };
+  if (ref.charId && isMemberOnExpedition(state, ref.charId)) {
+    return { ok: false, message: "遠征中のメンバーが装備中のアイテムは刻印できません。" };
+  }
   const info = getShardImprintInfo(state, uid, affixId);
   if (!info.allowed || !info.canImprint) {
     return { ok: false, message: info.reason || "刻印を実行できません。" };
