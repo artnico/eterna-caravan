@@ -271,6 +271,12 @@ export function renderJobView(container, state, handlers = {}) {
       ? `<p class="hint-text" style="margin:4px 0 0;">他ジョブを Lv.${SKILL_GROWTH_CONFIG.inheritMinJobLevel} 以上に育てると、習得済みスキルを最大2枠まで継承できます（成長効果50%反映）。</p>`
       : "";
 
+  const uniqueSkillSourceMap = new Map();
+  for (const eq of Object.values(selectedChar.equipment || {})) {
+    if (eq?.grant_skill_id && !uniqueSkillSourceMap.has(eq.grant_skill_id)) {
+      uniqueSkillSourceMap.set(eq.grant_skill_id, eq.name);
+    }
+  }
   const equippedUniqueIds = Array.from(new Set(getEquippedSkillIds(selectedChar)));
   const uniqueSkillHtml =
     equippedUniqueIds.length > 0
@@ -282,11 +288,13 @@ export function renderJobView(container, state, handlers = {}) {
               const skill = getSkillById(skillId);
               if (!skill) return "";
               const typeLabel = skill.type === "passive" ? "パッシブ" : `MP:${skill.mp_cost}`;
+              const sourceName = uniqueSkillSourceMap.get(skillId);
               return `
                 <div class="skill-row">
                   <div class="skill-row-top">
                     <strong>${skill.name}</strong>
                     <span class="collapsible-header-meta">
+                      ${sourceName ? `<span class="badge badge-eq-skill">${sourceName}</span>` : ""}
                       <span class="badge skill-unique-badge">固有・成長不可</span>
                       <span class="badge badge-subtle">${typeLabel}</span>
                     </span>

@@ -1167,6 +1167,7 @@ export const ENEMIES = [
     equip_drop_rate: 1.0,
     preferred_drops: { weapon_types: ["spear", "wand", "dagger"], slots: ["accessory_a", "sub_weapon"], label: "槍・ワンド・短剣・サブ", weightRatio: 0.6 },
     material_drops: [{ material_id: "mat_dg_beluga_coral", chance: 1.0 }],
+    unique_drops: [{ item_id: "uniq_leviathan_abyss_spear", chance: 0.07 }],
     skills: ["skill_enemy_water_jet", "skill_enemy_ice_shard"]
   },
   {
@@ -1187,6 +1188,7 @@ export const ENEMIES = [
     equip_drop_rate: 1.0,
     preferred_drops: { weapon_types: ["sword", "bow", "gun"], slots: ["body", "head"], label: "剣・弓・銃・防具", weightRatio: 0.6 },
     material_drops: [{ material_id: "mat_dg_zahar_gold_sand", chance: 1.0 }],
+    unique_drops: [{ item_id: "uniq_mirage_emperor_bow", chance: 0.07 }],
     skills: ["skill_enemy_fire_breath", "skill_enemy_sand_storm"]
   },
   {
@@ -1207,6 +1209,7 @@ export const ENEMIES = [
     equip_drop_rate: 1.0,
     preferred_drops: { weapon_types: ["greatsword", "staff", "spear"], slots: ["sub_weapon", "accessory_b"], label: "大剣・杖・槍・サブ", weightRatio: 0.6 },
     material_drops: [{ material_id: "mat_dg_aeterna_ether", chance: 1.0 }],
+    unique_drops: [{ item_id: "uniq_origin_astral_grimoire", chance: 0.07 }],
     skills: ["skill_enemy_dark_bolt", "skill_enemy_shock_sting", "skill_enemy_wind_cutter"]
   },
 

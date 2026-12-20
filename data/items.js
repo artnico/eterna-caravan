@@ -1482,6 +1482,7 @@ export const BASE_ITEMS = [
     unique_drop: true,
     base_stats: { ATK: 9, SPD: 5, LUK: 4 },
     modifiers: { gold_gain_pct: [8, 14], drop_rate_pct: [5, 9] },
+    grant_skill_id: "skill_eq_bandit_mug",
     tags: ["weapon:dagger"],
     description: "街道ゴブリンの頭領が隠し持っていた業物。戦利品集めに向く。"
   },
@@ -1511,6 +1512,7 @@ export const BASE_ITEMS = [
     unique_drop: true,
     base_stats: { DEF: 11, HP: 28, MDEF: 4 },
     modifiers: { dmg_cut_pct: [5, 9], counter_pct: [8, 14] },
+    grant_skill_id: "skill_eq_stone_bash",
     tags: ["weapon:shield"],
     description: "古代遺跡の石像兵から削り出された重盾。受けた一撃を反撃で返す。"
   },
@@ -1526,6 +1528,7 @@ export const BASE_ITEMS = [
     unique_drop: true,
     base_stats: { ATK: 14, TEC: 4, SPD: 3 },
     modifiers: { crit_rate_pct: [5, 9], lifesteal_pct: [3, 6] },
+    grant_skill_id: "skill_eq_soul_drain_slash",
     tags: ["weapon:sword"],
     description: "地下礼拝堂の剣士が握り続けていた古剣。敵の生気をわずかに吸い取る。"
   },
@@ -1542,6 +1545,7 @@ export const BASE_ITEMS = [
     unique_drop: true,
     base_stats: { ATK: 18, DEF: 5, HP: 24 },
     modifiers: { counter_pct: [10, 16], boss_dmg_pct: [10, 16] },
+    grant_skill_id: "skill_eq_sacred_vow_blade",
     tags: ["weapon:sword"],
     description: "礼拝堂を護り続けた守護騎士の誇りが宿る騎士剣。強敵戦で真価を発揮する。"
   },
@@ -1586,6 +1590,7 @@ export const BASE_ITEMS = [
     unique_drop: true,
     base_stats: { MATK: 20, MP: 18, SPD: 6 },
     modifiers: { thunder_dmg_pct: [12, 18], status_chance_pct: [6, 12] },
+    grant_skill_id: "skill_eq_jelly_arc_pulse",
     tags: ["weapon:wand"],
     description: "雷雲クラゲの蓄電器官を封じた細杖。感電など状態異常を誘発しやすい。"
   },
@@ -1602,6 +1607,7 @@ export const BASE_ITEMS = [
     unique_drop: true,
     base_stats: { ATK: 34, SPD: 10, TEC: 9 },
     modifiers: { water_dmg_pct: [12, 18], follow_up_pct: [7, 13] },
+    grant_skill_id: "skill_eq_abyss_trident",
     tags: ["weapon:spear"],
     description: "深海槍兵サハギンが振るう水波の三叉槍。連続突きの追撃が出やすい。"
   },
@@ -1618,6 +1624,7 @@ export const BASE_ITEMS = [
     unique_drop: true,
     base_stats: { MATK: 42, MP: 40, MDEF: 15 },
     modifiers: { water_dmg_pct: [16, 24], reaction_dmg_pct: [12, 20] },
+    grant_skill_id: "skill_eq_kraken_maelstrom_staff",
     tags: ["weapon:staff"],
     description: "深海王クラーケンの秘宝杖。水流魔術と属性連携の威力を大きく高める。"
   },
@@ -1690,6 +1697,7 @@ export const BASE_ITEMS = [
     unique_drop: true,
     base_stats: { ATK: 34, MATK: 22, TEC: 12 },
     modifiers: { thunder_dmg_pct: [14, 22], status_chance_pct: [8, 14] },
+    grant_skill_id: "skill_eq_arc_railshot",
     tags: ["weapon:gun"],
     description: "ドローンの高圧放電コイルを組み込んだ電磁魔導銃。"
   },
@@ -1705,6 +1713,7 @@ export const BASE_ITEMS = [
     unique_drop: true,
     base_stats: { ATK: 40, MATK: 28, SPD: 14 },
     modifiers: { init_ct_pct: [16, 26], reaction_dmg_pct: [14, 22] },
+    grant_skill_id: "skill_eq_orgel_symphony",
     tags: ["weapon:gun"],
     description: "自動人形女王の楽章を弾丸に乗せる特別製の魔導銃。"
   },
@@ -1719,6 +1728,7 @@ export const BASE_ITEMS = [
     unique_drop: true,
     base_stats: { SPD: 16, TEC: 14, MP: 24 },
     modifiers: { init_ct_pct: [18, 28], mp_cost_cut_pct: [10, 16] },
+    grant_skill_id: "skill_eq_chrono_accel",
     tags: [],
     description: "クロノスから回収された時空歯車内蔵の懐中時計。"
   },
@@ -1734,6 +1744,7 @@ export const BASE_ITEMS = [
     unique_drop: true,
     base_stats: { ATK: 42, SPD: 16, TEC: 16 },
     modifiers: { status_chance_pct: [10, 18], reaction_dmg_pct: [12, 20] },
+    grant_skill_id: "skill_eq_venom_twin_fang",
     tags: ["weapon:dagger"],
     description: "毒蠍の尾針を磨いた紅色の短剣。状態異常と連携の起点に強い。"
   },
@@ -1749,6 +1760,7 @@ export const BASE_ITEMS = [
     unique_drop: true,
     base_stats: { MATK: 34, MP: 34, MDEF: 16 },
     modifiers: { mp_cost_cut_pct: [10, 16], fire_dmg_pct: [12, 20] },
+    grant_skill_id: "skill_eq_mirage_flare_book",
     tags: ["sub:grimoire"],
     description: "陽炎の魔導文字が記された砂漠精霊の秘本。"
   },
@@ -1765,6 +1777,7 @@ export const BASE_ITEMS = [
     unique_drop: true,
     base_stats: { ATK: 56, HP: 70, TEC: 12 },
     modifiers: { def_pen_pct: [12, 20], lifesteal_pct: [5, 9] },
+    grant_skill_id: "skill_eq_obsidian_cleave",
     tags: ["weapon:axe"],
     description: "黒曜石の刃を持つ砂狼由来の戦斧。敵の防御を砕き生気を奪う。"
   },
@@ -1837,6 +1850,7 @@ export const BASE_ITEMS = [
     unique_drop: true,
     base_stats: { ATK: 136, MATK: 72, HP: 195, SPD: 24 },
     modifiers: { def_pen_pct: [16, 24], reaction_dmg_pct: [18, 28], boss_dmg_pct: [16, 24] },
+    grant_skill_id: "skill_eq_genesis_slash",
     tags: ["weapon:greatsword"],
     description: "古神エテルナが振るった創世の大剣。あらゆる強敵を両断する。"
   },
@@ -2067,6 +2081,7 @@ export const BASE_ITEMS = [
     unique_drop: true,
     base_stats: { ATK: 48, SPD: 16, LUK: 12 },
     modifiers: { earth_dmg_pct: [12, 20], gold_gain_pct: [12, 20] },
+    grant_skill_id: "skill_eq_sand_volley",
     tags: ["weapon:bow"],
     description: "砂丘の略奪者が扱うしなやかな複合曲弓。"
   },
@@ -2144,6 +2159,7 @@ export const BASE_ITEMS = [
     unique_drop: true,
     base_stats: { MATK: 68, MP: 48, SPD: 14 },
     modifiers: { ice_dmg_pct: [16, 24], mp_cost_cut_pct: [10, 16] },
+    grant_skill_id: "skill_eq_frozen_nova_wand",
     tags: ["weapon:wand"],
     description: "溶けぬ万年氷を削り出して作られた高純度の魔杖。"
   },
@@ -2188,6 +2204,7 @@ export const BASE_ITEMS = [
     unique_drop: true,
     base_stats: { DEF: 54, MDEF: 46, HP: 145 },
     modifiers: { dmg_cut_pct: [10, 16], holy_dmg_pct: [12, 20] },
+    grant_skill_id: "skill_eq_aegis_radiance",
     tags: ["weapon:shield"],
     description: "星辰回廊を守るガーディアンが掲げた光の重盾。"
   },
@@ -2202,6 +2219,7 @@ export const BASE_ITEMS = [
     unique_drop: true,
     base_stats: { SPD: 26, TEC: 24, LUK: 22 },
     modifiers: { init_ct_pct: [18, 28], rarity_up_pct: [14, 22] },
+    grant_skill_id: "skill_eq_observer_foresight",
     tags: [],
     description: "星々の巡りを観測し好機を引き寄せる古代の星盤。"
   },
@@ -2217,6 +2235,7 @@ export const BASE_ITEMS = [
     unique_drop: true,
     base_stats: { MATK: 58, MP: 64, MDEF: 34 },
     modifiers: { dark_dmg_pct: [16, 26], reaction_dmg_pct: [14, 24] },
+    grant_skill_id: "skill_eq_void_catastrophe",
     tags: ["sub:grimoire"],
     description: "虚空の星見台で浮かび続けていた禁じられた魔導書。"
   },
@@ -2233,8 +2252,60 @@ export const BASE_ITEMS = [
     unique_drop: true,
     base_stats: { ATK: 130, MATK: 58, SPD: 30 },
     modifiers: { def_pen_pct: [14, 22], crit_dmg_pct: [16, 26] },
+    grant_skill_id: "skill_eq_stardrake_thrust",
     tags: ["weapon:spear"],
     description: "星環の玉座を守護する竜兵が携える星辰の長戟。"
+  },
+  // === 極秘境エンドボス3体専用ユニーク装備 ===
+  {
+    id: "uniq_leviathan_abyss_spear",
+    name: "深淵海竜の蒼穹矛",
+    element: "water",
+    slot: "main_weapon",
+    weapon_type: "spear",
+    sub_category: "槍",
+    min_level: 32,
+    base_price: 520,
+    drop_only: true,
+    unique_drop: true,
+    base_stats: { ATK: 92, MATK: 48, HP: 120, SPD: 20 },
+    modifiers: { water_dmg_pct: [18, 28], boss_dmg_pct: [12, 20], def_pen_pct: [12, 20] },
+    grant_skill_id: "skill_eq_leviathan_surge",
+    tags: ["weapon:spear"],
+    description: "深淵海竜リヴァイアサンが守護していた伝説の水矛。全体浸水奥義『深淵リヴァイアサン』を宿す。"
+  },
+  {
+    id: "uniq_mirage_emperor_bow",
+    name: "黄金帝の日蝕大弓",
+    element: "fire",
+    slot: "main_weapon",
+    weapon_type: "bow",
+    sub_category: "弓",
+    min_level: 52,
+    base_price: 740,
+    drop_only: true,
+    unique_drop: true,
+    base_stats: { ATK: 122, SPD: 30, TEC: 26, LUK: 20 },
+    modifiers: { fire_dmg_pct: [20, 30], crit_rate_pct: [10, 16], crit_dmg_pct: [18, 28] },
+    grant_skill_id: "skill_eq_solar_eclipse_arrows",
+    tags: ["weapon:bow"],
+    description: "永劫蜃気楼の黄金帝が携えた灼熱の弓。『日蝕の黄金矢雨』を解き放つ。"
+  },
+  {
+    id: "uniq_origin_astral_grimoire",
+    name: "原初星環の創世書",
+    slot: "sub_weapon",
+    sub_weapon_type: "grimoire",
+    sub_category: "魔導書",
+    min_level: 75,
+    base_price: 1100,
+    drop_only: true,
+    unique_drop: true,
+    base_stats: { MATK: 86, MP: 95, MDEF: 52, SPD: 24, LUK: 28 },
+    modifiers: { holy_dmg_pct: [22, 34], reaction_dmg_pct: [20, 30], mp_cost_cut_pct: [12, 20], rarity_up_pct: [18, 28] },
+    grant_skill_id: "skill_eq_origin_singularity",
+    tags: ["sub:grimoire"],
+    description: "原初星環の超越者が編纂した創世の禁書。究極奥義『原初星環・創世光』を使用可能にする。"
   },
   // === 手動ダンジョン限定素材クラフト専用装備 ===
   {
@@ -2248,6 +2319,7 @@ export const BASE_ITEMS = [
     craft_only: true,
     base_stats: { ATK: 26, TEC: 8, SPD: 4 },
     modifiers: { crit_rate_pct: [4, 7], def_pen_pct: [6, 10] },
+    grant_skill_id: "skill_eq_silver_trial_cut",
     tags: ["weapon:sword"],
     description: "古王国の白銀鉱を鍛え上げた無属性の試練剣。純粋な斬れ味と防御貫通が光る。"
   },
@@ -2322,10 +2394,10 @@ export const CRESTS = [
     base_price: 180,
     base_stats: { HP: 35, ATK: 10, DEF: 8, LUK: 12 },
     modifiers: { crit_rate_pct: [6, 10], follow_up_pct: [8, 13], rarity_up_pct: [12, 18], counter_pct: [10, 16] },
-    grant_skill_id: null,
+    grant_skill_id: "skill_eq_ancient_oath",
     unique_effect: {
       id: "ancient_knight_vow",
-      description: "会心・追撃・反撃とレア度UPを高める古代騎士の誓印"
+      description: "会心・追撃・反撃とレア度UPを高め、固有奥義『古騎士の誓剣』を付与"
     }
   },
   {
@@ -2450,10 +2522,10 @@ export const CRESTS = [
     base_price: 270,
     base_stats: { HP: 55, ATK: 18, MATK: 18, SPD: 10 },
     modifiers: { water_dmg_pct: 22, hp_pct: 8 },
-    grant_skill_id: "skill_tidal_surge",
+    grant_skill_id: "skill_eq_sea_dragon_roar",
     unique_effect: {
       id: "sea_dragon_blessing",
-      description: "水属性与ダメ+22%・最大HP+8%、水技『タイダルサージ』付与"
+      description: "水属性与ダメ+22%・最大HP+8%、全体浸水技『蒼海竜の咆哮』付与"
     }
   },
   {
@@ -2531,9 +2603,10 @@ export const CRESTS = [
     base_price: 420,
     base_stats: { ATK: 16, TEC: 12, LUK: 16 },
     modifiers: { gold_gain_pct: 20, rarity_up_pct: 24, def_pen_pct: 10 },
+    grant_skill_id: "skill_eq_golden_sandstorm",
     unique_effect: {
       id: "gold_sand_crest_blessing",
-      description: "獲得G+20%・レア度UP+24%・防御貫通+10%"
+      description: "獲得G+20%・レア度UP+24%・防御貫通+10%、全体技『黄金砂塵嵐』付与"
     }
   }
 ];

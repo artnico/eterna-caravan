@@ -2483,3 +2483,9 @@ body {
   opacity: 0.5;
   cursor: not-allowed;
 }
+
+.badge-eq-skill {
+  border-color: rgba(82, 165, 245, 0.55);
+  background-color: rgba(82, 165, 245, 0.16);
+  color: #8fd3ff;
+}

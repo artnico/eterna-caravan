@@ -385,7 +385,7 @@ export function renderEquipStatsBlock(item, isDetailed, options = {}) {
   if (item.grant_skill_id) {
     const sk = getSkillById(item.grant_skill_id);
     if (sk) {
-      uniqueParts.push(`固有技: ${sk.name}`);
+      uniqueParts.push(`固有技: ${sk.name}${sk.description ? `（${sk.description}）` : ""}`);
     }
   }
   if (uniqueParts.length > 0) {
@@ -562,6 +562,7 @@ export function renderPartyView(container, state, handlers = {}) {
             </span>
             ${handOrRuleLabel ? `<span class="badge badge-subtle">${handOrRuleLabel}</span>` : ""}
             ${item ? formatEquipElementBadge(item) : ""}
+            ${item?.grant_skill_id ? `<span class="badge badge-eq-skill">⚡固有技</span>` : ""}
             ${item?.isUniqueDrop ? `<span class="badge badge-unique">★固有</span>` : ""}
             ${
               item
@@ -1051,6 +1052,7 @@ function renderInventorySection(state, selectedChar, isOnExpedition = false) {
                     <span>
                       ${handOrRuleLabel ? `<span class="badge badge-subtle">${handOrRuleLabel}</span>` : ""}
                       ${formatEquipElementBadge(item)}
+                      ${item.grant_skill_id ? `<span class="badge badge-eq-skill">⚡固有技</span>` : ""}
                       ${item.isUniqueDrop ? `<span class="badge badge-unique">★固有</span>` : ""}
                       <span class="badge badge-subtle">${item.sub_category || "その他"}</span>
                     </span>

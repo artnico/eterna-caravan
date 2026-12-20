@@ -285,6 +285,8 @@ function migrateState(state) {
       ...item,
       sub_category: item.sub_category || baseDef?.sub_category || "その他",
       sub_weapon_type: item.sub_weapon_type || baseDef?.sub_weapon_type || getSubWeaponType(item) || null,
+      grant_skill_id: baseDef?.grant_skill_id ?? item.grant_skill_id ?? null,
+      unique_effect: baseDef?.unique_effect ?? item.unique_effect ?? null,
       tags: mergedTags
     };
   };

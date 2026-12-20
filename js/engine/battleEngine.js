@@ -2209,22 +2209,26 @@ export class BattleEngine {
       if (skill.mp_recover) {
         actor.mp = Math.min(actor.maxMp, actor.mp + skill.mp_recover);
       }
+      if (skill.self_ct_bonus > 0) {
+        actor.ct = Math.min(90, (actor.ct || 0) + skill.self_ct_bonus);
+      }
       if (charModel) {
         processActionTags(this.state, charModel, combineCharTags(skill.tags || []), 1);
         this._grantUsedSkillExp(actor, charModel, skill);
       }
 
+      const ctNote = skill.self_ct_bonus > 0 ? `（次行動CT+${skill.self_ct_bonus}）` : "";
       if (healTargets.length > 1) {
         appendBattleLog(
           this.state,
-          `${actor.name} の【${skill.name}】！ 味方全体のHPを合計 ${totalActual} 回復した！`,
+          `${actor.name} の【${skill.name}】！ 味方全体のHPを合計 ${totalActual} 回復した！${ctNote}`,
           "heal"
         );
       } else {
         const t = healTargets[0];
         appendBattleLog(
           this.state,
-          `${actor.name} の【${skill.name}】！ ${t.name} のHPが ${totalActual} 回復した（${t.hp}/${t.maxHp}）`,
+          `${actor.name} の【${skill.name}】！ ${t.name} のHPが ${totalActual} 回復した（${t.hp}/${t.maxHp}）${ctNote}`,
           "heal"
         );
       }
@@ -2256,16 +2260,31 @@ export class BattleEngine {
 
     let totalDealtDmg = 0;
     let killedCount = 0;
+    const hitCount = Math.max(1, Number(effectiveSkill.hits) || 1);
 
     for (const target of targets) {
       if (target.hp <= 0) continue;
       const wasAlive = target.hp > 0;
       const reaction = this._findReaction(target, effectiveSkill);
       const result = this._calculateDamage(actor, target, effectiveSkill, reaction);
-      totalDealtDmg += Math.min(target.hp, result.damage);
+      let targetTotalDmg = Math.min(target.hp, result.damage);
+      let rawSumDmg = result.damage;
+      let actualHits = 1;
       target.hp = Math.max(0, target.hp - result.damage);
+
+      for (let h = 1; h < hitCount; h++) {
+        if (target.hp <= 0) break;
+        const extraHit = this._calculateDamage(actor, target, effectiveSkill, null);
+        targetTotalDmg += Math.min(target.hp, extraHit.damage);
+        rawSumDmg += extraHit.damage;
+        target.hp = Math.max(0, target.hp - extraHit.damage);
+        actualHits += 1;
+      }
+
+      totalDealtDmg += targetTotalDmg;
       const affText = this._formatAffinityLogTag(result);
       const critText = result.isCrit ? "【会心!】" : "";
+      const hitLabel = hitCount > 1 ? `${actualHits}ヒット計 ` : "";
 
       if (reaction) {
         if (charModel) {
@@ -2291,7 +2310,7 @@ export class BattleEngine {
 
         appendBattleLog(
           this.state,
-          `${reaction.icon || "⚡"}【連携発動：${reaction.name}】${actor.name} の${elemTag}【${skill.name}】！ ${affText}${critText}${target.name} に ${result.damage} ダメージ！（残HP:${target.hp}）`,
+          `${reaction.icon || "⚡"}【連携発動：${reaction.name}】${actor.name} の${elemTag}【${skill.name}】！ ${affText}${critText}${target.name} に ${hitLabel}${rawSumDmg} ダメージ！（残HP:${target.hp}）`,
           "reaction"
         );
 
@@ -2368,7 +2387,7 @@ export class BattleEngine {
       } else {
         appendBattleLog(
           this.state,
-          `${actor.name} の${elemTag}【${skill.name}】！ ${affText}${critText}${target.name} に ${result.damage} ダメージ！（残HP:${target.hp}）`,
+          `${actor.name} の${elemTag}【${skill.name}】！ ${affText}${critText}${target.name} に ${hitLabel}${rawSumDmg} ダメージ！（残HP:${target.hp}）`,
           "player"
         );
       }
@@ -2407,8 +2426,8 @@ export class BattleEngine {
       );
     }
 
-    // 吸血OP処理
-    const lifestealPct = Math.min(35, actor.stats?.lifestealPct || 0);
+    // 吸血OP・スキル固有吸血処理
+    const lifestealPct = Math.min(60, (actor.stats?.lifestealPct || 0) + (skill.lifesteal_pct || 0));
     if (totalDealtDmg > 0 && lifestealPct > 0 && actor.hp > 0 && actor.hp < actor.maxHp) {
       const drain = Math.min(
         actor.maxHp - actor.hp,
@@ -2434,6 +2453,16 @@ export class BattleEngine {
         this.state,
         `✨ ${actor.name} の討伐時回復！ HPが ${killHeal} 回復した（${actor.hp}/${actor.maxHp}）`,
         "heal"
+      );
+    }
+
+    // スキル固有の行動後CT加速
+    if (skill.self_ct_bonus > 0 && actor.hp > 0) {
+      actor.ct = Math.min(90, (actor.ct || 0) + skill.self_ct_bonus);
+      appendBattleLog(
+        this.state,
+        `↳ ${actor.name} は態勢を整え、次行動CTが +${skill.self_ct_bonus} 加速した！`,
+        "system"
       );
     }
 
@@ -2837,7 +2866,9 @@ export class BattleEngine {
       return reactionSkill;
     }
     if (attackSkills.length > 0) {
-      const sorted = [...attackSkills].sort((a, b) => (b.power_rate || 1) - (a.power_rate || 1));
+      const sorted = [...attackSkills].sort(
+        (a, b) => (b.power_rate || 1) * (b.hits || 1) - (a.power_rate || 1) * (a.hits || 1)
+      );
       return sorted[0];
     }
     return basicAttack;
@@ -2910,8 +2941,9 @@ export class BattleEngine {
       defender?.isBoss && (attacker.stats?.bossDmgPct || 0) > 0
         ? 1 + attacker.stats.bossDmgPct / 100
         : 1.0;
-    const critChance = (attacker.stats.critRate || 5) / 100;
-    const isCrit = Boolean(reaction?.guaranteed_crit) || Math.random() < critChance;
+    const critChance = ((attacker.stats.critRate || 5) + (skill.crit_bonus_pct || 0)) / 100;
+    const isCrit =
+      Boolean(reaction?.guaranteed_crit || skill.guaranteed_crit) || Math.random() < critChance;
     const critMult = isCrit ? attacker.stats.critMult || 1.5 : 1.0;
     const rand = 0.95 + Math.random() * 0.1;
 
