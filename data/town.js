@@ -398,6 +398,98 @@ export const CRAFT_RECIPES = [
       { materialId: "mat_dragon_scale", count: 4 },
       { materialId: "mat_steam_core", count: 3 }
     ]
+  },
+
+  // === 手動ダンジョン限定レア素材クラフトレシピ（各国1種・計6種） ===
+  {
+    id: "recipe_dg_arcadia_blade",
+    regionId: "arcadia",
+    name: "白銀の試練剣（迷宮鍛造）",
+    description: "ダンジョン限定素材『古王国の白銀鉱』から鍛える無属性の試練剣（レア確定・防御貫通＆会心）。",
+    requiredTownRank: 2,
+    outputType: "equipment",
+    baseItemId: "craft_dg_silver_blade",
+    rarity: "rare",
+    goldCost: 320,
+    materials: [
+      { materialId: "mat_dg_arcadia_mithril", count: 2 },
+      { materialId: "mat_ancient_shard", count: 2 }
+    ]
+  },
+  {
+    id: "recipe_dg_beluga_ring",
+    regionId: "beluga",
+    name: "紅珊瑚の深海指輪（迷宮細工）",
+    description: "ダンジョン限定素材『深海竜の紅珊瑚』で作るトレハン特化指輪（レア確定）。",
+    requiredTownRank: 2,
+    outputType: "equipment",
+    baseItemId: "craft_dg_coral_ring",
+    rarity: "rare",
+    goldCost: 620,
+    materials: [
+      { materialId: "mat_dg_beluga_coral", count: 2 },
+      { materialId: "mat_beluga_pearl", count: 2 }
+    ]
+  },
+  {
+    id: "recipe_dg_gearheim_stone",
+    regionId: "gearheim",
+    name: "星護の保護石（合金精製）",
+    description: "ダンジョン限定素材『秘伝オリハルコン歯車』を用いてオーバーチューン保護石を精製する。",
+    requiredTownRank: 2,
+    outputType: "material",
+    materialId: "mat_protect_stone",
+    quantity: 1,
+    goldCost: 700,
+    materials: [
+      { materialId: "mat_dg_gearheim_alloy", count: 1 },
+      { materialId: "mat_steam_core", count: 2 }
+    ]
+  },
+  {
+    id: "recipe_dg_zahar_crest",
+    regionId: "zahar",
+    name: "黄金砂晶の紋章（迷宮練成）",
+    description: "ダンジョン限定素材『太陽王の黄金砂晶』から練成する財宝特化紋章（エピック確定）。",
+    requiredTownRank: 2,
+    outputType: "equipment",
+    baseItemId: "craft_dg_sand_crest",
+    rarity: "epic",
+    goldCost: 1500,
+    materials: [
+      { materialId: "mat_dg_zahar_gold_sand", count: 2 },
+      { materialId: "mat_sun_amber", count: 2 }
+    ]
+  },
+  {
+    id: "recipe_dg_nornheim_armor",
+    regionId: "nornheim",
+    name: "蒼氷核の戦乙女鎧（迷宮鍛造）",
+    description: "ダンジョン限定素材『永凍の蒼氷核』を織り込んだ重鎧（エピック確定・軽減＆再生）。",
+    requiredTownRank: 2,
+    outputType: "equipment",
+    baseItemId: "craft_dg_ice_armor",
+    rarity: "epic",
+    goldCost: 2200,
+    materials: [
+      { materialId: "mat_dg_nornheim_heart", count: 2 },
+      { materialId: "mat_dragon_scale", count: 2 }
+    ]
+  },
+  {
+    id: "recipe_dg_aeterna_stone_pack",
+    regionId: "aeterna",
+    name: "星護の保護石×2（星環精製）",
+    description: "ダンジョン限定素材『星環の原初エーテル』から保護石を2個精製する。",
+    requiredTownRank: 2,
+    outputType: "material",
+    materialId: "mat_protect_stone",
+    quantity: 2,
+    goldCost: 1800,
+    materials: [
+      { materialId: "mat_dg_aeterna_ether", count: 1 },
+      { materialId: "mat_astral_crystal", count: 2 }
+    ]
   }
 ];
 

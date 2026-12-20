@@ -5,8 +5,13 @@
 
 import { getRegionById, getSpotById } from "../../data/regions.js";
 import { getEnemyById } from "../../data/enemies.js";
-import { getMaterialById } from "../../data/items.js";
+import { AFFIXES, RARITY_META, getMaterialById } from "../../data/items.js";
 import { getMasteryById, computeMasteryPassiveValue } from "../../data/masteries.js";
+import {
+  DUNGEON_GIMMICK_CHALLENGES,
+  getDungeonRareGatherEntry,
+  getRequiredGimmickRank
+} from "../../data/dungeonEvents.js";
 import {
   calculateCharacterStats,
   appendBattleLog,
@@ -53,6 +58,7 @@ export class DungeonEngine {
     this.runSummary = {
       gainedGold: 0,
       gainedItems: 0,
+      bonusNotes: [],
       firstClearMessages: [],
       unlockedRegionId: null,
       unlockedRegionName: null
@@ -111,6 +117,7 @@ export class DungeonEngine {
     this.runSummary = {
       gainedGold: 0,
       gainedItems: 0,
+      bonusNotes: [],
       firstClearMessages: [],
       unlockedRegionId: null,
       unlockedRegionName: null
@@ -139,7 +146,92 @@ export class DungeonEngine {
   }
 
   /**
-   * 現在ステップの分岐ノード候補を生成する
+   * パーティ内の指定熟練度ID群における最大ランクを返す
+   * @param {Array<string>} masteryIds
+   * @returns {number}
+   */
+  _getPartyMaxMasteryRank(masteryIds) {
+    const party = this.state.party || [];
+    if (party.length === 0 || !Array.isArray(masteryIds) || masteryIds.length === 0) return 0;
+    let best = 0;
+    for (const c of party) {
+      for (const mId of masteryIds) {
+        const rank = c.masteries?.[mId]?.rank || 0;
+        if (rank > best) best = rank;
+      }
+    }
+    return best;
+  }
+
+  /**
+   * アフィックス欠片をランダムに付与し、表示テキストを返す
+   * @param {number} count
+   * @returns {string}
+   */
+  _grantRandomAffixShard(count = 1) {
+    if (!Array.isArray(AFFIXES) || AFFIXES.length === 0) return "";
+    if (!this.state.inventory) {
+      this.state.inventory = { equipment: [], materials: {}, affixShards: {}, keyItems: [] };
+    }
+    if (!this.state.inventory.affixShards) {
+      this.state.inventory.affixShards = {};
+    }
+    const af = AFFIXES[Math.floor(Math.random() * AFFIXES.length)];
+    this.state.inventory.affixShards[af.id] =
+      (this.state.inventory.affixShards[af.id] || 0) + count;
+    return `💠${af.name}の欠片×${count}`;
+  }
+
+  /**
+   * 地域のダンジョン限定レア素材を付与し、表示テキストを返す
+   * @param {number} [qty=1]
+   * @returns {string}
+   */
+  _grantDungeonRareMaterial(qty = 1) {
+    const entry = getDungeonRareGatherEntry(this.region?.id);
+    if (!entry) return "";
+    if (!this.state.inventory) {
+      this.state.inventory = { equipment: [], materials: {}, affixShards: {}, keyItems: [] };
+    }
+    if (!this.state.inventory.materials) {
+      this.state.inventory.materials = {};
+    }
+    this.state.inventory.materials[entry.materialId] =
+      (this.state.inventory.materials[entry.materialId] || 0) + qty;
+    const mat = getMaterialById(entry.materialId);
+    return `💎${mat ? mat.name : entry.materialId}×${qty}`;
+  }
+
+  /**
+   * 星護の保護石を1個付与し、表示テキストを返す
+   * @returns {string}
+   */
+  _grantProtectStone() {
+    if (!this.state.inventory) {
+      this.state.inventory = { equipment: [], materials: {}, affixShards: {}, keyItems: [] };
+    }
+    if (!this.state.inventory.materials) {
+      this.state.inventory.materials = {};
+    }
+    this.state.inventory.materials.mat_protect_stone =
+      (this.state.inventory.materials.mat_protect_stone || 0) + 1;
+    return "🛡星護の保護石×1";
+  }
+
+  /**
+   * 踏破サマリーのボーナス一覧へ記録する
+   * @param {string} note
+   */
+  _recordBonusNote(note) {
+    if (!note) return;
+    if (!Array.isArray(this.runSummary.bonusNotes)) {
+      this.runSummary.bonusNotes = [];
+    }
+    this.runSummary.bonusNotes.push(note);
+  }
+
+  /**
+   * 現在ステップの分岐ノード候補を生成する（全8種＋最奥ボス）
    */
   _generateNodeChoices() {
     if (this.currentStep >= this.totalSteps) {
@@ -148,7 +240,7 @@ export class DungeonEngine {
         {
           id: "node_boss",
           type: "boss",
-          title: `最奥ボス：${boss ? boss.name : "強大な守護者"}`,
+          title: `👑 最奥ボス：${boss ? boss.name : "強大な守護者"}`,
           description: "大技の予兆が見えたら『超電導ブレイク』または『防御・回復』で対処しよう！",
           riskLabel: `推奨 Lv.${this.spot?.recommended_lv || 7}`
         }
@@ -156,60 +248,107 @@ export class DungeonEngine {
       return;
     }
 
-    const candidates = [
+    const recLv = this.spot?.recommended_lv || 6;
+    const isMidOrLater = this.currentStep >= Math.max(2, Math.floor(this.totalSteps / 2));
+
+    // 採取ノード説明（限定レア素材＆必要ランク表示）
+    const rareGather = getDungeonRareGatherEntry(this.region?.id);
+    const rareMatDef = rareGather ? getMaterialById(rareGather.materialId) : null;
+    const gatherRank = this._getPartyMaxMasteryRank(["gathering_excavation"]);
+    const gatherDesc =
+      rareGather && rareMatDef
+        ? `地域素材を採取。採集学R${rareGather.minRank}以上で限定『${rareMatDef.name}』（現在R${gatherRank}${
+            gatherRank >= rareGather.minRank ? " ✓" : ""
+          }）`
+        : "地域の希少な素材を採取し、採集熟練度を鍛える。";
+
+    // 仕掛けノード抽選（全8種）
+    const gimmick =
+      DUNGEON_GIMMICK_CHALLENGES[Math.floor(Math.random() * DUNGEON_GIMMICK_CHALLENGES.length)];
+    const reqRank = getRequiredGimmickRank(recLv, gimmick.rankOffset || 0);
+    const curGimmickRank = this._getPartyMaxMasteryRank(gimmick.masteryIds);
+    const gimmickMet = curGimmickRank >= reqRank;
+    const gimmickDesc = `条件：${gimmick.masteryLabel} R${reqRank}（現在R${curGimmickRank} ${
+      gimmickMet ? "✓達成" : "未達"
+    }）成功で大量G＆装備/欠片/限定素材`;
+
+    const battleCandidates = [
       {
         id: "node_battle",
         type: "battle",
-        title: "魔物の群れ",
+        title: "⚔️ 魔物の群れ",
         description: "この階層の魔物と戦う。経験値と装備ドロップを狙える。",
         riskLabel: "通常戦闘"
       },
       {
         id: "node_elite",
         type: "elite",
-        title: "強敵の気配",
-        description: "手強い魔物と戦う。レア装備の出現率が少し高い。",
+        title: "💀 強敵の気配",
+        description: "手強い魔物と戦う。撃破でレア装備・欠片・限定素材・保護石チャンス！",
         riskLabel: "強敵・高報酬"
+      }
+    ];
+
+    const nonBattleCandidates = [
+      {
+        id: "node_gather",
+        type: "gather",
+        title: "⛏️ 光る採掘・採取ポイント",
+        description: gatherDesc,
+        riskLabel: "限定素材・採集"
+      },
+      {
+        id: "node_gimmick",
+        type: "gimmick",
+        title: `${gimmick.icon} ${gimmick.title}`,
+        description: gimmickDesc,
+        riskLabel: gimmickMet ? "突破確定" : "仕掛け",
+        gimmick,
+        reqRank
       },
       {
         id: "node_treasure",
         type: "treasure",
-        title: "古びた宝箱",
-        description: "装備品やゴールドが入っている。罠が仕掛けられているかも？",
+        title: "🧰 古びた宝箱",
+        description: "推奨Lv相応のゴールドと装備。罠解除成功で欠片や限定素材チャンス！",
         riskLabel: "罠解除/トレハン"
       },
       {
         id: "node_spring",
         type: "spring",
-        title: "澄んだ休息の泉",
+        title: "💧 澄んだ休息の泉",
         description: "パーティ全員のHPとMPを50%回復する安全な場所。",
         riskLabel: "回復"
       },
       {
-        id: "node_gather",
-        type: "gather",
-        title: "光る採掘ポイント",
-        description: "地域の希少な素材を採取し、採集熟練度を鍛える。",
-        riskLabel: "素材・熟練度"
-      },
-      {
-        id: "node_gimmick",
-        type: "gimmick",
-        title: "古代の仕掛け扉",
-        description: "魔法や剣技の熟練度が高ければ無傷で突破し秘宝を得られる。",
-        riskLabel: "ギミック"
+        id: "node_peddler",
+        type: "peddler",
+        title: "🐪 迷宮の旅商人",
+        description: "ポーション+1＆全員HP/MP25%回復。交易術が高いとお土産が豪華になる！",
+        riskLabel: "補給・交易"
       }
     ];
 
-    const nonBattlePool = shuffle(
-      candidates.filter((c) => c.type !== "battle" && c.type !== "elite")
-    );
-    const battlePool = shuffle(
-      candidates.filter((c) => c.type === "battle" || c.type === "elite")
-    );
+    if (Math.random() < (isMidOrLater ? 0.34 : 0.2)) {
+      nonBattleCandidates.push({
+        id: "node_vault",
+        type: "vault",
+        title: "👑 鍵付き秘宝庫",
+        description: "レア以上確定装備・アフィックス欠片1〜2・保護石25%の超豪華宝物庫！",
+        riskLabel: "秘宝・高価値"
+      });
+    }
 
-    // 必ず戦闘系と非戦闘系が混ざる3択を構成
-    const picked = [battlePool[0], nonBattlePool[0], nonBattlePool[1]];
+    const battlePool = shuffle(battleCandidates);
+    const nonBattlePool = shuffle(nonBattleCandidates);
+
+    // 必ず戦闘系と非戦闘系が混ざる3択を構成（中盤以降は40%で戦闘2択・強敵出現率UP）
+    let picked;
+    if (isMidOrLater && Math.random() < 0.4) {
+      picked = [battlePool[0], battlePool[1], nonBattlePool[0]];
+    } else {
+      picked = [battlePool[0], nonBattlePool[0], nonBattlePool[1]];
+    }
     this.nodeChoices = shuffle(picked);
   }
 
@@ -227,6 +366,9 @@ export class DungeonEngine {
       return;
     }
 
+    const recLv = this.spot?.recommended_lv || 6;
+    const spotRarityBonus = this.spot?.rarity_bonus_pct || 20;
+
     if (node.type === "spring") {
       for (const char of this.state.party) {
         const res = this.partyResources[char.id];
@@ -235,7 +377,7 @@ export class DungeonEngine {
         res.mp = Math.min(res.maxMp, res.mp + Math.round(res.maxMp * 0.5));
         processActionTags(this.state, char, ["adventure:explore"], 1);
       }
-      this.lastEventText = "休息の泉で喉を潤し、全員のHP/MPが50%回復した！";
+      this.lastEventText = "💧 休息の泉で喉を潤し、全員のHP/MPが50%回復した！";
       appendBattleLog(this.state, this.lastEventText, "heal");
     } else if (node.type === "gather") {
       const matPool =
@@ -245,31 +387,47 @@ export class DungeonEngine {
       const matId = matPool[Math.floor(Math.random() * matPool.length)];
       const qty = Math.random() < 0.35 ? 2 : 1;
       this.state.inventory.materials[matId] = (this.state.inventory.materials[matId] || 0) + qty;
-      for (const char of this.state.party) {
-        processActionTags(this.state, char, ["adventure:gather"], 1);
-      }
       const mat = getMaterialById(matId);
-      this.lastEventText = `採掘ポイントから【${mat ? mat.name : matId} ×${qty}】を採取した！`;
+      const foundParts = [`${mat ? mat.name : matId}×${qty}`];
+
+      const rareGather = getDungeonRareGatherEntry(this.region?.id);
+      const gatherRank = this._getPartyMaxMasteryRank(["gathering_excavation"]);
+      if (rareGather && gatherRank >= rareGather.minRank) {
+        const rareChance = Math.min(
+          rareGather.maxChance,
+          rareGather.baseChance + (gatherRank - rareGather.minRank) * rareGather.bonusPerRank
+        );
+        if (Math.random() < rareChance) {
+          const rareQty = gatherRank >= rareGather.minRank + 6 && Math.random() < 0.25 ? 2 : 1;
+          const rareNote = this._grantDungeonRareMaterial(rareQty);
+          if (rareNote) {
+            foundParts.push(rareNote);
+            this._recordBonusNote(`採取限定：${rareNote}`);
+          }
+        }
+      }
+
+      for (const char of this.state.party) {
+        processActionTags(this.state, char, ["adventure:gather"], 2);
+      }
+      this.lastEventText = `⛏️ 採掘ポイントから【${foundParts.join(" / ")}】を採取した！`;
       appendBattleLog(this.state, this.lastEventText, "loot");
     } else if (node.type === "treasure") {
-      const maxLockpickRank = Math.max(
-        1,
-        ...this.state.party.map((c) => c.masteries?.lockpick_trap?.rank || 1)
-      );
+      const maxLockpickRank = Math.max(1, this._getPartyMaxMasteryRank(["lockpick_trap"]));
+      const maxAppraiseRank = this._getPartyMaxMasteryRank(["appraisal_treasure"]);
       const maxLuk = Math.max(
         10,
         ...this.state.party.map((c) => calculateCharacterStats(c).LUK || 10)
       );
       const trapAvoidChance = Math.min(0.95, 0.55 + maxLockpickRank * 0.04 + maxLuk * 0.002);
-      const goldFound = 35 + Math.floor(Math.random() * 35);
+      const goldFound = Math.round((25 + recLv * 14) * (0.85 + Math.random() * 0.4));
       this.state.gold += goldFound;
       this.runSummary.gainedGold += goldFound;
 
-      const dropped = rollEquipmentDrop(
-        this.region?.id || "arcadia",
-        this.spot?.recommended_lv || 6,
-        { rarityBonusPct: (this.spot?.rarity_bonus_pct || 20) + 30, guaranteeMinRarity: "magic" }
-      );
+      const dropped = rollEquipmentDrop(this.region?.id || "arcadia", recLv, {
+        rarityBonusPct: spotRarityBonus + 35,
+        guaranteeMinRarity: "magic"
+      });
       if (dropped) {
         this.state.inventory.equipment.push(dropped);
         this.state.unreadLootCount = (this.state.unreadLootCount || 0) + 1;
@@ -277,12 +435,25 @@ export class DungeonEngine {
       }
 
       if (Math.random() < trapAvoidChance) {
-        for (const char of this.state.party) {
-          processActionTags(this.state, char, ["adventure:lockpick"], 1);
+        const extras = [];
+        const extraChance = Math.min(0.65, 0.25 + maxAppraiseRank * 0.015);
+        if (Math.random() < extraChance) {
+          const note =
+            Math.random() < 0.55
+              ? this._grantRandomAffixShard(1)
+              : this._grantDungeonRareMaterial(1);
+          if (note) {
+            extras.push(note);
+            this._recordBonusNote(`宝箱ボーナス：${note}`);
+          }
         }
-        this.lastEventText = `宝箱の罠を解除！ ${goldFound} G と${
+        for (const char of this.state.party) {
+          processActionTags(this.state, char, ["adventure:lockpick", "adventure:appraise"], 2);
+        }
+        const extraStr = extras.length > 0 ? `＋${extras.join("・")}` : "";
+        this.lastEventText = `🧰 宝箱の罠を解除！ ${goldFound} G と${
           dropped ? `『${dropped.name}』` : "お宝"
-        }を手に入れた！`;
+        }${extraStr}を手に入れた！`;
         appendBattleLog(this.state, this.lastEventText, "loot");
       } else {
         for (const char of this.state.party) {
@@ -290,28 +461,145 @@ export class DungeonEngine {
           if (res) {
             res.hp = Math.max(1, res.hp - Math.round(res.maxHp * 0.12));
           }
-          processActionTags(this.state, char, ["adventure:lockpick", "action:trap_hit"], 1);
+          processActionTags(this.state, char, ["adventure:lockpick", "action:trap_hit"], 2);
         }
-        this.lastEventText = `宝箱の毒針に少し掠めたが（HP-12%）、${goldFound} G と${
+        this.lastEventText = `🧰 宝箱の毒針に少し掠めたが（HP-12%）、${goldFound} G と${
           dropped ? `『${dropped.name}』` : "お宝"
         }を回収した！`;
         appendBattleLog(this.state, this.lastEventText, "enemy");
       }
-    } else if (node.type === "gimmick") {
-      const hasHighMastery = this.state.party.some(
-        (c) =>
-          (c.masteries?.fire_magic?.rank || 0) >= 2 ||
-          (c.masteries?.thunder_magic?.rank || 0) >= 2 ||
-          (c.masteries?.swordsmanship?.rank || 0) >= 3
+    } else if (node.type === "vault") {
+      const maxLockpickRank = Math.max(1, this._getPartyMaxMasteryRank(["lockpick_trap"]));
+      const maxLuk = Math.max(
+        10,
+        ...this.state.party.map((c) => calculateCharacterStats(c).LUK || 10)
       );
-      if (hasHighMastery) {
-        const bonusGold = 45;
+      const trapAvoidChance = Math.min(0.95, 0.5 + maxLockpickRank * 0.04 + maxLuk * 0.002);
+      const trapHit = Math.random() >= trapAvoidChance;
+      if (trapHit) {
+        for (const char of this.state.party) {
+          const res = this.partyResources[char.id];
+          if (res) {
+            res.hp = Math.max(1, res.hp - Math.round(res.maxHp * 0.15));
+          }
+        }
+      }
+
+      const goldFound = Math.round(45 + recLv * 22);
+      this.state.gold += goldFound;
+      this.runSummary.gainedGold += goldFound;
+      const notes = [`+${goldFound} G`];
+
+      const dropped = rollEquipmentDrop(this.region?.id || "arcadia", recLv, {
+        rarityBonusPct: spotRarityBonus + 90,
+        guaranteeMinRarity: "rare"
+      });
+      if (dropped) {
+        this.state.inventory.equipment.push(dropped);
+        this.state.unreadLootCount = (this.state.unreadLootCount || 0) + 1;
+        this.runSummary.gainedItems += 1;
+        const rLabel = RARITY_META[dropped.rarity]?.label || dropped.rarity;
+        notes.push(`${rLabel}『${dropped.name}』`);
+      }
+
+      const shardQty = Math.random() < 0.45 ? 2 : 1;
+      const shardNote = this._grantRandomAffixShard(shardQty);
+      if (shardNote) notes.push(shardNote);
+
+      if (Math.random() < 0.25) {
+        const stoneNote = this._grantProtectStone();
+        if (stoneNote) notes.push(stoneNote);
+      }
+
+      this._recordBonusNote(`秘宝庫：${notes.join(" / ")}`);
+      for (const char of this.state.party) {
+        const tags = trapHit
+          ? ["adventure:lockpick", "adventure:appraise", "action:trap_hit"]
+          : ["adventure:lockpick", "adventure:appraise"];
+        processActionTags(this.state, char, tags, 2);
+      }
+      this.lastEventText = `👑 鍵付き秘宝庫を開放！${
+        trapHit ? "（罠被弾HP-15%）" : ""
+      } ${notes.join(" / ")} を獲得した！`;
+      appendBattleLog(this.state, this.lastEventText, "special");
+    } else if (node.type === "peddler") {
+      this.potions += 1;
+      for (const char of this.state.party) {
+        const res = this.partyResources[char.id];
+        if (!res) continue;
+        res.hp = Math.min(res.maxHp, res.hp + Math.round(res.maxHp * 0.25));
+        res.mp = Math.min(res.maxMp, res.mp + Math.round(res.maxMp * 0.25));
+      }
+      const gifts = ["ポーション+1", "全員HP/MP+25%"];
+      const matPool =
+        this.region?.gather_materials && this.region.gather_materials.length > 0
+          ? this.region.gather_materials
+          : ["mat_ancient_shard"];
+      const matId = matPool[Math.floor(Math.random() * matPool.length)];
+      const tradeRank = this._getPartyMaxMasteryRank(["trade_negotiation"]);
+      const matQty = tradeRank >= 4 && Math.random() < 0.5 ? 2 : 1;
+      this.state.inventory.materials[matId] = (this.state.inventory.materials[matId] || 0) + matQty;
+      const mat = getMaterialById(matId);
+      gifts.push(`${mat ? mat.name : matId}×${matQty}`);
+
+      if (tradeRank >= 5 && Math.random() < 0.35) {
+        const bonusNote =
+          Math.random() < 0.55
+            ? this._grantRandomAffixShard(1)
+            : this._grantDungeonRareMaterial(1);
+        if (bonusNote) {
+          gifts.push(bonusNote);
+          this._recordBonusNote(`旅商人の贈物：${bonusNote}`);
+        }
+      }
+      for (const char of this.state.party) {
+        processActionTags(this.state, char, ["adventure:trade"], 2);
+      }
+      this.lastEventText = `🐪 迷宮の旅商人から支援を受けた！（${gifts.join(" / ")}）`;
+      appendBattleLog(this.state, this.lastEventText, "loot");
+    } else if (node.type === "gimmick") {
+      const gimmick = node.gimmick || DUNGEON_GIMMICK_CHALLENGES[0];
+      const reqRank = node.reqRank || getRequiredGimmickRank(recLv, gimmick.rankOffset || 0);
+      const curRank = this._getPartyMaxMasteryRank(gimmick.masteryIds);
+      if (curRank >= reqRank) {
+        const bonusGold = Math.round((25 + recLv * 18) * (0.9 + Math.random() * 0.25));
         this.state.gold += bonusGold;
         this.runSummary.gainedGold += bonusGold;
-        for (const char of this.state.party) {
-          processActionTags(this.state, char, ["adventure:explore", "adventure:lockpick"], 1);
+        const notes = [`+${bonusGold} G`];
+
+        if (Math.random() < 0.5) {
+          const dropped = rollEquipmentDrop(this.region?.id || "arcadia", recLv, {
+            rarityBonusPct: spotRarityBonus + 55,
+            guaranteeMinRarity: "rare"
+          });
+          if (dropped) {
+            this.state.inventory.equipment.push(dropped);
+            this.state.unreadLootCount = (this.state.unreadLootCount || 0) + 1;
+            this.runSummary.gainedItems += 1;
+            const rLabel = RARITY_META[dropped.rarity]?.label || dropped.rarity;
+            notes.push(`${rLabel}『${dropped.name}』`);
+          }
+        } else {
+          const shardQty = Math.random() < 0.4 ? 2 : 1;
+          const shardNote = this._grantRandomAffixShard(shardQty);
+          if (shardNote) notes.push(shardNote);
         }
-        this.lastEventText = `熟練の技で仕掛け扉を無傷で解除！隠し部屋から ${bonusGold} G を見つけた！`;
+
+        if (Math.random() < 0.35) {
+          const rareNote = this._grantDungeonRareMaterial(1);
+          if (rareNote) notes.push(rareNote);
+        }
+
+        this._recordBonusNote(`仕掛け突破：${notes.join(" / ")}`);
+        for (const char of this.state.party) {
+          processActionTags(
+            this.state,
+            char,
+            gimmick.rewardTags || ["adventure:explore"],
+            2
+          );
+        }
+        this.lastEventText = `${gimmick.icon} ${gimmick.successText}（${notes.join(" / ")}）`;
         appendBattleLog(this.state, this.lastEventText, "loot");
       } else {
         for (const char of this.state.party) {
@@ -319,9 +607,9 @@ export class DungeonEngine {
           if (res) {
             res.hp = Math.max(1, res.hp - Math.round(res.maxHp * 0.1));
           }
-          processActionTags(this.state, char, ["adventure:explore", "action:trap_hit"], 1);
+          processActionTags(this.state, char, ["adventure:explore", "action:trap_hit"], 2);
         }
-        this.lastEventText = "強引に仕掛け扉を押し開けた（全員HP-10%）。先へ進もう。";
+        this.lastEventText = `${gimmick.icon} ${gimmick.failText}`;
         appendBattleLog(this.state, this.lastEventText, "system");
       }
     }
@@ -445,6 +733,41 @@ export class DungeonEngine {
       return;
     }
 
+    if (nodeType === "elite") {
+      const recLv = this.spot?.recommended_lv || 6;
+      const eliteNotes = [];
+      if (Math.random() < 0.55) {
+        const dropped = rollEquipmentDrop(this.region?.id || "arcadia", recLv, {
+          rarityBonusPct: (this.spot?.rarity_bonus_pct || 20) + 60,
+          guaranteeMinRarity: "rare"
+        });
+        if (dropped) {
+          this.state.inventory.equipment.push(dropped);
+          this.state.unreadLootCount = (this.state.unreadLootCount || 0) + 1;
+          this.runSummary.gainedItems += 1;
+          const rLabel = RARITY_META[dropped.rarity]?.label || dropped.rarity;
+          eliteNotes.push(`${rLabel}『${dropped.name}』`);
+        }
+      } else {
+        const shardQty = Math.random() < 0.45 ? 2 : 1;
+        const shardNote = this._grantRandomAffixShard(shardQty);
+        if (shardNote) eliteNotes.push(shardNote);
+      }
+      if (Math.random() < 0.3) {
+        const rareNote = this._grantDungeonRareMaterial(1);
+        if (rareNote) eliteNotes.push(rareNote);
+      }
+      if (Math.random() < 0.15) {
+        const stoneNote = this._grantProtectStone();
+        if (stoneNote) eliteNotes.push(stoneNote);
+      }
+      if (eliteNotes.length > 0) {
+        const msg = `💀【強敵撃破ボーナス】${eliteNotes.join(" / ")} を獲得した！`;
+        appendBattleLog(this.state, msg, "special");
+        this._recordBonusNote(`強敵撃破：${eliteNotes.join(" / ")}`);
+      }
+    }
+
     this.currentStep += 1;
     this.phase = "choosing_node";
     this.lastEventText = "戦闘に勝利！次の分岐ルートを選ぼう。";
@@ -459,8 +782,10 @@ export class DungeonEngine {
   _completeDungeon() {
     this.phase = "cleared";
     const spot = this.spot;
+    const recLv = spot?.recommended_lv || 6;
+    const isHidden = spot?.type === "hidden_dungeon";
     for (const char of this.state.party || []) {
-      processActionTags(this.state, char, ["adventure:dungeon", "adventure:explore"], 1);
+      processActionTags(this.state, char, ["adventure:dungeon", "adventure:explore"], 3);
     }
     const firstTime = !(this.state.clearedDungeons || []).includes(spot.id);
 
@@ -495,6 +820,10 @@ export class DungeonEngine {
           }
         }
       }
+      const firstRareMat = this._grantDungeonRareMaterial(1);
+      if (firstRareMat) {
+        this._recordBonusNote(`初踏破素材：${firstRareMat}`);
+      }
       if (reward.message) {
         this.runSummary.firstClearMessages.push(reward.message);
         appendBattleLog(this.state, `★ ${reward.message}`, "levelup");
@@ -524,6 +853,41 @@ export class DungeonEngine {
         this.runSummary.unlockedRegionId = spot.unlock_region_id;
         this.runSummary.unlockedRegionName = nextRegion ? nextRegion.name : spot.unlock_region_id;
       }
+    } else {
+      // 2回目以降の再踏破クリア宝箱（周回の明確な旨味）
+      const clearNotes = [];
+      const clearGold = Math.round(50 + recLv * 25);
+      this.state.gold += clearGold;
+      this.runSummary.gainedGold += clearGold;
+      clearNotes.push(`+${clearGold} G`);
+
+      const dropped = rollEquipmentDrop(this.region?.id || "arcadia", recLv, {
+        rarityBonusPct: (spot?.rarity_bonus_pct || 20) + (isHidden ? 100 : 60),
+        guaranteeMinRarity: "rare"
+      });
+      if (dropped) {
+        this.state.inventory.equipment.push(dropped);
+        this.state.unreadLootCount = (this.state.unreadLootCount || 0) + 1;
+        this.runSummary.gainedItems += 1;
+        const rLabel = RARITY_META[dropped.rarity]?.label || dropped.rarity;
+        clearNotes.push(`${rLabel}『${dropped.name}』`);
+      }
+
+      const shardQty = Math.random() < 0.5 ? 2 : 1;
+      const shardNote = this._grantRandomAffixShard(shardQty);
+      if (shardNote) clearNotes.push(shardNote);
+
+      const rareMatNote = this._grantDungeonRareMaterial(1);
+      if (rareMatNote) clearNotes.push(rareMatNote);
+
+      if (Math.random() < (isHidden ? 0.25 : 0.15)) {
+        const stoneNote = this._grantProtectStone();
+        if (stoneNote) clearNotes.push(stoneNote);
+      }
+
+      const chestMsg = `🎁【踏破宝箱】${clearNotes.join(" / ")} を獲得した！`;
+      appendBattleLog(this.state, chestMsg, "loot");
+      this._recordBonusNote(`踏破宝箱：${clearNotes.join(" / ")}`);
     }
 
     // 希少貴重品（例：4倍速解放『星辰の時空儀』など）のレアドロップ抽選（初踏破・再挑戦いずれも対象）

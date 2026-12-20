@@ -77,7 +77,7 @@ export function createExploreView(container, handlers) {
           </div>
         </div>
         <div class="battle-controls" id="exp-dungeon-battle-controls" hidden>
-          <span class="hint-text">ダンジョン手動戦闘中（HP/MP引き継ぎ）</span>
+          <span class="hint-text" id="exp-dungeon-battle-hint">ダンジョン手動戦闘中（HP/MP引き継ぎ）</span>
           <button type="button" class="btn btn-small btn-danger" id="btn-retreat-battle">撤退して帰還</button>
         </div>
         <div class="blessing-bar" id="exp-blessing-bar" hidden></div>
@@ -133,6 +133,7 @@ export function createExploreView(container, handlers) {
   const statusBadgeEl = container.querySelector("#exp-run-badge");
   const fieldControlsEl = container.querySelector("#exp-field-controls");
   const dungeonBattleControlsEl = container.querySelector("#exp-dungeon-battle-controls");
+  const dungeonBattleHintEl = container.querySelector("#exp-dungeon-battle-hint");
   const blessingBarEl = container.querySelector("#exp-blessing-bar");
   const retreatBattleBtnEl = container.querySelector("#btn-retreat-battle");
 
@@ -471,7 +472,8 @@ export function createExploreView(container, handlers) {
     const resKey = Object.entries(dungeonSnapshot.partyResources || {})
       .map(([id, r]) => `${id}:${r.hp}/${r.mp}`)
       .join(",");
-    const sig = `${dungeonSnapshot.phase}:${dungeonSnapshot.currentStep}:${dungeonSnapshot.potions}:${resKey}:${dungeonSnapshot.lastEventText}`;
+    const nodeSig = (dungeonSnapshot.nodeChoices || []).map((n) => `${n.id}:${n.title}`).join("|");
+    const sig = `${dungeonSnapshot.phase}:${dungeonSnapshot.currentStep}:${dungeonSnapshot.potions}:${resKey}:${dungeonSnapshot.lastEventText}:${nodeSig}`;
     if (sig === lastDungeonPanelSignature) return;
     lastDungeonPanelSignature = sig;
 
@@ -544,6 +546,13 @@ export function createExploreView(container, handlers) {
       const bonusHtml = (summary.firstClearMessages || [])
         .map((m) => `<div class="feedback-banner" style="margin-top:6px;">★ ${m}</div>`)
         .join("");
+      const bonusNotesHtml =
+        Array.isArray(summary.bonusNotes) && summary.bonusNotes.length > 0
+          ? `<div class="inv-item-card" style="margin-top:6px;">
+              <div class="hint-text" style="margin-bottom:3px;"><strong>獲得ボーナス内訳</strong></div>
+              ${summary.bonusNotes.map((n) => `<div class="hint-text" style="margin:2px 0;">・${n}</div>`).join("")}
+            </div>`
+          : "";
 
       dungeonPanelEl.innerHTML = `
         <div class="section-header-row">
@@ -558,6 +567,7 @@ export function createExploreView(container, handlers) {
           <div>今回の獲得装備・紋章：<strong>${summary.gainedItems || 0} 個</strong></div>
           <div class="hint-text">獲得した装備・素材はすべて所持品へ保存されています。</div>
         </div>
+        ${bonusNotesHtml}
         ${bonusHtml}
         <div class="btn-group" style="margin-top:10px;">
           ${
@@ -596,8 +606,22 @@ export function createExploreView(container, handlers) {
 
     updateDungeonPanel(state, dungeonSnapshot);
 
+    if (dungeonBattleHintEl && inDungeonBattle) {
+      dungeonBattleHintEl.textContent = snapshot.isDungeonBoss
+        ? "⚔️ ボス戦（手動コマンド・HP/MP引き継ぎ）"
+        : snapshot.dungeonAutoActive
+          ? "🗺 迷宮道中オート中（ボス戦は自動手動・HP/MP引き継ぎ）"
+          : "ダンジョン手動戦闘中（HP/MP引き継ぎ）";
+    }
+
     if (inDungeonBattle && snapshot.dungeonSpot) {
-      regionNameEl.textContent = `${snapshot.region ? snapshot.region.name : ""} / 手動ダンジョン戦闘`;
+      regionNameEl.textContent = `${snapshot.region ? snapshot.region.name : ""} / ${
+        snapshot.isDungeonBoss
+          ? "ダンジョンボス戦"
+          : snapshot.dungeonAutoActive
+            ? "迷宮道中オート"
+            : "手動ダンジョン戦闘"
+      }`;
       spotNameEl.textContent = snapshot.dungeonSpot.name;
       spotDescEl.textContent = snapshot.dungeonSpot.description;
     } else {
@@ -609,7 +633,9 @@ export function createExploreView(container, handlers) {
     statusBadgeEl.textContent = snapshot.waitingCommand
       ? "コマンド入力待ち"
       : inDungeonBattle
-      ? "ダンジョン戦闘中"
+      ? snapshot.dungeonAutoActive
+        ? "迷宮オート中"
+        : "ダンジョン戦闘中"
       : snapshot.exploring
       ? snapshot.running
         ? "探索中"

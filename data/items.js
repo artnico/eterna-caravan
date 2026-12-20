@@ -1902,6 +1902,47 @@ export const BASE_ITEMS = [
     modifiers: { def_pen_pct: [14, 22], crit_dmg_pct: [16, 26] },
     tags: ["weapon:spear"],
     description: "星環の玉座を守護する竜兵が携える星辰の長戟。"
+  },
+  // === 手動ダンジョン限定素材クラフト専用装備 ===
+  {
+    id: "craft_dg_silver_blade",
+    name: "白銀の試練剣",
+    slot: "main_weapon",
+    weapon_type: "sword",
+    sub_category: "剣",
+    min_level: 10,
+    base_price: 240,
+    craft_only: true,
+    base_stats: { ATK: 26, TEC: 8, SPD: 4 },
+    modifiers: { crit_rate_pct: [4, 7], def_pen_pct: [6, 10] },
+    tags: ["weapon:sword"],
+    description: "古王国の白銀鉱を鍛え上げた無属性の試練剣。純粋な斬れ味と防御貫通が光る。"
+  },
+  {
+    id: "craft_dg_coral_ring",
+    name: "紅珊瑚の深海指輪",
+    slot: "accessory_a",
+    sub_category: "装飾品",
+    min_level: 18,
+    base_price: 320,
+    craft_only: true,
+    base_stats: { MATK: 14, LUK: 12, SPD: 6 },
+    modifiers: { drop_rate_pct: [5, 9], rarity_up_pct: [16, 26], water_dmg_pct: [8, 14] },
+    tags: [],
+    description: "深海竜の紅珊瑚を削り出した宝探し向けの指輪。水属性の加護も宿る。"
+  },
+  {
+    id: "craft_dg_ice_armor",
+    name: "蒼氷核の戦乙女鎧",
+    slot: "body",
+    sub_category: "鎧",
+    min_level: 44,
+    base_price: 560,
+    craft_only: true,
+    base_stats: { HP: 145, DEF: 48, MDEF: 38 },
+    modifiers: { dmg_cut_pct: [6, 10], status_resist_pct: [12, 20], hp_regen_pct: [3, 5] },
+    tags: [],
+    description: "永凍の蒼氷核を織り込んだ堅牢な重鎧。あらゆる状態異常と猛攻を退ける。"
   }
 ];
 
@@ -2144,6 +2185,22 @@ export const CRESTS = [
     unique_effect: {
       id: "void_star_blessing",
       description: "闇属性・追撃・吸血・レア度UPを高め、呪詛『深淵の呪詛』を付与"
+    }
+  },
+  {
+    id: "craft_dg_sand_crest",
+    name: "黄金砂晶の紋章",
+    slot: "crest",
+    sub_category: "紋章",
+    rarity: "epic",
+    region_origin: "zahar",
+    craft_only: true,
+    base_price: 420,
+    base_stats: { ATK: 16, TEC: 12, LUK: 16 },
+    modifiers: { gold_gain_pct: 20, rarity_up_pct: 24, def_pen_pct: 10 },
+    unique_effect: {
+      id: "gold_sand_crest_blessing",
+      description: "獲得G+20%・レア度UP+24%・防御貫通+10%"
     }
   }
 ];
@@ -2535,6 +2592,61 @@ export const MATERIALS = [
     origin_region: "aeterna",
     is_specialty: true,
     description: "空中浮遊遺跡エテルナに漂う、世界の根源魔力を宿した最高位結晶。"
+  },
+  // === 手動ダンジョン限定レア採取素材（全6か国） ===
+  {
+    id: "mat_dg_arcadia_mithril",
+    name: "古王国の白銀鉱",
+    base_price: 160,
+    origin_region: "arcadia",
+    is_specialty: false,
+    is_dungeon_exclusive: true,
+    description: "アルカディアのダンジョン深層でのみ採掘できる高純度の白銀鉱。"
+  },
+  {
+    id: "mat_dg_beluga_coral",
+    name: "深海竜の紅珊瑚",
+    base_price: 240,
+    origin_region: "beluga",
+    is_specialty: false,
+    is_dungeon_exclusive: true,
+    description: "ベルーガの海底迷宮にのみ育つ、濃密な魔力を湛えた紅珊瑚。"
+  },
+  {
+    id: "mat_dg_gearheim_alloy",
+    name: "秘伝オリハルコン歯車",
+    base_price: 340,
+    origin_region: "gearheim",
+    is_specialty: false,
+    is_dungeon_exclusive: true,
+    description: "ギアヘイムの地下施設跡でのみ発掘される伝説級の合金歯車。"
+  },
+  {
+    id: "mat_dg_zahar_gold_sand",
+    name: "太陽王の黄金砂晶",
+    base_price: 460,
+    origin_region: "zahar",
+    is_specialty: false,
+    is_dungeon_exclusive: true,
+    description: "ザハールの古代墳墓の奥底で結晶化する希少な黄金砂。"
+  },
+  {
+    id: "mat_dg_nornheim_heart",
+    name: "永凍の蒼氷核",
+    base_price: 580,
+    origin_region: "nornheim",
+    is_specialty: false,
+    is_dungeon_exclusive: true,
+    description: "ノルンヘイムの氷窟深部でのみ採れる、魔力を秘めた蒼い氷核。"
+  },
+  {
+    id: "mat_dg_aeterna_ether",
+    name: "星環の原初エーテル",
+    base_price: 750,
+    origin_region: "aeterna",
+    is_specialty: false,
+    is_dungeon_exclusive: true,
+    description: "エテルナの最奥遺跡にのみ凝縮する、極めて希少な星界の原初素材。"
   },
   {
     id: "mat_protect_stone",

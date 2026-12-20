@@ -338,7 +338,7 @@ export function rollEquipmentDrop(regionId, enemyLevel, options = 0) {
 
   // レジェンダリー（25%）またはレア/エピック（8%）でクレストを抽選（残り75%は武器・防具を排出）
   const regionCrests = CRESTS.filter(
-    (c) => !c.region_origin || c.region_origin === regionId
+    (c) => !c.craft_only && (!c.region_origin || c.region_origin === regionId)
   );
   if (
     !slotFilter &&

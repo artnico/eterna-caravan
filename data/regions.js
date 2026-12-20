@@ -195,13 +195,18 @@ export const REGIONS = [
         steps: 5,
         recommended_lv: 15,
         rarity_bonus_pct: 70,
-        description: "海賊王の財宝が眠る秘密の海底遺跡。最奥で深海王クラーケンが待ち受ける。",
+        description: "海賊王の財宝が眠る秘密の海底遺跡。最奥で深海王クラーケンが待ち受ける。稀に秘宝『迷宮踏破の作戦盤』が発掘される。",
         enemy_pool: [
           { enemy_id: "ghost_sailor", weight: 45 },
           { enemy_id: "pirate_raider", weight: 30 },
           { enemy_id: "storm_jelly", weight: 25 }
         ],
         boss_id: "boss_sunken_kraken",
+        bonus_key_drop: {
+          id: "relic_dungeon_tactician",
+          name: "迷宮踏破の作戦盤（迷宮道中オート）",
+          chance: 0.25
+        },
         first_clear_reward: {
           crest_id: "crest_beluga_storm",
           gold: 550,
@@ -352,7 +357,7 @@ export const REGIONS = [
         steps: 6,
         recommended_lv: 26,
         rarity_bonus_pct: 95,
-        description: "かつての最高傑作『女王オルゴール』が今も動き続ける地下工場。踏破で『時空歯車片Ⅴ（-0.05s）』が手に入る。",
+        description: "かつての最高傑作『女王オルゴール』が今も動き続ける地下工場。踏破で『時空歯車片Ⅴ（-0.05s）』と『迷宮踏破の作戦盤（迷宮道中オート）』が手に入る。",
         enemy_pool: [
           { enemy_id: "automaton_turret", weight: 45 },
           { enemy_id: "steam_golem", weight: 30 },
@@ -362,11 +367,17 @@ export const REGIONS = [
         first_clear_reward: {
           crest_id: "crest_thunder_emperor",
           gold: 1100,
-          keyItem: {
-            id: "relic_chrono_shard_5",
-            name: "時空歯車片Ⅴ（行動間隔-0.05s）"
-          },
-          message: "初踏破！『雷帝の紋章』と秘宝『時空歯車片Ⅴ（-0.05s）』・1100 G を獲得した！"
+          keyItems: [
+            {
+              id: "relic_chrono_shard_5",
+              name: "時空歯車片Ⅴ（行動間隔-0.05s）"
+            },
+            {
+              id: "relic_dungeon_tactician",
+              name: "迷宮踏破の作戦盤（迷宮道中オート）"
+            }
+          ],
+          message: "初踏破！『雷帝の紋章』と秘宝『時空歯車片Ⅴ（-0.05s）』『迷宮踏破の作戦盤（迷宮道中オート）』・1100 G を獲得した！"
         }
       },
       {

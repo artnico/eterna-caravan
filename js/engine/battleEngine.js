@@ -407,9 +407,16 @@ export class BattleEngine {
         ? `${this.enemies[0].name}(Lv.${this.enemies[0].level})`
         : `${this.enemies.map((e) => e.name).join("・")}（${this.enemies.length}体）`;
 
+    const dungeonAutoActive =
+      !isBoss && isRelicActive(this.state, "relic_dungeon_tactician");
+    const modeNote = dungeonAutoActive
+      ? "（秘宝『迷宮踏破の作戦盤』によりオート進行）"
+      : isBoss && isRelicActive(this.state, "relic_dungeon_tactician")
+        ? "（ボス戦のため手動コマンドへ切替）"
+        : "";
     appendBattleLog(
       this.state,
-      `--- [ダンジョン戦] ${enemySummary} が立ちはだかった！ ---`,
+      `--- [ダンジョン戦] ${enemySummary} が立ちはだかった！ ---${modeNote}`,
       isBoss ? "warning" : "system"
     );
 
@@ -1749,7 +1756,14 @@ export class BattleEngine {
     }
 
     if (actor.side === "ally") {
-      if (this.mode === "dungeon" || this.controlMode === "manual") {
+      const isDungeonAuto =
+        this.mode === "dungeon" &&
+        !this.dungeonContext?.isBoss &&
+        isRelicActive(this.state, "relic_dungeon_tactician");
+      if (
+        (this.mode === "dungeon" && !isDungeonAuto) ||
+        (this.mode === "field" && this.controlMode === "manual")
+      ) {
         this.phase = "waiting_command";
         this.pendingActorId = actor.id;
         this._emit();
@@ -3352,6 +3366,11 @@ export class BattleEngine {
       lastExploreText: this.lastExploreText,
       potionsRemaining: this.dungeonContext?.potionsRef?.count ?? 0,
       dungeonSpot: this.dungeonContext?.spot || null,
+      dungeonAutoActive:
+        this.mode === "dungeon" &&
+        !this.dungeonContext?.isBoss &&
+        isRelicActive(this.state, "relic_dungeon_tactician"),
+      isDungeonBoss: Boolean(this.mode === "dungeon" && this.dungeonContext?.isBoss),
       lastDiscovery: this.lastDiscovery,
       currentDelayMs: this.lastTickDelayMs,
       tickReductionMs: this.lastTickReductionMs,
