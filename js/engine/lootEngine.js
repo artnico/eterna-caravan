@@ -14,7 +14,10 @@ import {
   RARITY_BASE_WEIGHTS,
   getItemById,
   getAffixById,
-  getMaterialById
+  getMaterialById,
+  isSubWeaponCompatibleWithMain,
+  getWeaponHandedness,
+  getSubWeaponType
 } from "../../data/items.js";
 import { getJobById } from "../../data/jobs.js";
 import { appendBattleLog, saveState } from "../state.js";
@@ -220,6 +223,7 @@ export function createEquipmentInstance(baseId, options = {}) {
     name: displayName,
     slot: base.slot,
     weapon_type: base.weapon_type || null,
+    sub_weapon_type: base.sub_weapon_type || null,
     sub_category: base.sub_category || "その他",
     rarity,
     prefixId,
@@ -554,17 +558,42 @@ export function processBattleLoot(state, defeatedEnemies, spot, partyBonus) {
 }
 
 /**
- * キャラクターがそのアイテムを装備可能か判定する
+ * キャラクターが装備できない理由を返す（装備可能なら空文字）
+ * @param {object} character
+ * @param {object} item
+ * @returns {string}
+ */
+export function getEquipIncompatibilityReason(character, item) {
+  if (!item) return "装備が見つかりません。";
+  if (item.slot === "main_weapon") {
+    const job = getJobById(character.jobId);
+    if (job && Array.isArray(job.equip_weapons) && !job.equip_weapons.includes(item.weapon_type)) {
+      return `${job.name}はこの武器種を装備できません`;
+    }
+    return "";
+  }
+  if (item.slot === "sub_weapon") {
+    const mainW = character.equipment?.main_weapon || null;
+    if (!isSubWeaponCompatibleWithMain(mainW, item)) {
+      const handed = getWeaponHandedness(mainW);
+      if (handed === "two_hand") return "両手武器装備中はサブ不可";
+      const subType = getSubWeaponType(item);
+      if (subType === "quiver") return "弓装備時のみ可";
+      if (subType === "magazine") return "魔導銃装備時のみ可";
+      return "片手武器装備時のみ可";
+    }
+  }
+  return "";
+}
+
+/**
+ * キャラクターがそのアイテムを装備可能か判定する（ジョブ＆片手／両手互換ルール対応）
  * @param {object} character
  * @param {object} item
  * @returns {boolean}
  */
 export function canEquipWeapon(character, item) {
-  if (!item) return false;
-  if (item.slot !== "main_weapon") return true;
-  const job = getJobById(character.jobId);
-  if (!job || !Array.isArray(job.equip_weapons)) return true;
-  return job.equip_weapons.includes(item.weapon_type);
+  return Boolean(item && !getEquipIncompatibilityReason(character, item));
 }
 
 /**
@@ -649,7 +678,75 @@ export function autoEquipBest(state, charId) {
   const list = state.inventory.equipment;
   let changedCount = 0;
 
+  // メイン武器＆サブ武器の最適互換ペアを探索（完全両手・弓＋矢筒・銃＋弾倉・片手＋サブ対応）
+  const curMain = char.equipment?.main_weapon || null;
+  const curSub = char.equipment?.sub_weapon || null;
+  const job = getJobById(char.jobId);
+  const canJobEquipMain = (w) =>
+    Boolean(w && (!job || !Array.isArray(job.equip_weapons) || job.equip_weapons.includes(w.weapon_type)));
+
+  const mainCandidates = [null];
+  if (curMain && canJobEquipMain(curMain)) mainCandidates.push(curMain);
+  for (const item of list) {
+    if (item.slot === "main_weapon" && canJobEquipMain(item)) {
+      mainCandidates.push(item);
+    }
+  }
+  const subCandidates = [null];
+  if (curSub) subCandidates.push(curSub);
+  for (const item of list) {
+    if (item.slot === "sub_weapon") {
+      subCandidates.push(item);
+    }
+  }
+
+  let bestMain = curMain;
+  let bestSub = isSubWeaponCompatibleWithMain(curMain, curSub) ? curSub : null;
+  let bestPairScore =
+    (bestMain ? scoreEquipmentForCharacter(char, bestMain) : 0) +
+    (bestSub ? scoreEquipmentForCharacter(char, bestSub) : 0);
+
+  for (const m of mainCandidates) {
+    const mScore = m ? scoreEquipmentForCharacter(char, m) : 0;
+    let localBestSub = null;
+    let localBestSubScore = 0;
+    for (const s of subCandidates) {
+      if (!isSubWeaponCompatibleWithMain(m, s)) continue;
+      const sScore = s ? scoreEquipmentForCharacter(char, s) : 0;
+      if (sScore > localBestSubScore + 0.001) {
+        localBestSubScore = sScore;
+        localBestSub = s;
+      }
+    }
+    const pairScore = mScore + localBestSubScore;
+    if (pairScore > bestPairScore + 0.001) {
+      bestPairScore = pairScore;
+      bestMain = m;
+      bestSub = localBestSub;
+    }
+  }
+
+  if (bestMain !== curMain) {
+    if (curMain) list.push(curMain);
+    if (bestMain) {
+      const mIdx = list.indexOf(bestMain);
+      if (mIdx !== -1) list.splice(mIdx, 1);
+    }
+    char.equipment.main_weapon = bestMain || null;
+    changedCount += 1;
+  }
+  if (bestSub !== curSub) {
+    if (curSub) list.push(curSub);
+    if (bestSub) {
+      const sIdx = list.indexOf(bestSub);
+      if (sIdx !== -1) list.splice(sIdx, 1);
+    }
+    char.equipment.sub_weapon = bestSub || null;
+    changedCount += 1;
+  }
+
   for (const slot of EQUIP_SLOTS) {
+    if (slot.id === "main_weapon" || slot.id === "sub_weapon") continue;
     const currentItem = char.equipment?.[slot.id] || null;
     const currentScore = currentItem ? scoreEquipmentForCharacter(char, currentItem) : -1;
 
@@ -701,12 +798,9 @@ export function equipItem(state, charId, itemUid) {
   if (idx === -1) return { ok: false, message: "装備が見つかりません。" };
 
   const item = list[idx];
-  if (!canEquipWeapon(char, item)) {
-    const job = getJobById(char.jobId);
-    return {
-      ok: false,
-      message: `${job ? job.name : "現在のジョブ"}はこの武器種を装備できません。`
-    };
+  const reason = getEquipIncompatibilityReason(char, item);
+  if (reason) {
+    return { ok: false, message: `${reason}。` };
   }
 
   list.splice(idx, 1);
@@ -716,8 +810,23 @@ export function equipItem(state, charId, itemUid) {
   }
   char.equipment[item.slot] = item;
 
+  let unequippedSubNote = "";
+  if (
+    item.slot === "main_weapon" &&
+    char.equipment.sub_weapon &&
+    !isSubWeaponCompatibleWithMain(item, char.equipment.sub_weapon)
+  ) {
+    const removedSub = char.equipment.sub_weapon;
+    char.equipment.sub_weapon = null;
+    list.push(removedSub);
+    unequippedSubNote = `（サブ装備『${removedSub.name}』を所持品へ戻しました）`;
+  }
+
   saveState(state);
-  return { ok: true, message: `${char.name} に『${item.name}』を装備しました。` };
+  return {
+    ok: true,
+    message: `${char.name} に『${item.name}』を装備しました。${unequippedSubNote}`
+  };
 }
 
 /**
@@ -733,6 +842,17 @@ export function unequipSlot(state, charId, slotId) {
   const item = char.equipment[slotId];
   char.equipment[slotId] = null;
   state.inventory.equipment.push(item);
+
+  if (
+    slotId === "main_weapon" &&
+    char.equipment.sub_weapon &&
+    !isSubWeaponCompatibleWithMain(null, char.equipment.sub_weapon)
+  ) {
+    const removedSub = char.equipment.sub_weapon;
+    char.equipment.sub_weapon = null;
+    state.inventory.equipment.push(removedSub);
+  }
+
   saveState(state);
   return { ok: true };
 }

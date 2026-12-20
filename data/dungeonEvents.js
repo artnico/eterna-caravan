@@ -67,7 +67,8 @@ export const DUNGEON_GIMMICK_CHALLENGES = [
       "wind_magic",
       "earth_magic",
       "holy_healing",
-      "dark_curse"
+      "dark_curse",
+      "grimoire_arts"
     ],
     rewardTags: ["action:magic", "adventure:explore"],
     rankOffset: 0,
@@ -87,7 +88,11 @@ export const DUNGEON_GIMMICK_CHALLENGES = [
       "bow_arts",
       "ranged_gun_arts",
       "martial_arts",
-      "staff_wand_arts"
+      "staff_wand_arts",
+      "two_hand_arts",
+      "offhand_dagger_arts",
+      "quiver_arts",
+      "magazine_arts"
     ],
     rewardTags: ["adventure:explore", "action:guard"],
     rankOffset: 0,

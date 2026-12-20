@@ -387,6 +387,51 @@ export const COMBAT_TRAINING_EVENTS = [
       "{name} はこれまでの戦いを振り返り、敵の弱点と属性連携の組み立てを整理した。",
       "{name} は技の繋ぎと起爆のタイミングを頭の中で描き、戦術眼を研ぎ澄ませた。"
     ]
+  },
+  {
+    masteryId: "two_hand_arts",
+    triggerTags: ["style:two_hand"],
+    icon: "🗡️",
+    texts: [
+      "{name} は両手で柄を握り直し、全身のバネを乗せた重厚な振り抜きを反復した。",
+      "{name} は長大な武器の重心を確かめ、一撃で護りを砕く間合いを研ぎ澄ませた。"
+    ]
+  },
+  {
+    masteryId: "grimoire_arts",
+    triggerTags: ["sub:grimoire"],
+    icon: "📖",
+    texts: [
+      "{name} は歩きながら魔導書の頁をめくり、術式の省略詠唱と魔力節約を確かめた。",
+      "{name} は魔導書に刻まれた紋様をなぞり、異常術式の精度を高めた。"
+    ]
+  },
+  {
+    masteryId: "offhand_dagger_arts",
+    triggerTags: ["sub:offhand_dagger"],
+    icon: "🗡️",
+    texts: [
+      "{name} は逆手の副短剣で攻撃を受け流す手捌きを繰り返し、追い討ちの呼吸を整えた。",
+      "{name} は左右の手で拍子をずらす二刀の間合いを試し、連撃速度を磨いた。"
+    ]
+  },
+  {
+    masteryId: "quiver_arts",
+    triggerTags: ["sub:quiver"],
+    icon: "🏹",
+    texts: [
+      "{name} は矢筒から矢をつがえる一連の所作を反復し、急所射撃の精度を高めた。",
+      "{name} は矢尻の重みと矢羽根の揃いを整え、素早く次弾を引くリズムを確かめた。"
+    ]
+  },
+  {
+    masteryId: "magazine_arts",
+    triggerTags: ["sub:magazine"],
+    icon: "🔋",
+    texts: [
+      "{name} は魔導弾倉の残圧と給弾機構を点検し、徹甲弾の点火タイミングを整えた。",
+      "{name} は予備弾倉を素早く差し替える動きを反復し、強敵向けの連射感覚を磨いた。"
+    ]
   }
 ];
 

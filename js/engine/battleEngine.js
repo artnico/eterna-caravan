@@ -11,7 +11,10 @@ import {
   RARITY_META,
   WEAPON_ELEMENT_STATUS,
   NON_ELEMENTAL_WEAPON_CONFIG,
+  SUB_WEAPON_META,
   isNonElementalMainWeapon,
+  isPureTwoHandedWeapon,
+  getSubWeaponType,
   getEquipmentElement,
   getMaterialById
 } from "../../data/items.js";
@@ -782,27 +785,47 @@ export class BattleEngine {
   }
 
   /**
-   * キャラクターの装備状況から鍛錬用の名称と行動タグ配列を返す
-   * @param {object} char
-   * @returns {{ label: string, tags: Array<string> }}
+   * キャラクターの装備中メイン／サブ武器に由来する熟練度タグ配列を返す
+   * @param {object|undefined} charModel
+   * @returns {Array<string>}
    */
-  _getCharWeaponTrainingInfo(char) {
-    const mainW = char?.equipment?.main_weapon;
-    const subW = char?.equipment?.sub_weapon;
+  _getCharEquipMasteryTags(charModel) {
     const tagSet = new Set();
-    let label = "素手";
+    const mainW = charModel?.equipment?.main_weapon;
+    const subW = charModel?.equipment?.sub_weapon;
     if (mainW) {
-      label = mainW.name || "武器";
       for (const t of mainW.tags || []) tagSet.add(t);
-      const weaponEl = getEquipmentElement(mainW);
-      if (weaponEl && weaponEl !== "none") {
-        tagSet.add(`element:${weaponEl}`);
+      if (isPureTwoHandedWeapon(mainW)) {
+        tagSet.add("style:two_hand");
       }
     } else {
       tagSet.add("action:martial");
     }
     if (subW) {
       for (const t of subW.tags || []) tagSet.add(t);
+      const subType = getSubWeaponType(subW);
+      if (subType && SUB_WEAPON_META[subType]?.tag) {
+        tagSet.add(SUB_WEAPON_META[subType].tag);
+      }
+    }
+    return Array.from(tagSet);
+  }
+
+  /**
+   * キャラクターの装備状況から鍛錬用の名称と行動タグ配列を返す
+   * @param {object} char
+   * @returns {{ label: string, tags: Array<string> }}
+   */
+  _getCharWeaponTrainingInfo(char) {
+    const mainW = char?.equipment?.main_weapon;
+    const tagSet = new Set(this._getCharEquipMasteryTags(char));
+    let label = "素手";
+    if (mainW) {
+      label = mainW.name || "武器";
+      const weaponEl = getEquipmentElement(mainW);
+      if (weaponEl && weaponEl !== "none") {
+        tagSet.add(`element:${weaponEl}`);
+      }
     }
     if (tagSet.size === 0) {
       tagSet.add("action:martial");
@@ -2119,22 +2142,18 @@ export class BattleEngine {
     const combineCharTags = (baseTags = [], includeWeaponElement = false) => {
       if (!charModel) return baseTags;
       const nonWeaponSkillTags = (baseTags || []).filter((t) => !t.startsWith("weapon:"));
-      const wTags = charModel.equipment?.main_weapon?.tags || [];
-      const sTags = charModel.equipment?.sub_weapon?.tags || [];
+      const equipTags = this._getCharEquipMasteryTags(charModel);
       const weaponEl = includeWeaponElement
         ? getEquipmentElement(charModel.equipment?.main_weapon)
         : "none";
       const weaponElTags = weaponEl !== "none" ? [`element:${weaponEl}`] : [];
-      const unarmedTags = !charModel.equipment?.main_weapon ? ["action:martial"] : [];
       const lowHpTags =
         actor.hp > 0 && actor.hp <= actor.maxHp * 0.35 ? ["action:low_hp"] : [];
       return Array.from(
         new Set([
           ...nonWeaponSkillTags,
-          ...wTags,
-          ...sTags,
+          ...equipTags,
           ...weaponElTags,
-          ...unarmedTags,
           ...lowHpTags
         ])
       );

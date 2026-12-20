@@ -55,6 +55,37 @@ export const NON_ELEMENTAL_WEAPON_CONFIG = {
   enhanceGrowthMult: 1.2  // 無属性メイン武器の鍛冶強化伸び倍率（+20%）
 };
 
+/**
+ * 武器種ごとの片手／両手区分
+ * one_hand: 盾・魔導書・副短剣を装備可能
+ * two_hand: 完全両手（サブ不可・高基礎ステ＆両手武器術対応）
+ * two_hand_bow: 弓（矢筒のみ装備可能）
+ * two_hand_gun: 魔導銃（弾倉のみ装備可能）
+ */
+export const WEAPON_HANDEDNESS_BY_TYPE = {
+  sword: "one_hand",
+  axe: "one_hand",
+  dagger: "one_hand",
+  wand: "one_hand",
+  mace: "one_hand",
+  greatsword: "two_hand",
+  spear: "two_hand",
+  staff: "two_hand",
+  bow: "two_hand_bow",
+  gun: "two_hand_gun"
+};
+
+/**
+ * サブ武器5カテゴリのメタ定義・熟練度タグ・装備制限ラベル
+ */
+export const SUB_WEAPON_META = {
+  shield: { label: "盾", tag: "weapon:shield", equipRuleLabel: "片手用" },
+  grimoire: { label: "魔導書", tag: "sub:grimoire", equipRuleLabel: "片手用" },
+  offhand_dagger: { label: "副短剣", tag: "sub:offhand_dagger", equipRuleLabel: "片手用" },
+  quiver: { label: "矢筒", tag: "sub:quiver", equipRuleLabel: "弓専用" },
+  magazine: { label: "弾倉", tag: "sub:magazine", equipRuleLabel: "銃専用" }
+};
+
 export const MODIFIER_LABELS = {
   hp_pct: "最大HP",
   atk_pct: "物理攻撃",
@@ -196,7 +227,7 @@ export const BASE_ITEMS = [
     sub_category: "大剣",
     min_level: 5,
     base_price: 48,
-    base_stats: { ATK: 15, HP: 12 },
+    base_stats: { ATK: 21, HP: 20 },
     tags: ["weapon:greatsword"],
     description: "ずっしりとした重みで敵の装甲を叩き割る両手大剣。"
   },
@@ -232,7 +263,7 @@ export const BASE_ITEMS = [
     sub_category: "槍",
     min_level: 5,
     base_price: 44,
-    base_stats: { ATK: 12, SPD: 4, TEC: 2 },
+    base_stats: { ATK: 17, SPD: 6, TEC: 4 },
     tags: ["weapon:spear"],
     description: "長いリーチと鋭い突きで敵を貫く長槍。"
   },
@@ -268,7 +299,7 @@ export const BASE_ITEMS = [
     sub_category: "杖",
     min_level: 1,
     base_price: 28,
-    base_stats: { MATK: 9, MP: 8 },
+    base_stats: { MATK: 13, MP: 14 },
     tags: ["weapon:staff"],
     description: "魔力伝導に優れた樫の木から削り出された魔術師用の杖。"
   },
@@ -321,7 +352,7 @@ export const BASE_ITEMS = [
     sub_category: "杖",
     min_level: 8,
     base_price: 72,
-    base_stats: { MATK: 15, MP: 12, MDEF: 4 },
+    base_stats: { MATK: 21, MP: 18, MDEF: 7 },
     grant_skill_id: "skill_tidal_surge",
     tags: ["weapon:staff"],
     description: "水属性スキル『タイダルサージ』を宿した海洋魔導杖。"
@@ -349,7 +380,7 @@ export const BASE_ITEMS = [
     sub_category: "槍",
     min_level: 18,
     base_price: 135,
-    base_stats: { ATK: 28, SPD: 8, DEF: 4 },
+    base_stats: { ATK: 39, SPD: 11, DEF: 7 },
     modifiers: { wind_dmg_pct: 12 },
     tags: ["weapon:spear"],
     description: "蒸気噴射で突きを加速させる竜騎兵向けの機工槍。"
@@ -434,7 +465,7 @@ export const BASE_ITEMS = [
     sub_category: "大剣",
     min_level: 38,
     base_price: 310,
-    base_stats: { ATK: 58, MATK: 22, HP: 45 },
+    base_stats: { ATK: 80, MATK: 30, HP: 68 },
     modifiers: { ice_dmg_pct: 18 },
     tags: ["weapon:greatsword"],
     description: "古氷竜の牙を鍛え上げた、凍気を纏う巨剣。"
@@ -462,7 +493,7 @@ export const BASE_ITEMS = [
     sub_category: "槍",
     min_level: 40,
     base_price: 320,
-    base_stats: { ATK: 54, SPD: 14, TEC: 10 },
+    base_stats: { ATK: 75, SPD: 19, TEC: 15 },
     modifiers: { ice_dmg_pct: 18 },
     tags: ["weapon:spear"],
     description: "極寒の霊峰で鍛えられた冷気を纏う竜騎士の槍。"
@@ -490,7 +521,7 @@ export const BASE_ITEMS = [
     sub_category: "杖",
     min_level: 44,
     base_price: 360,
-    base_stats: { MATK: 62, MDEF: 20, MP: 34 },
+    base_stats: { MATK: 86, MDEF: 28, MP: 48 },
     modifiers: { ice_dmg_pct: 18, matk_pct: 10 },
     tags: ["weapon:staff"],
     description: "万年氷の結晶を杖頭に据えた賢者用の最高級魔導杖。"
@@ -543,6 +574,7 @@ export const BASE_ITEMS = [
     id: "shield_buckler",
     name: "旅人のバックラー",
     slot: "sub_weapon",
+    sub_weapon_type: "shield",
     sub_category: "盾",
     min_level: 1,
     base_price: 22,
@@ -554,6 +586,7 @@ export const BASE_ITEMS = [
     id: "shield_knight",
     name: "騎士団の鉄盾",
     slot: "sub_weapon",
+    sub_weapon_type: "shield",
     sub_category: "盾",
     min_level: 4,
     base_price: 45,
@@ -565,6 +598,7 @@ export const BASE_ITEMS = [
     id: "shield_steam_aegis",
     name: "蒸気装甲盾",
     slot: "sub_weapon",
+    sub_weapon_type: "shield",
     sub_category: "盾",
     min_level: 18,
     base_price: 120,
@@ -576,6 +610,7 @@ export const BASE_ITEMS = [
     id: "shield_glacial_dragon",
     name: "竜鱗の氷盾",
     slot: "sub_weapon",
+    sub_weapon_type: "shield",
     sub_category: "盾",
     min_level: 40,
     base_price: 280,
@@ -585,16 +620,306 @@ export const BASE_ITEMS = [
     description: "古竜の鱗で覆われ、物理も魔法も弾き返す大盾。"
   },
   {
+    id: "grimoire_apprentice",
+    name: "見習いの魔導書",
+    slot: "sub_weapon",
+    sub_weapon_type: "grimoire",
+    sub_category: "魔導書",
+    min_level: 1,
+    base_price: 24,
+    base_stats: { MATK: 5, MP: 10, MDEF: 3 },
+    modifiers: { mp_cost_cut_pct: [3, 6] },
+    tags: ["sub:grimoire"],
+    description: "基礎術式が記された入門用の魔導書。MP消費を少し抑える。"
+  },
+  {
+    id: "grimoire_tide",
+    name: "潮風の魔導書",
+    slot: "sub_weapon",
+    sub_weapon_type: "grimoire",
+    sub_category: "魔導書",
+    min_level: 8,
+    base_price: 68,
+    base_stats: { MATK: 11, MP: 16, MDEF: 6 },
+    modifiers: { status_chance_pct: [4, 8], heal_power_pct: [5, 9] },
+    tags: ["sub:grimoire"],
+    description: "海霧の術理を綴った魔導書。状態異常付与と回復力を支える。"
+  },
+  {
+    id: "grimoire_gear",
+    name: "機工魔導書",
+    slot: "sub_weapon",
+    sub_weapon_type: "grimoire",
+    sub_category: "魔導書",
+    min_level: 18,
+    base_price: 128,
+    base_stats: { MATK: 17, MP: 20, TEC: 6 },
+    modifiers: { mp_cost_cut_pct: [6, 10], reaction_dmg_pct: [6, 11] },
+    tags: ["sub:grimoire"],
+    description: "ギアヘイムで組版された演算術書。消費軽減と連携威力を高める。"
+  },
+  {
     id: "grimoire_astral",
     name: "星導の魔導書",
     slot: "sub_weapon",
+    sub_weapon_type: "grimoire",
     sub_category: "魔導書",
     min_level: 28,
     base_price: 195,
     base_stats: { MATK: 22, MP: 24, MDEF: 12 },
     modifiers: { matk_pct: [6, 10], mp_cost_cut_pct: [8, 14] },
-    tags: [],
+    tags: ["sub:grimoire"],
     description: "副手に携えることで魔力循環を高める古の魔導書。"
+  },
+  {
+    id: "grimoire_sun",
+    name: "太陽の古文書",
+    slot: "sub_weapon",
+    sub_weapon_type: "grimoire",
+    sub_category: "魔導書",
+    min_level: 38,
+    base_price: 265,
+    base_stats: { MATK: 32, MP: 30, MDEF: 15 },
+    modifiers: { status_chance_pct: [7, 12], reaction_dmg_pct: [10, 16] },
+    tags: ["sub:grimoire"],
+    description: "ザハールの陽光を封じた古文書。異常付与と元素連携を加速する。"
+  },
+  {
+    id: "grimoire_frost",
+    name: "氷結の魔導書",
+    slot: "sub_weapon",
+    sub_weapon_type: "grimoire",
+    sub_category: "魔導書",
+    min_level: 48,
+    base_price: 345,
+    base_stats: { MATK: 40, MP: 38, MDEF: 20 },
+    modifiers: { mp_cost_cut_pct: [10, 16], mp_regen_flat: [1, 3] },
+    tags: ["sub:grimoire"],
+    description: "万年氷の表紙を持つ魔導書。尽きない魔力循環を実現する。"
+  },
+  // === 副短剣（片手武器専用・追撃＆会心＆反撃） ===
+  {
+    id: "offdagger_parry",
+    name: "パリングダガー",
+    slot: "sub_weapon",
+    sub_weapon_type: "offhand_dagger",
+    sub_category: "副短剣",
+    min_level: 1,
+    base_price: 26,
+    base_stats: { ATK: 4, SPD: 4, TEC: 3 },
+    modifiers: { follow_up_pct: [4, 8], counter_pct: [4, 7] },
+    tags: ["sub:offhand_dagger"],
+    description: "受け流しと追い討ちを兼ねる左手用の小短剣。"
+  },
+  {
+    id: "offdagger_corsair",
+    name: "海賊の左刃",
+    slot: "sub_weapon",
+    sub_weapon_type: "offhand_dagger",
+    sub_category: "副短剣",
+    min_level: 10,
+    base_price: 76,
+    base_stats: { ATK: 10, SPD: 8, LUK: 5 },
+    modifiers: { follow_up_pct: [6, 10], crit_rate_pct: [3, 6] },
+    tags: ["sub:offhand_dagger"],
+    description: "ベルーガの海賊が愛用する波紋刃の副短剣。"
+  },
+  {
+    id: "offdagger_clock",
+    name: "歯車仕込みの脇差",
+    slot: "sub_weapon",
+    sub_weapon_type: "offhand_dagger",
+    sub_category: "副短剣",
+    min_level: 20,
+    base_price: 145,
+    base_stats: { ATK: 18, SPD: 12, TEC: 9 },
+    modifiers: { follow_up_pct: [8, 13], counter_pct: [6, 11] },
+    tags: ["sub:offhand_dagger"],
+    description: "柄の歯車が引き抜きを加速させる機工都市製の副短剣。"
+  },
+  {
+    id: "offdagger_sand",
+    name: "紅砂の隠し刃",
+    slot: "sub_weapon",
+    sub_weapon_type: "offhand_dagger",
+    sub_category: "副短剣",
+    min_level: 32,
+    base_price: 225,
+    base_stats: { ATK: 28, SPD: 16, TEC: 13 },
+    modifiers: { follow_up_pct: [10, 15], crit_rate_pct: [5, 9] },
+    tags: ["sub:offhand_dagger"],
+    description: "砂漠の暗殺者が袖に忍ばせる鋭利な副短剣。"
+  },
+  {
+    id: "offdagger_ice",
+    name: "氷牙のマインゴーシュ",
+    slot: "sub_weapon",
+    sub_weapon_type: "offhand_dagger",
+    sub_category: "副短剣",
+    min_level: 44,
+    base_price: 315,
+    base_stats: { ATK: 38, SPD: 20, DEF: 12 },
+    modifiers: { follow_up_pct: [12, 18], counter_pct: [9, 14] },
+    tags: ["sub:offhand_dagger"],
+    description: "堅固な鍔と氷晶の刃を併せ持つ護身・反撃用の副短剣。"
+  },
+  {
+    id: "offdagger_astral",
+    name: "星影の双翼刃",
+    slot: "sub_weapon",
+    sub_weapon_type: "offhand_dagger",
+    sub_category: "副短剣",
+    min_level: 54,
+    base_price: 410,
+    base_stats: { ATK: 48, SPD: 26, TEC: 20 },
+    modifiers: { follow_up_pct: [14, 22], crit_rate_pct: [6, 11], counter_pct: [10, 16] },
+    tags: ["sub:offhand_dagger"],
+    description: "星の残光のように連撃を叩き込む最高峰の副短剣。"
+  },
+  // === 矢筒（弓専用・会心ダメ＆追撃＆属性） ===
+  {
+    id: "quiver_leather",
+    name: "狩人の革矢筒",
+    slot: "sub_weapon",
+    sub_weapon_type: "quiver",
+    sub_category: "矢筒",
+    min_level: 2,
+    base_price: 28,
+    base_stats: { ATK: 5, TEC: 5, SPD: 3 },
+    modifiers: { crit_dmg_pct: [6, 12] },
+    tags: ["sub:quiver"],
+    description: "取り出しやすい配置で矢を収めた弓手用の矢筒。"
+  },
+  {
+    id: "quiver_wind",
+    name: "潮風の羽矢筒",
+    slot: "sub_weapon",
+    sub_weapon_type: "quiver",
+    sub_category: "矢筒",
+    min_level: 11,
+    base_price: 82,
+    base_stats: { ATK: 11, TEC: 9, SPD: 7 },
+    modifiers: { crit_dmg_pct: [10, 16], follow_up_pct: [4, 8] },
+    tags: ["sub:quiver"],
+    description: "風切り羽の矢が詰まった連射向きの矢筒。"
+  },
+  {
+    id: "quiver_brass",
+    name: "精密照準矢筒",
+    slot: "sub_weapon",
+    sub_weapon_type: "quiver",
+    sub_category: "矢筒",
+    min_level: 22,
+    base_price: 155,
+    base_stats: { ATK: 19, TEC: 14, SPD: 10 },
+    modifiers: { crit_dmg_pct: [14, 22], crit_rate_pct: [4, 7] },
+    tags: ["sub:quiver"],
+    description: "矢尻の重心を統一した機工仕立ての矢筒。"
+  },
+  {
+    id: "quiver_sun",
+    name: "灼陽の紅矢筒",
+    slot: "sub_weapon",
+    sub_weapon_type: "quiver",
+    sub_category: "矢筒",
+    min_level: 34,
+    base_price: 240,
+    base_stats: { ATK: 30, TEC: 18, SPD: 13 },
+    modifiers: { crit_dmg_pct: [18, 28], fire_dmg_pct: [8, 14] },
+    tags: ["sub:quiver"],
+    description: "炎熱の矢尻を備えた砂漠の狙撃手向け矢筒。"
+  },
+  {
+    id: "quiver_frost",
+    name: "氷晶の鋭矢筒",
+    slot: "sub_weapon",
+    sub_weapon_type: "quiver",
+    sub_category: "矢筒",
+    min_level: 45,
+    base_price: 330,
+    base_stats: { ATK: 40, TEC: 23, SPD: 16 },
+    modifiers: { crit_dmg_pct: [22, 34], ice_dmg_pct: [10, 16], follow_up_pct: [7, 12] },
+    tags: ["sub:quiver"],
+    description: "凍てつく穂先が急所を穿つノルンヘイムの矢筒。"
+  },
+  {
+    id: "quiver_astral",
+    name: "星環の天羽矢筒",
+    slot: "sub_weapon",
+    sub_weapon_type: "quiver",
+    sub_category: "矢筒",
+    min_level: 55,
+    base_price: 425,
+    base_stats: { ATK: 50, TEC: 28, SPD: 22 },
+    modifiers: { crit_dmg_pct: [26, 40], crit_rate_pct: [7, 12], follow_up_pct: [10, 16] },
+    tags: ["sub:quiver"],
+    description: "星光の矢が尽きずに宿る至高の矢筒。"
+  },
+  // === 弾倉（魔導銃専用・防御貫通＆ボス特効＆連携） ===
+  {
+    id: "mag_brass",
+    name: "真鍮の試作弾倉",
+    slot: "sub_weapon",
+    sub_weapon_type: "magazine",
+    sub_category: "弾倉",
+    min_level: 3,
+    base_price: 32,
+    base_stats: { ATK: 5, MATK: 4, TEC: 4 },
+    modifiers: { def_pen_pct: [5, 9] },
+    tags: ["sub:magazine"],
+    description: "魔力弾を素早く給弾する真鍮製の魔導銃用弾倉。"
+  },
+  {
+    id: "mag_steam",
+    name: "高圧蒸気弾倉",
+    slot: "sub_weapon",
+    sub_weapon_type: "magazine",
+    sub_category: "弾倉",
+    min_level: 14,
+    base_price: 105,
+    base_stats: { ATK: 13, MATK: 10, TEC: 9 },
+    modifiers: { def_pen_pct: [8, 14], boss_dmg_pct: [6, 11] },
+    tags: ["sub:magazine"],
+    description: "圧縮蒸気で初速を高める重装甲貫通向けの弾倉。"
+  },
+  {
+    id: "mag_arc",
+    name: "電磁加速弾倉",
+    slot: "sub_weapon",
+    sub_weapon_type: "magazine",
+    sub_category: "弾倉",
+    min_level: 26,
+    base_price: 195,
+    base_stats: { ATK: 23, MATK: 18, TEC: 14 },
+    modifiers: { def_pen_pct: [11, 18], reaction_dmg_pct: [8, 14] },
+    tags: ["sub:magazine"],
+    description: "帯電コイルで魔力弾を加速する機工弾倉。"
+  },
+  {
+    id: "mag_obsidian",
+    name: "黒曜の徹甲弾倉",
+    slot: "sub_weapon",
+    sub_weapon_type: "magazine",
+    sub_category: "弾倉",
+    min_level: 40,
+    base_price: 295,
+    base_stats: { ATK: 36, MATK: 26, TEC: 19 },
+    modifiers: { def_pen_pct: [14, 22], boss_dmg_pct: [10, 18] },
+    tags: ["sub:magazine"],
+    description: "強固な装甲さえ撃ち抜く黒曜弾を収めた大型弾倉。"
+  },
+  {
+    id: "mag_astral",
+    name: "星辰エネルギー弾倉",
+    slot: "sub_weapon",
+    sub_weapon_type: "magazine",
+    sub_category: "弾倉",
+    min_level: 54,
+    base_price: 420,
+    base_stats: { ATK: 48, MATK: 38, TEC: 24 },
+    modifiers: { def_pen_pct: [18, 28], boss_dmg_pct: [14, 22], reaction_dmg_pct: [12, 20] },
+    tags: ["sub:magazine"],
+    description: "星辰結晶を魔力源とする究極の魔導銃弾倉。"
   },
 
   // === 頭（head） ===
@@ -1014,7 +1339,7 @@ export const BASE_ITEMS = [
     min_level: 20,
     base_price: 195,
     craft_only: true,
-    base_stats: { ATK: 34, DEF: 6, TEC: 8 },
+    base_stats: { ATK: 47, DEF: 10, TEC: 12 },
     modifiers: { def_pen_pct: [12, 20], boss_dmg_pct: [10, 16] },
     tags: ["weapon:spear"],
     description: "高圧蒸気で杭を打ち込み硬い装甲と巨体を貫く機工都市の名槍。"
@@ -1064,6 +1389,7 @@ export const BASE_ITEMS = [
     id: "shield_norn_aegis",
     name: "古氷竜の鉄壁大盾",
     slot: "sub_weapon",
+    sub_weapon_type: "shield",
     sub_category: "盾",
     min_level: 40,
     base_price: 360,
@@ -1083,7 +1409,7 @@ export const BASE_ITEMS = [
     min_level: 42,
     base_price: 390,
     craft_only: true,
-    base_stats: { ATK: 60, MATK: 24, SPD: 16 },
+    base_stats: { ATK: 84, MATK: 34, SPD: 22 },
     modifiers: { ice_dmg_pct: [16, 24], boss_dmg_pct: [14, 22] },
     tags: ["weapon:spear"],
     description: "霊峰の氷晶から削り出された、強敵討伐用の白銀戦槍。"
@@ -1092,13 +1418,14 @@ export const BASE_ITEMS = [
     id: "grimoire_aeterna_orb",
     name: "星辰の賢者宝珠",
     slot: "sub_weapon",
+    sub_weapon_type: "grimoire",
     sub_category: "魔導書",
     min_level: 52,
     base_price: 540,
     craft_only: true,
     base_stats: { MATK: 42, MP: 40, MDEF: 22, TEC: 16 },
     modifiers: { mp_regen_flat: [2, 4], mp_cost_cut_pct: [12, 20], reaction_dmg_pct: [14, 24] },
-    tags: [],
+    tags: ["sub:grimoire"],
     description: "星辰結晶を核に据え、魔力循環と元素連携を極限まで高める聖遺物。"
   },
   {
@@ -1176,6 +1503,7 @@ export const BASE_ITEMS = [
     id: "uniq_golem_stone_shield",
     name: "古代石像の堅守盾",
     slot: "sub_weapon",
+    sub_weapon_type: "shield",
     sub_category: "盾",
     min_level: 5,
     base_price: 92,
@@ -1272,7 +1600,7 @@ export const BASE_ITEMS = [
     base_price: 195,
     drop_only: true,
     unique_drop: true,
-    base_stats: { ATK: 24, SPD: 7, TEC: 6 },
+    base_stats: { ATK: 34, SPD: 10, TEC: 9 },
     modifiers: { water_dmg_pct: [12, 18], follow_up_pct: [7, 13] },
     tags: ["weapon:spear"],
     description: "深海槍兵サハギンが振るう水波の三叉槍。連続突きの追撃が出やすい。"
@@ -1288,7 +1616,7 @@ export const BASE_ITEMS = [
     base_price: 235,
     drop_only: true,
     unique_drop: true,
-    base_stats: { MATK: 30, MP: 28, MDEF: 10 },
+    base_stats: { MATK: 42, MP: 40, MDEF: 15 },
     modifiers: { water_dmg_pct: [16, 24], reaction_dmg_pct: [12, 20] },
     tags: ["weapon:staff"],
     description: "深海王クラーケンの秘宝杖。水流魔術と属性連携の威力を大きく高める。"
@@ -1413,6 +1741,7 @@ export const BASE_ITEMS = [
     id: "uniq_djinn_mirage_grimoire",
     name: "蜃気楼精霊の幻書",
     slot: "sub_weapon",
+    sub_weapon_type: "grimoire",
     sub_category: "魔導書",
     min_level: 33,
     base_price: 375,
@@ -1420,7 +1749,7 @@ export const BASE_ITEMS = [
     unique_drop: true,
     base_stats: { MATK: 34, MP: 34, MDEF: 16 },
     modifiers: { mp_cost_cut_pct: [10, 16], fire_dmg_pct: [12, 20] },
-    tags: [],
+    tags: ["sub:grimoire"],
     description: "陽炎の魔導文字が記された砂漠精霊の秘本。"
   },
   {
@@ -1506,7 +1835,7 @@ export const BASE_ITEMS = [
     base_price: 780,
     drop_only: true,
     unique_drop: true,
-    base_stats: { ATK: 98, MATK: 52, HP: 140, SPD: 18 },
+    base_stats: { ATK: 136, MATK: 72, HP: 195, SPD: 24 },
     modifiers: { def_pen_pct: [16, 24], reaction_dmg_pct: [18, 28], boss_dmg_pct: [16, 24] },
     tags: ["weapon:greatsword"],
     description: "古神エテルナが振るった創世の大剣。あらゆる強敵を両断する。"
@@ -1575,6 +1904,7 @@ export const BASE_ITEMS = [
     id: "uniq_wisp_lantern_orb",
     name: "青火精の魔導書",
     slot: "sub_weapon",
+    sub_weapon_type: "grimoire",
     sub_category: "魔導書",
     min_level: 5,
     base_price: 88,
@@ -1582,7 +1912,7 @@ export const BASE_ITEMS = [
     unique_drop: true,
     base_stats: { MATK: 8, MP: 14, MDEF: 4 },
     modifiers: { fire_dmg_pct: [8, 14], mp_cost_cut_pct: [4, 8] },
-    tags: [],
+    tags: ["sub:grimoire"],
     description: "遺跡のウィスプの青い鬼火を封じた小さな魔導書。"
   },
   {
@@ -1628,7 +1958,7 @@ export const BASE_ITEMS = [
     base_price: 188,
     drop_only: true,
     unique_drop: true,
-    base_stats: { ATK: 28, DEF: 6, HP: 36 },
+    base_stats: { ATK: 39, DEF: 10, HP: 54 },
     modifiers: { water_dmg_pct: [10, 16], def_pen_pct: [6, 12] },
     tags: ["weapon:greatsword"],
     description: "堅い深海珊瑚を削り出して鍛えられた重量級の大剣。"
@@ -1666,6 +1996,7 @@ export const BASE_ITEMS = [
     id: "uniq_brass_buckler",
     name: "真鍮騎士の歯車盾",
     slot: "sub_weapon",
+    sub_weapon_type: "shield",
     sub_category: "盾",
     min_level: 20,
     base_price: 265,
@@ -1764,7 +2095,7 @@ export const BASE_ITEMS = [
     base_price: 425,
     drop_only: true,
     unique_drop: true,
-    base_stats: { MATK: 58, MP: 42, MDEF: 16 },
+    base_stats: { MATK: 80, MP: 58, MDEF: 24 },
     modifiers: { dark_dmg_pct: [12, 20], status_chance_pct: [10, 16] },
     tags: ["weapon:staff"],
     description: "黄金墓所のミイラ呪術師が握っていた秘宝の杖。"
@@ -1780,7 +2111,7 @@ export const BASE_ITEMS = [
     base_price: 440,
     drop_only: true,
     unique_drop: true,
-    base_stats: { ATK: 60, DEF: 16, SPD: 14 },
+    base_stats: { ATK: 84, DEF: 22, SPD: 19 },
     modifiers: { def_pen_pct: [12, 18], reaction_dmg_pct: [12, 20] },
     tags: ["weapon:spear"],
     description: "黒曜石の呪宝庫を守る守護像の長槍。装甲を鋭く貫く。"
@@ -1849,6 +2180,7 @@ export const BASE_ITEMS = [
     id: "uniq_astral_aegis_shield",
     name: "星界機兵の聖光盾",
     slot: "sub_weapon",
+    sub_weapon_type: "shield",
     sub_category: "盾",
     min_level: 60,
     base_price: 650,
@@ -1877,6 +2209,7 @@ export const BASE_ITEMS = [
     id: "uniq_void_tome_grimoire",
     name: "虚空精霊の禁呪魔導書",
     slot: "sub_weapon",
+    sub_weapon_type: "grimoire",
     sub_category: "魔導書",
     min_level: 65,
     base_price: 720,
@@ -1884,7 +2217,7 @@ export const BASE_ITEMS = [
     unique_drop: true,
     base_stats: { MATK: 58, MP: 64, MDEF: 34 },
     modifiers: { dark_dmg_pct: [16, 26], reaction_dmg_pct: [14, 24] },
-    tags: [],
+    tags: ["sub:grimoire"],
     description: "虚空の星見台で浮かび続けていた禁じられた魔導書。"
   },
   {
@@ -1898,7 +2231,7 @@ export const BASE_ITEMS = [
     base_price: 760,
     drop_only: true,
     unique_drop: true,
-    base_stats: { ATK: 94, MATK: 42, SPD: 22 },
+    base_stats: { ATK: 130, MATK: 58, SPD: 30 },
     modifiers: { def_pen_pct: [14, 22], crit_dmg_pct: [16, 26] },
     tags: ["weapon:spear"],
     description: "星環の玉座を守護する竜兵が携える星辰の長戟。"
@@ -2721,6 +3054,90 @@ export function getEquipmentElement(item) {
  */
 export function isNonElementalMainWeapon(item) {
   return Boolean(item && item.slot === "main_weapon" && getEquipmentElement(item) === "none");
+}
+
+/**
+ * メイン武器の片手／両手区分を返す（旧セーブ装備は baseId 経由で補完）
+ * @param {object|null|undefined} item
+ * @returns {"one_hand"|"two_hand"|"two_hand_bow"|"two_hand_gun"|null}
+ */
+export function getWeaponHandedness(item) {
+  if (!item || item.slot !== "main_weapon") return null;
+  const baseDef = item.baseId ? getItemById(item.baseId) : null;
+  const wType = item.weapon_type || baseDef?.weapon_type;
+  return WEAPON_HANDEDNESS_BY_TYPE[wType] || "one_hand";
+}
+
+/**
+ * 完全両手武器（大剣・槍・長杖）かどうかを判定する
+ * @param {object|null|undefined} item
+ * @returns {boolean}
+ */
+export function isPureTwoHandedWeapon(item) {
+  return getWeaponHandedness(item) === "two_hand";
+}
+
+/**
+ * サブ武器のカテゴリ種別を返す（旧セーブ装備は sub_category からもフォールバック）
+ * @param {object|null|undefined} item
+ * @returns {"shield"|"grimoire"|"offhand_dagger"|"quiver"|"magazine"|null}
+ */
+export function getSubWeaponType(item) {
+  if (!item || item.slot !== "sub_weapon") return null;
+  const baseDef = item.baseId ? getItemById(item.baseId) : null;
+  const explicit = item.sub_weapon_type || baseDef?.sub_weapon_type;
+  if (explicit && SUB_WEAPON_META[explicit]) return explicit;
+  const cat = item.sub_category || baseDef?.sub_category;
+  if (cat === "盾") return "shield";
+  if (cat === "魔導書") return "grimoire";
+  if (cat === "副短剣") return "offhand_dagger";
+  if (cat === "矢筒") return "quiver";
+  if (cat === "弾倉") return "magazine";
+  return null;
+}
+
+/**
+ * メイン武器とサブ武器の組み合わせが装着可能か判定する
+ * @param {object|null|undefined} mainWeapon
+ * @param {object|null|undefined} subWeapon
+ * @returns {boolean}
+ */
+export function isSubWeaponCompatibleWithMain(mainWeapon, subWeapon) {
+  if (!subWeapon) return true;
+  const subType = getSubWeaponType(subWeapon);
+  if (!subType) return true;
+  if (!mainWeapon) {
+    return subType === "shield" || subType === "grimoire" || subType === "offhand_dagger";
+  }
+  const handed = getWeaponHandedness(mainWeapon);
+  if (handed === "two_hand") return false;
+  if (handed === "two_hand_bow") return subType === "quiver";
+  if (handed === "two_hand_gun") return subType === "magazine";
+  return subType === "shield" || subType === "grimoire" || subType === "offhand_dagger";
+}
+
+/**
+ * メイン武器の片手／両手バッジラベルを返す
+ * @param {object|null|undefined} item
+ * @returns {string}
+ */
+export function getWeaponHandBadgeLabel(item) {
+  const handed = getWeaponHandedness(item);
+  if (handed === "two_hand") return "両手";
+  if (handed === "two_hand_bow") return "両手(矢筒可)";
+  if (handed === "two_hand_gun") return "両手(弾倉可)";
+  if (handed === "one_hand") return "片手";
+  return "";
+}
+
+/**
+ * サブ武器の装備条件ラベルを返す
+ * @param {object|null|undefined} item
+ * @returns {string}
+ */
+export function getSubWeaponRestrictionLabel(item) {
+  const subType = getSubWeaponType(item);
+  return subType ? SUB_WEAPON_META[subType]?.equipRuleLabel || "" : "";
 }
 
 /**

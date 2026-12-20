@@ -5,7 +5,12 @@
 import { getJobById, getJobLearnedSkillIds } from "../data/jobs.js";
 import { getMasteryById, computeMasteryPassiveValue } from "../data/masteries.js";
 import { getSkillById, SKILL_GROWTH_CONFIG } from "../data/skills.js";
-import { getItemById, RARITY_META } from "../data/items.js";
+import {
+  getItemById,
+  RARITY_META,
+  isSubWeaponCompatibleWithMain,
+  getSubWeaponType
+} from "../data/items.js";
 import { REGIONS } from "../data/regions.js";
 import { RELICS } from "../data/relics.js";
 
@@ -35,6 +40,7 @@ export function buildStarterEquipInstance(baseId) {
     name: base.name,
     slot: base.slot,
     weapon_type: base.weapon_type || null,
+    sub_weapon_type: base.sub_weapon_type || null,
     sub_category: base.sub_category || "その他",
     rarity,
     prefixId: null,
@@ -234,6 +240,24 @@ function migrateState(state) {
     }
   };
 
+  const normalizeEquipItem = (item) => {
+    if (!item || typeof item !== "object") return item;
+    const baseDef = getItemById(item.baseId);
+    const mergedTags = Array.from(
+      new Set([...(Array.isArray(item.tags) ? item.tags : []), ...(baseDef?.tags || [])])
+    );
+    return {
+      ...item,
+      sub_category: item.sub_category || baseDef?.sub_category || "その他",
+      sub_weapon_type: item.sub_weapon_type || baseDef?.sub_weapon_type || getSubWeaponType(item) || null,
+      tags: mergedTags
+    };
+  };
+
+  merged.inventory.equipment = Array.isArray(state.inventory?.equipment)
+    ? state.inventory.equipment.map(normalizeEquipItem)
+    : base.inventory.equipment;
+
   if ((state.version || 1) < 7 && !isSpdDynamicUnlocked(merged)) {
     merged.settings.spdDynamicInterval = false;
   }
@@ -249,12 +273,15 @@ function migrateState(state) {
     for (const [slotId, val] of Object.entries(equip)) {
       if (typeof val === "string") {
         equip[slotId] = buildStarterEquipInstance(val);
-      } else if (val && !val.sub_category) {
-        equip[slotId] = {
-          ...val,
-          sub_category: getItemById(val.baseId)?.sub_category || "その他"
-        };
+      } else if (val) {
+        equip[slotId] = normalizeEquipItem(val);
       }
+    }
+
+    // 片手／両手ルール導入による旧セーブの非互換サブ装備を安全に退避（ロスト防止）
+    if (equip.sub_weapon && !isSubWeaponCompatibleWithMain(equip.main_weapon, equip.sub_weapon)) {
+      merged.inventory.equipment.push(equip.sub_weapon);
+      equip.sub_weapon = null;
     }
 
     const baseStats = {

@@ -1,6 +1,6 @@
 /**
- * 行動タグ連動熟練度（マスタリー：全49種）のマスターデータ
- * 戦闘18種・上位複合23種・冒険生活8種（ランク上限なし・基本1熟練度1ステータス原則）
+ * 行動タグ連動熟練度（マスタリー：全54種）のマスターデータ
+ * 戦闘23種・上位複合23種・冒険生活8種（ランク上限なし・基本1熟練度1ステータス原則）
  */
 
 export const MASTERY_PASSIVE_META = {
@@ -82,7 +82,7 @@ export function getPartyMasteryPassiveTotal(state, passiveKey, totalCap = Infini
 }
 
 export const MASTERIES = [
-  // === 戦闘：18種（基本1熟練度＝1ステータス原則） ===
+  // === 戦闘：23種（基本1熟練度＝1ステータス原則） ===
   {
     id: "swordsmanship",
     name: "剣術",
@@ -268,6 +268,66 @@ export const MASTERIES = [
     passive_bonus_per_rank: { reaction_dmg_pct: 1.5, status_chance_pct: 0.8 },
     passive_caps: { reaction_dmg_pct: 35, status_chance_pct: 18 },
     description: "属性や状態異常の連携起爆やボス大技ブレイクで成長。連携倍率と状態異常付与率を底上げする。"
+  },
+  {
+    id: "two_hand_arts",
+    name: "両手武器術",
+    category: "combat",
+    unlock_conditions: null,
+    trigger_tags_all: ["style:two_hand"],
+    trigger_tags_any: [],
+    stat_per_rank: { ATK: 1 },
+    passive_bonus_per_rank: { crit_dmg_pct: 0.8, def_pen_pct: 0.4 },
+    passive_caps: { crit_dmg_pct: 16, def_pen_pct: 8 },
+    description: "大剣や槍、長杖などの完全両手武器での行動で成長。物理攻撃力と会心ダメージ、防御貫通を高める。"
+  },
+  {
+    id: "grimoire_arts",
+    name: "魔導書術",
+    category: "combat",
+    unlock_conditions: null,
+    trigger_tags_all: ["sub:grimoire"],
+    trigger_tags_any: [],
+    stat_per_rank: { MATK: 1 },
+    passive_bonus_per_rank: { mp_cost_cut_pct: 0.6, status_chance_pct: 0.6 },
+    passive_caps: { mp_cost_cut_pct: 12, status_chance_pct: 12 },
+    description: "サブに魔導書を装備した行動で成長。魔法攻撃力とMP消費軽減、状態異常付与率を高める。"
+  },
+  {
+    id: "offhand_dagger_arts",
+    name: "副短剣術",
+    category: "combat",
+    unlock_conditions: null,
+    trigger_tags_all: ["sub:offhand_dagger"],
+    trigger_tags_any: [],
+    stat_per_rank: { SPD: 1 },
+    passive_bonus_per_rank: { follow_up_pct: 0.5, counter_pct: 0.5 },
+    passive_caps: { follow_up_pct: 12, counter_pct: 10 },
+    description: "サブに副短剣を装備した行動で成長。行動速度と追撃発生率、反撃率を高める。"
+  },
+  {
+    id: "quiver_arts",
+    name: "矢筒術",
+    category: "combat",
+    unlock_conditions: null,
+    trigger_tags_all: ["sub:quiver"],
+    trigger_tags_any: [],
+    stat_per_rank: { TEC: 1 },
+    passive_bonus_per_rank: { crit_rate_pct: 0.4, crit_dmg_pct: 0.8 },
+    passive_caps: { crit_rate_pct: 10, crit_dmg_pct: 16 },
+    description: "弓とともに矢筒を装備した行動で成長。器用と会心率、会心ダメージを高める。"
+  },
+  {
+    id: "magazine_arts",
+    name: "弾倉術",
+    category: "combat",
+    unlock_conditions: null,
+    trigger_tags_all: ["sub:magazine"],
+    trigger_tags_any: [],
+    stat_per_rank: { MATK: 1 },
+    passive_bonus_per_rank: { def_pen_pct: 0.5, boss_dmg_pct: 0.6 },
+    passive_caps: { def_pen_pct: 12, boss_dmg_pct: 15 },
+    description: "魔導銃とともに弾倉を装備した行動で成長。魔法攻撃力と防御貫通、ボス特効を高める。"
   },
 
   // === 上位複合：23種（自動派生・上限付きパッシブ特化・必要EXP1.4倍） ===

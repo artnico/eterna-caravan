@@ -9,6 +9,9 @@ import {
   RARITY_META,
   NON_ELEMENTAL_WEAPON_CONFIG,
   isNonElementalMainWeapon,
+  getWeaponHandedness,
+  getWeaponHandBadgeLabel,
+  getSubWeaponRestrictionLabel,
   formatModifierLabelValue,
   formatEquipmentName,
   getEquipmentElement,
@@ -17,7 +20,11 @@ import {
 } from "../../data/items.js";
 import { getSkillById, ELEMENT_LABELS } from "../../data/skills.js";
 import { STAT_KEYS, calculateCharacterStats, getRequiredExp } from "../state.js";
-import { canEquipWeapon, getEquipmentBreakdown } from "../engine/lootEngine.js";
+import {
+  canEquipWeapon,
+  getEquipIncompatibilityReason,
+  getEquipmentBreakdown
+} from "../engine/lootEngine.js";
 
 const STAT_LABELS = {
   HP: "最大HP",
@@ -477,6 +484,20 @@ export function renderPartyView(container, state, handlers = {}) {
     const detailed = item ? isItemDetailed(item) : false;
     const itemStatsHtml = item ? renderEquipStatsBlock(item, detailed, { align: "right" }) : "";
     const rMeta = item ? RARITY_META[item.rarity] || RARITY_META.common : null;
+    const handOrRuleLabel = item
+      ? slot.id === "main_weapon"
+        ? getWeaponHandBadgeLabel(item)
+        : slot.id === "sub_weapon"
+          ? getSubWeaponRestrictionLabel(item)
+          : ""
+      : "";
+    let emptyText = "未装備";
+    if (!item && slot.id === "sub_weapon") {
+      const mainHanded = getWeaponHandedness(selectedChar.equipment?.main_weapon);
+      if (mainHanded === "two_hand") emptyText = "両手武器装備中（サブ不可）";
+      else if (mainHanded === "two_hand_bow") emptyText = "未装備（矢筒のみ装備可）";
+      else if (mainHanded === "two_hand_gun") emptyText = "未装備（弾倉のみ装備可）";
+    }
 
     return `
       <div class="equip-slot-row">
@@ -484,8 +505,9 @@ export function renderPartyView(container, state, handlers = {}) {
         <div class="equip-item-info">
           <div class="equip-item-head">
             <span class="equip-item-name ${item ? "rarity-" + item.rarity : "empty-slot"}">
-              ${item ? `[${rMeta.label}] ${formatEquipmentName(item)}` : "未装備"}
+              ${item ? `[${rMeta.label}] ${formatEquipmentName(item)}` : emptyText}
             </span>
+            ${handOrRuleLabel ? `<span class="badge badge-subtle">${handOrRuleLabel}</span>` : ""}
             ${item ? formatEquipElementBadge(item) : ""}
             ${item?.isUniqueDrop ? `<span class="badge badge-unique">★固有</span>` : ""}
             ${
@@ -829,7 +851,14 @@ function renderInventorySection(state, selectedChar) {
         ? sorted
             .map((item) => {
               const rMeta = RARITY_META[item.rarity] || RARITY_META.common;
-              const equipable = canEquipWeapon(selectedChar, item);
+              const incompatReason = getEquipIncompatibilityReason(selectedChar, item);
+              const equipable = !incompatReason;
+              const handOrRuleLabel =
+                item.slot === "main_weapon"
+                  ? getWeaponHandBadgeLabel(item)
+                  : item.slot === "sub_weapon"
+                    ? getSubWeaponRestrictionLabel(item)
+                    : "";
               const itemDetailed = item?.uid
                 ? globalDetailed
                   ? !expandedEquipUids.has(item.uid)
@@ -842,6 +871,7 @@ function renderInventorySection(state, selectedChar) {
                   <div class="inv-item-top">
                     <span class="equip-item-name rarity-${item.rarity}">[${rMeta.label}] ${formatEquipmentName(item)}</span>
                     <span>
+                      ${handOrRuleLabel ? `<span class="badge badge-subtle">${handOrRuleLabel}</span>` : ""}
                       ${formatEquipElementBadge(item)}
                       ${item.isUniqueDrop ? `<span class="badge badge-unique">★固有</span>` : ""}
                       <span class="badge badge-subtle">${item.sub_category || "その他"}</span>
@@ -854,7 +884,7 @@ function renderInventorySection(state, selectedChar) {
                       : ""
                   }
                   <div class="inv-item-actions">
-                    <span class="hint-text">売値 ${item.sellPrice} G${equipable ? "" : ` ・${selectedChar.name}の現職非対応`}</span>
+                    <span class="hint-text">売値 ${item.sellPrice} G${equipable ? "" : ` ・${incompatReason}`}</span>
                     <div class="btn-group">
                       <button type="button" class="btn btn-mini btn-equip-item" data-uid="${item.uid}" ${
                         equipable ? "" : "disabled"

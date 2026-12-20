@@ -5,6 +5,7 @@
 import { MASTERIES, getMasteryById } from "../../data/masteries.js";
 import { JOBS, getJobById, getJobLearnedSkillIds } from "../../data/jobs.js";
 import { SKILL_GROWTH_CONFIG, getSkillById } from "../../data/skills.js";
+import { isSubWeaponCompatibleWithMain } from "../../data/items.js";
 import {
   appendBattleLog,
   getCharacterJobSkillLoadout,
@@ -543,6 +544,13 @@ export function changeCharacterJob(state, character, newJobId) {
       }
       state.inventory.equipment.push(mainWeapon);
       unequippedWeaponName = mainWeapon.name;
+      if (
+        character.equipment.sub_weapon &&
+        !isSubWeaponCompatibleWithMain(null, character.equipment.sub_weapon)
+      ) {
+        state.inventory.equipment.push(character.equipment.sub_weapon);
+        character.equipment.sub_weapon = null;
+      }
     }
   }
 
