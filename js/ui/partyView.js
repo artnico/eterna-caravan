@@ -7,6 +7,8 @@ import { getJobById } from "../../data/jobs.js";
 import {
   EQUIP_SLOTS,
   RARITY_META,
+  NON_ELEMENTAL_WEAPON_CONFIG,
+  isNonElementalMainWeapon,
   formatModifierLabelValue,
   formatEquipmentName,
   getEquipmentElement,
@@ -372,6 +374,15 @@ export function renderEquipStatsBlock(item, isDetailed, options = {}) {
   }
   if (uniqueParts.length > 0) {
     rows.push({ cls: "eq-tag-unique", label: "固有", text: uniqueParts.join(" / ") });
+  }
+
+  if (isNonElementalMainWeapon(item)) {
+    const enhPct = Math.round((NON_ELEMENTAL_WEAPON_CONFIG.enhanceGrowthMult - 1) * 100);
+    rows.push({
+      cls: "eq-tag-base",
+      label: "無属性",
+      text: `無属性攻撃ダメ+${NON_ELEMENTAL_WEAPON_CONFIG.pureDamageBonusPct}% / 防御貫通+${NON_ELEMENTAL_WEAPON_CONFIG.pureDefIgnorePct}% / 鍛冶伸び+${enhPct}%`
+    });
   }
 
   if (rows.length === 0) return "";

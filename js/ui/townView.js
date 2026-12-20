@@ -13,6 +13,7 @@ import { getEnemyById } from "../../data/enemies.js";
 import {
   EQUIP_SLOTS,
   RARITY_META,
+  NON_ELEMENTAL_WEAPON_CONFIG,
   formatModifierLabelValue,
   formatEquipmentName,
   getItemById,
@@ -270,6 +271,9 @@ function renderForgeSubTab(state, region) {
 
     const curLv = item.enhanceLevel || 0;
     const isOvertuneStage = curLv >= ENHANCE_CONFIG.safeMaxLevel;
+    const nonElemEnhanceHintHtml = plan1.isNonElementalWeapon
+      ? `<div class="hint-text" style="margin:3px 0 4px;color:var(--accent-blue);">⚒ 無属性武器ボーナス：鍛冶伸び+${Math.round((NON_ELEMENTAL_WEAPON_CONFIG.enhanceGrowthMult - 1) * 100)}%（無属性攻撃ダメ+${NON_ELEMENTAL_WEAPON_CONFIG.pureDamageBonusPct}%・貫通+${NON_ELEMENTAL_WEAPON_CONFIG.pureDefIgnorePct}%）</div>`
+      : "";
     const previewDiffHtml = Object.entries(plan1.nextStats || {})
       .map(([k, nextVal]) => {
         const curVal = item.stats?.[k] || 0;
@@ -285,6 +289,7 @@ function renderForgeSubTab(state, region) {
             <strong>通常強化（+1〜+10：成功率100%・破損なし）</strong>
             <span class="hint-text">+5以降素材要</span>
           </div>
+          ${nonElemEnhanceHintHtml}
           <div class="breakdown-chips" style="margin:5px 0;">${previewDiffHtml}</div>
           <div class="forge-btn-row">
             <button type="button" class="btn btn-small btn-primary btn-enhance" data-steps="1" ${plan1.canAfford ? "" : "disabled"}>
@@ -312,6 +317,7 @@ function renderForgeSubTab(state, region) {
             <strong>⚡ オーバーチューン（+11以降・上限なし）</strong>
             <span class="badge badge-danger">破損率 ${plan1.breakRatePct}%</span>
           </div>
+          ${nonElemEnhanceHintHtml}
           <p class="hint-text" style="margin:3px 0 5px;">${affixReturnHint}</p>
           <div class="breakdown-chips" style="margin:5px 0;">${previewDiffHtml}</div>
           <label class="protect-toggle ${hasProtect ? "" : "disabled"}">

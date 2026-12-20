@@ -10,6 +10,8 @@ import {
   AFFIXES,
   RARITY_META,
   WEAPON_ELEMENT_STATUS,
+  NON_ELEMENTAL_WEAPON_CONFIG,
+  isNonElementalMainWeapon,
   getEquipmentElement,
   getMaterialById
 } from "../../data/items.js";
@@ -2034,6 +2036,14 @@ export class BattleEngine {
         _isResonance: true
       };
     }
+    if (rawElement === "none" && isNonElementalMainWeapon(charModel?.equipment?.main_weapon)) {
+      return {
+        ...skill,
+        _isWeaponImbued: false,
+        _isResonance: false,
+        _isNonElementalMastery: true
+      };
+    }
     return skill;
   }
 
@@ -2822,7 +2832,8 @@ export class BattleEngine {
       0.9,
       (skill.def_ignore_rate || 0) +
         (reaction?.def_ignore_rate || 0) +
-        Math.min(60, attacker.stats?.defPenPct || 0) / 100
+        Math.min(60, attacker.stats?.defPenPct || 0) / 100 +
+        (skill._isNonElementalMastery ? NON_ELEMENTAL_WEAPON_CONFIG.pureDefIgnorePct / 100 : 0)
     );
     const effectiveDef = rawDef * armorBreakMult * (1 - defIgnoreRate);
 
@@ -2855,6 +2866,9 @@ export class BattleEngine {
     }
 
     const resonanceMult = skill._isResonance ? 1.1 : 1.0;
+    const pureWeaponMult = skill._isNonElementalMastery
+      ? 1 + NON_ELEMENTAL_WEAPON_CONFIG.pureDamageBonusPct / 100
+      : 1.0;
     const reactionMult = reaction
       ? (reaction.damage_multiplier || 1.0) * (1 + (attacker.stats?.reactionDmgPct || 0) / 100)
       : 1.0;
@@ -2870,7 +2884,14 @@ export class BattleEngine {
     const finalDamage = Math.max(
       1,
       Math.round(
-        baseDamage * elementMult * resonanceMult * reactionMult * bossMult * critMult * rand
+        baseDamage *
+          elementMult *
+          resonanceMult *
+          pureWeaponMult *
+          reactionMult *
+          bossMult *
+          critMult *
+          rand
       )
     );
 
@@ -2879,7 +2900,8 @@ export class BattleEngine {
       isCrit,
       elementMult,
       affinity,
-      isResonance: Boolean(skill._isResonance)
+      isResonance: Boolean(skill._isResonance),
+      isNonElementalBonus: Boolean(skill._isNonElementalMastery)
     };
   }
 

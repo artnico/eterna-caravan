@@ -7,6 +7,8 @@ import { REGIONS, getRegionById } from "../../data/regions.js";
 import {
   EXTRA_OP_POOL,
   RARITY_META,
+  NON_ELEMENTAL_WEAPON_CONFIG,
+  isNonElementalMainWeapon,
   getItemById,
   getMaterialById,
   getAffixById,
@@ -127,12 +129,16 @@ export function getOvertuneBreakRatePct(nextLevel, state = null) {
  * 未強化の個体値ステータスと強化レベルから強化後ステータスを算出する（+1〜+10安全帯、+11〜オーバーチューン帯・上限なし）
  * @param {Record<string, number>} baseRolledStats
  * @param {number} enhanceLevel
+ * @param {{ isNonElementalWeapon?: boolean }} [options={}]
  * @returns {Record<string, number>}
  */
-export function computeStatsForEnhanceLevel(baseRolledStats, enhanceLevel) {
+export function computeStatsForEnhanceLevel(baseRolledStats, enhanceLevel, options = {}) {
   const lv = Math.max(0, enhanceLevel || 0);
   const safeLv = Math.min(ENHANCE_CONFIG.safeMaxLevel, lv);
   const otLv = Math.max(0, lv - ENHANCE_CONFIG.safeMaxLevel);
+  const growthMult = options?.isNonElementalWeapon
+    ? NON_ELEMENTAL_WEAPON_CONFIG.enhanceGrowthMult
+    : 1.0;
   const out = {};
   for (const [statKey, rawVal] of Object.entries(baseRolledStats || {})) {
     const baseVal = Number(rawVal) || 0;
@@ -149,7 +155,8 @@ export function computeStatsForEnhanceLevel(baseRolledStats, enhanceLevel) {
     const flatGain = Math.floor(
       safeLv * flatRate + otLv * flatRate * ENHANCE_CONFIG.overtuneFlatMult
     );
-    out[statKey] = baseVal + Math.max(1, pctGain + flatGain);
+    const rawGain = pctGain + flatGain;
+    out[statKey] = baseVal + Math.max(1, Math.round(rawGain * growthMult));
   }
   return out;
 }
@@ -267,7 +274,10 @@ export function getMultiEnhancePlan(state, uid, steps, regionId) {
   }
 
   const targetLevel = curLv + actualSteps;
-  const nextStats = computeStatsForEnhanceLevel(item.baseRolledStats, targetLevel);
+  const nonElemWeapon = isNonElementalMainWeapon(item);
+  const nextStats = computeStatsForEnhanceLevel(item.baseRolledStats, targetLevel, {
+    isNonElementalWeapon: nonElemWeapon
+  });
   const breakRatePct = isOvertune ? getOvertuneBreakRatePct(targetLevel, state) : 0;
   const protectOwned = state.inventory?.materials?.[ENHANCE_CONFIG.protectMaterialId] || 0;
 
@@ -275,6 +285,7 @@ export function getMultiEnhancePlan(state, uid, steps, regionId) {
     possible: true,
     canAfford: missing.length === 0,
     isOvertune,
+    isNonElementalWeapon: nonElemWeapon,
     breakRatePct,
     protectOwned,
     actualSteps,
@@ -491,7 +502,9 @@ export function rollReforgePreview(state, uid, mode, regionId) {
       suffix,
       extraBonus
     });
-    const finalStats = computeStatsForEnhanceLevel(rolled.baseRolledStats, enhanceLv);
+    const finalStats = computeStatsForEnhanceLevel(rolled.baseRolledStats, enhanceLv, {
+      isNonElementalWeapon: isNonElementalMainWeapon(rolled)
+    });
     preview = {
       uid: item.uid,
       mode,
@@ -606,7 +619,9 @@ export function rollReforgePreview(state, uid, mode, regionId) {
       }
     }
 
-    const finalStats = computeStatsForEnhanceLevel(newBaseRolledStats, enhanceLv);
+    const finalStats = computeStatsForEnhanceLevel(newBaseRolledStats, enhanceLv, {
+      isNonElementalWeapon: isNonElementalMainWeapon(item)
+    });
     preview = {
       uid: item.uid,
       mode,
@@ -891,7 +906,9 @@ export function imprintAffixShard(state, uid, affixId) {
     suffix: newSuffixSource,
     extra: newExtraOps
   };
-  item.stats = computeStatsForEnhanceLevel(newBaseRolledStats, item.enhanceLevel);
+  item.stats = computeStatsForEnhanceLevel(newBaseRolledStats, item.enhanceLevel, {
+    isNonElementalWeapon: isNonElementalMainWeapon(item)
+  });
   item.modifiers = newModifiers;
   item.sellPrice = computeEnhancedSellPrice(baseDef, item.rarity, item.enhanceLevel);
 

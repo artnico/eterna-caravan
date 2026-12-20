@@ -46,6 +46,15 @@ export const AFFIX_ROLL_RATES = {
   legendary: { none: 0, one: 0.25, two: 0.75 }
 };
 
+/**
+ * 無属性メイン武器の固有メリット設定（純火力・貫通・鍛冶強化伸び優遇）
+ */
+export const NON_ELEMENTAL_WEAPON_CONFIG = {
+  pureDamageBonusPct: 10, // 無属性武器×無属性攻撃の純威力ボーナス（+10%）
+  pureDefIgnorePct: 10,   // 無属性武器×無属性攻撃の追加防御貫通（+10%）
+  enhanceGrowthMult: 1.2  // 無属性メイン武器の鍛冶強化伸び倍率（+20%）
+};
+
 export const MODIFIER_LABELS = {
   hp_pct: "最大HP",
   atk_pct: "物理攻撃",
@@ -2591,6 +2600,15 @@ export function getEquipmentElement(item) {
     return item.element;
   }
   return "none";
+}
+
+/**
+ * 無属性のメイン武器かどうかを判定する
+ * @param {object|null|undefined} item
+ * @returns {boolean}
+ */
+export function isNonElementalMainWeapon(item) {
+  return Boolean(item && item.slot === "main_weapon" && getEquipmentElement(item) === "none");
 }
 
 /**
