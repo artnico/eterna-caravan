@@ -97,9 +97,33 @@ export function buildStarterEquipInstance(baseId) {
  * 初期セーブデータを生成する（主人公1人旅のスタート状態）
  * @returns {object}
  */
+export function createInitialRecords() {
+  return {
+    enemyKills: {},
+    discoveredItems: [],
+    discoveredMaterials: [],
+    discoveredChains: {},
+    discoveredStrays: [],
+    maxSingleDamage: { value: 0, charName: "", skillName: "", targetName: "" },
+    totalGoldEarned: 0,
+    totalBattlesWon: 0,
+    totalDefeats: 0,
+    totalReactions: 0,
+    totalBossKills: 0,
+    totalRareKills: 0,
+    totalDungeonsCleared: 0,
+    totalEnhances: 0,
+    totalOvertuneSuccess: 0,
+    totalOvertuneBreaks: 0,
+    maxEnhanceReached: 0,
+    totalCrafts: 0,
+    totalExpeditionsClaimed: 0
+  };
+}
+
 export function createInitialState() {
   return {
-    version: 9,
+    version: 10,
     currentRegionId: "arcadia",
     currentSpotId: "arcadia_highway_1",
     gold: 0,
@@ -199,6 +223,7 @@ export function createInitialState() {
     ],
     reserveParty: [],
     expeditions: [],
+    records: createInitialRecords(),
     battleLogs: []
   };
 }
@@ -240,7 +265,7 @@ function migrateState(state) {
   const merged = {
     ...base,
     ...state,
-    version: 9,
+    version: 10,
     unreadLootCount: state.unreadLootCount || 0,
     exploreBlessing:
       state.exploreBlessing && state.exploreBlessing.remainingBattles > 0
@@ -380,6 +405,69 @@ function migrateState(state) {
           completed: Boolean(exp.completed || (exp.progressBattles || 0) >= (exp.requiredBattles || 15))
         }))
     : [];
+
+  // 図鑑・戦績レコードのマージ＆既存セーブからの自動バックフィル
+  const baseRec = createInitialRecords();
+  const rawRec = state.records || {};
+  const rec = {
+    ...baseRec,
+    ...rawRec,
+    enemyKills: { ...(rawRec.enemyKills || {}) },
+    discoveredItems: Array.isArray(rawRec.discoveredItems) ? [...rawRec.discoveredItems] : [],
+    discoveredMaterials: Array.isArray(rawRec.discoveredMaterials)
+      ? [...rawRec.discoveredMaterials]
+      : [],
+    discoveredChains: { ...(rawRec.discoveredChains || {}) },
+    discoveredStrays: Array.isArray(rawRec.discoveredStrays) ? [...rawRec.discoveredStrays] : [],
+    maxSingleDamage: {
+      ...baseRec.maxSingleDamage,
+      ...(rawRec.maxSingleDamage || {})
+    }
+  };
+  const itemSet = new Set(rec.discoveredItems);
+  for (const id of merged.discoveredUniqueDrops || []) {
+    if (id) itemSet.add(id);
+  }
+  let maxEnh = Number(rec.maxEnhanceReached) || 0;
+  for (const eq of merged.inventory?.equipment || []) {
+    if (eq?.baseId) itemSet.add(eq.baseId);
+    if ((eq?.enhanceLevel || 0) > maxEnh) maxEnh = eq.enhanceLevel;
+  }
+  for (const char of [...merged.party, ...merged.reserveParty]) {
+    for (const eq of Object.values(char.equipment || {})) {
+      if (eq?.baseId) itemSet.add(eq.baseId);
+      if ((eq?.enhanceLevel || 0) > maxEnh) maxEnh = eq.enhanceLevel;
+    }
+  }
+  rec.discoveredItems = Array.from(itemSet);
+  rec.maxEnhanceReached = maxEnh;
+
+  const matSet = new Set(rec.discoveredMaterials);
+  for (const [mId, qty] of Object.entries(merged.inventory?.materials || {})) {
+    if (qty > 0) matSet.add(mId);
+  }
+  rec.discoveredMaterials = Array.from(matSet);
+
+  for (const clearedSpotId of merged.clearedDungeons || []) {
+    let bossId = null;
+    for (const r of REGIONS) {
+      const sp = (r.spots || []).find((s) => s.id === clearedSpotId);
+      if (sp?.boss_id) {
+        bossId = sp.boss_id;
+        break;
+      }
+    }
+    if (bossId && !rec.enemyKills[bossId]) {
+      rec.enemyKills[bossId] = 1;
+    }
+  }
+  if (!rec.totalDungeonsCleared && (merged.clearedDungeons || []).length > 0) {
+    rec.totalDungeonsCleared = merged.clearedDungeons.length;
+  }
+  if (!rec.totalBattlesWon && (merged.battleCount || 0) > 0) {
+    rec.totalBattlesWon = merged.battleCount;
+  }
+  merged.records = rec;
 
   return merged;
 }
@@ -1095,5 +1183,145 @@ export function appendBattleLog(state, text, type = "normal") {
   });
   if (state.battleLogs.length > MAX_BATTLE_LOGS) {
     state.battleLogs.splice(0, state.battleLogs.length - MAX_BATTLE_LOGS);
+  }
+}
+
+/**
+ * state.records の構造を安全に保証して返す
+ * @param {object} state
+ * @returns {object}
+ */
+export function ensureRecords(state) {
+  if (!state.records) {
+    state.records = createInitialRecords();
+  }
+  const rec = state.records;
+  if (!rec.enemyKills) rec.enemyKills = {};
+  if (!Array.isArray(rec.discoveredItems)) rec.discoveredItems = [];
+  if (!Array.isArray(rec.discoveredMaterials)) rec.discoveredMaterials = [];
+  if (!rec.discoveredChains) rec.discoveredChains = {};
+  if (!Array.isArray(rec.discoveredStrays)) rec.discoveredStrays = [];
+  if (!rec.maxSingleDamage) {
+    rec.maxSingleDamage = { value: 0, charName: "", skillName: "", targetName: "" };
+  }
+  return rec;
+}
+
+/**
+ * 敵の討伐数を図鑑・戦績へ記録する
+ * @param {object} state
+ * @param {object} enemy
+ */
+export function recordEnemyKill(state, enemy) {
+  if (!state || !enemy) return;
+  const enemyId = enemy.templateId || enemy.id;
+  if (!enemyId) return;
+  const rec = ensureRecords(state);
+  rec.enemyKills[enemyId] = (rec.enemyKills[enemyId] || 0) + 1;
+  if (enemy.isBoss || enemy.is_boss) {
+    rec.totalBossKills = (rec.totalBossKills || 0) + 1;
+  }
+  if (enemy.isRare || enemy.is_rare) {
+    rec.totalRareKills = (rec.totalRareKills || 0) + 1;
+  }
+}
+
+/**
+ * 最大単発ダメージ記録を更新する
+ * @param {object} state
+ * @param {number} damage
+ * @param {string} charName
+ * @param {string} skillName
+ * @param {string} targetName
+ */
+export function recordDamageDealt(state, damage, charName, skillName, targetName) {
+  if (!state || !damage || damage <= 0) return;
+  const rec = ensureRecords(state);
+  if (damage > (rec.maxSingleDamage.value || 0)) {
+    rec.maxSingleDamage = {
+      value: Math.round(damage),
+      charName: charName || "",
+      skillName: skillName || "",
+      targetName: targetName || ""
+    };
+  }
+}
+
+/**
+ * 入手・遭遇した装備ベースIDを図鑑へ登録する
+ * @param {object} state
+ * @param {string} baseId
+ */
+export function recordItemDiscovered(state, baseId) {
+  if (!state || !baseId) return;
+  const rec = ensureRecords(state);
+  if (!rec.discoveredItems.includes(baseId)) {
+    rec.discoveredItems.push(baseId);
+  }
+}
+
+/**
+ * 入手した素材IDを図鑑へ登録する
+ * @param {object} state
+ * @param {string} matId
+ */
+export function recordMaterialDiscovered(state, matId) {
+  if (!state || !matId) return;
+  const rec = ensureRecords(state);
+  if (!rec.discoveredMaterials.includes(matId)) {
+    rec.discoveredMaterials.push(matId);
+  }
+}
+
+/**
+ * 特別連鎖イベントの到達段階を記録する
+ * @param {object} state
+ * @param {string} chainId
+ * @param {number} stepNumber
+ */
+export function recordChainProgress(state, chainId, stepNumber) {
+  if (!state || !chainId) return;
+  const rec = ensureRecords(state);
+  const prev = Number(rec.discoveredChains[chainId]) || 0;
+  if (stepNumber > prev) {
+    rec.discoveredChains[chainId] = stepNumber;
+  }
+}
+
+/**
+ * はぐれモンスター遭遇記録を追加する
+ * @param {object} state
+ * @param {string} patternId
+ */
+export function recordStrayEncounter(state, patternId) {
+  if (!state || !patternId) return;
+  const rec = ensureRecords(state);
+  if (!rec.discoveredStrays.includes(patternId)) {
+    rec.discoveredStrays.push(patternId);
+  }
+}
+
+/**
+ * 数値カウンタ系の戦績を加算する
+ * @param {object} state
+ * @param {string} field
+ * @param {number} [amount=1]
+ */
+export function recordStatIncrement(state, field, amount = 1) {
+  if (!state || !field || !amount) return;
+  const rec = ensureRecords(state);
+  rec[field] = (Number(rec[field]) || 0) + amount;
+}
+
+/**
+ * 到達した最高強化値を更新する
+ * @param {object} state
+ * @param {number} enhanceLevel
+ */
+export function recordMaxEnhance(state, enhanceLevel) {
+  if (!state || typeof enhanceLevel !== "number") return;
+  const rec = ensureRecords(state);
+  if (enhanceLevel > (Number(rec.maxEnhanceReached) || 0)) {
+    rec.maxEnhanceReached = enhanceLevel;
   }
 }

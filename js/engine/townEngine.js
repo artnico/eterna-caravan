@@ -29,7 +29,10 @@ import {
   getAllMembers,
   isMemberOnExpedition,
   isRelicActive,
-  saveState
+  saveState,
+  recordItemDiscovered,
+  recordStatIncrement,
+  recordMaxEnhance
 } from "../state.js";
 import {
   getMasteryById,
@@ -407,6 +410,7 @@ export function enhanceEquipment(state, uid, steps, regionId, options = {}) {
     addRegionContrib(state, regionId, 2);
 
     const msg = `💥 オーバーチューン失敗！『${origName}』は砕け散り、${gainText} を入手した！`;
+    recordStatIncrement(state, "totalOvertuneBreaks", 1);
     appendBattleLog(state, msg, "warning");
     saveState(state);
     return { ok: true, broken: true, gainedShards, message: msg };
@@ -417,6 +421,11 @@ export function enhanceEquipment(state, uid, steps, regionId, options = {}) {
   item.enhanceLevel = plan.targetLevel;
   item.stats = plan.nextStats;
   item.sellPrice = computeEnhancedSellPrice(baseDef, item.rarity, item.enhanceLevel);
+  recordStatIncrement(state, "totalEnhances", plan.actualSteps);
+  recordMaxEnhance(state, item.enhanceLevel);
+  if (plan.isOvertune) {
+    recordStatIncrement(state, "totalOvertuneSuccess", 1);
+  }
 
   for (const char of state.party || []) {
     processActionTags(state, char, ["adventure:smith"], plan.actualSteps);
@@ -1015,6 +1024,7 @@ export function craftRecipe(state, recipeId) {
 
   if (recipe.outputType === "keyItem" && recipe.keyItem) {
     state.inventory.keyItems.push({ ...recipe.keyItem });
+    recordStatIncrement(state, "totalCrafts", 1);
     for (const char of state.party || []) {
       processActionTags(state, char, ["adventure:craft", "adventure:trade"], 1);
     }
@@ -1029,6 +1039,7 @@ export function craftRecipe(state, recipeId) {
     const qty = recipe.quantity || 1;
     state.inventory.materials[recipe.materialId] =
       (state.inventory.materials[recipe.materialId] || 0) + qty;
+    recordStatIncrement(state, "totalCrafts", 1);
     const mat = getMaterialById(recipe.materialId);
     for (const char of state.party || []) {
       processActionTags(state, char, ["adventure:craft", "adventure:trade"], 1);
@@ -1058,6 +1069,8 @@ export function craftRecipe(state, recipeId) {
   }
 
   state.inventory.equipment.push(created);
+  recordItemDiscovered(state, created.baseId);
+  recordStatIncrement(state, "totalCrafts", 1);
   state.unreadLootCount = (state.unreadLootCount || 0) + 1;
   for (const char of state.party || []) {
     processActionTags(state, char, ["adventure:craft", "adventure:trade"], 1);
@@ -1208,6 +1221,7 @@ export function sellMaterialAtMarket(state, materialId, quantity, regionId) {
   const earnedGold = market.unitPrice * sellQty;
   state.inventory.materials[materialId] = Math.max(0, owned - sellQty);
   state.gold += earnedGold;
+  recordStatIncrement(state, "totalGoldEarned", earnedGold);
 
   for (const char of state.party || []) {
     processActionTags(state, char, ["adventure:trade"], 1);
@@ -1309,6 +1323,7 @@ export function buyTownShopItem(state, shopItemId, regionId) {
       return { ok: false, message: "開封に失敗しました。" };
     }
     state.inventory.equipment.push(dropped);
+    recordItemDiscovered(state, dropped.baseId);
     state.unreadLootCount = (state.unreadLootCount || 0) + 1;
     const rLabel = RARITY_META[dropped.rarity]?.label || dropped.rarity;
     msg = `🎁 『${shopItem.name}』から ${rLabel}『${dropped.name}』が出た！`;
@@ -1328,6 +1343,7 @@ export function buyTownShopItem(state, shopItemId, regionId) {
       return { ok: false, message: "装備生成に失敗しました。" };
     }
     state.inventory.equipment.push(created);
+    recordItemDiscovered(state, created.baseId);
     state.unreadLootCount = (state.unreadLootCount || 0) + 1;
     const rLabel = RARITY_META[created.rarity]?.label || created.rarity;
     msg = `🛒 ${rLabel}『${created.name}』を購入した！`;

@@ -20,7 +20,15 @@ import {
   getSubWeaponType
 } from "../../data/items.js";
 import { getJobById } from "../../data/jobs.js";
-import { appendBattleLog, findMemberById, isMemberOnExpedition, saveState } from "../state.js";
+import {
+  appendBattleLog,
+  findMemberById,
+  isMemberOnExpedition,
+  saveState,
+  recordItemDiscovered,
+  recordMaterialDiscovered,
+  recordStatIncrement
+} from "../state.js";
 import { processActionTags } from "./growthEngine.js";
 
 /**
@@ -464,6 +472,7 @@ export function processBattleLoot(state, defeatedEnemies, spot, partyBonus) {
         const matDef = getMaterialById(matDrop.material_id);
         state.inventory.materials[matDrop.material_id] =
           (state.inventory.materials[matDrop.material_id] || 0) + 1;
+        recordMaterialDiscovered(state, matDrop.material_id);
         appendBattleLog(
           state,
           `素材【${matDef ? matDef.name : matDrop.material_id}】を手に入れた！`,
@@ -482,6 +491,7 @@ export function processBattleLoot(state, defeatedEnemies, spot, partyBonus) {
     if (Math.random() < protectChance) {
       state.inventory.materials.mat_protect_stone =
         (state.inventory.materials.mat_protect_stone || 0) + 1;
+      recordMaterialDiscovered(state, "mat_protect_stone");
       appendBattleLog(
         state,
         `🛡 希少アイテム【星護の保護石】を手に入れた！`,
@@ -497,9 +507,11 @@ export function processBattleLoot(state, defeatedEnemies, spot, partyBonus) {
         preferredDrops: enemy.preferred_drops || null
       });
       if (dropped) {
+        recordItemDiscovered(state, dropped.baseId);
         const rMeta = RARITY_META[dropped.rarity] || RARITY_META.common;
         if (autoSellOrder >= 0 && rMeta.order <= autoSellOrder) {
           state.gold += dropped.sellPrice;
+          recordStatIncrement(state, "totalGoldEarned", dropped.sellPrice);
           appendBattleLog(
             state,
             `[自動売却] ${rMeta.label}『${dropped.name}』を ${dropped.sellPrice} G で売却した`,
@@ -534,6 +546,7 @@ export function processBattleLoot(state, defeatedEnemies, spot, partyBonus) {
         });
         if (!uItem) continue;
         state.inventory.equipment.push(uItem);
+        recordItemDiscovered(state, uItem.baseId);
         state.unreadLootCount = (state.unreadLootCount || 0) + 1;
         droppedCount += 1;
         if (!Array.isArray(state.discoveredUniqueDrops)) {

@@ -23,7 +23,10 @@ import {
   getRequiredExp,
   isMemberOnExpedition,
   isTavernUnlocked,
-  saveState
+  saveState,
+  recordItemDiscovered,
+  recordMaterialDiscovered,
+  recordStatIncrement
 } from "../state.js";
 import { grantJobExp, processActionTags } from "./growthEngine.js";
 import { rollEquipmentDrop } from "./lootEngine.js";
@@ -601,6 +604,7 @@ export function claimExpeditionReward(state, expeditionId) {
   const gainedMaterialsList = [];
   for (const [mId, qty] of Object.entries(matGains)) {
     state.inventory.materials[mId] = (state.inventory.materials[mId] || 0) + qty;
+    recordMaterialDiscovered(state, mId);
     const matDef = getMaterialById(mId);
     gainedMaterialsList.push(`${matDef ? matDef.name : mId}×${qty}`);
   }
@@ -615,6 +619,7 @@ export function claimExpeditionReward(state, expeditionId) {
   if (course.protectStoneChance > 0 && Math.random() < course.protectStoneChance + maxLore * 0.005) {
     state.inventory.materials.mat_protect_stone =
       (state.inventory.materials.mat_protect_stone || 0) + 1;
+    recordMaterialDiscovered(state, "mat_protect_stone");
     gainedBonusItems.push("🛡星護の保護石×1");
   }
 
@@ -633,6 +638,7 @@ export function claimExpeditionReward(state, expeditionId) {
       guaranteeMinRarity: minRarity
     });
     if (!item) return;
+    recordItemDiscovered(state, item.baseId);
     const order = RARITY_META[item.rarity]?.order ?? 0;
     if (maxSellOrder >= 0 && !item.isUniqueDrop && order <= maxSellOrder) {
       const price = item.sellPrice || 5;
@@ -675,6 +681,8 @@ export function claimExpeditionReward(state, expeditionId) {
   }
 
   state.expeditions.splice(idx, 1);
+  recordStatIncrement(state, "totalExpeditionsClaimed", 1);
+  recordStatIncrement(state, "totalGoldEarned", gainedGold + autoSoldGold);
 
   const report = {
     spotName: spot ? spot.name : exp.spotId,
@@ -736,6 +744,8 @@ export function cancelExpedition(state, expeditionId) {
     bonusNote = `（道中で ${matDef ? matDef.name : mId}×1 を回収）`;
   }
   state.expeditions.splice(idx, 1);
+  recordStatIncrement(state, "totalExpeditionsClaimed", 1);
+  recordStatIncrement(state, "totalGoldEarned", gainedGold + autoSoldGold);
   const msg = `『${spot ? spot.name : exp.spotId}』の遠征隊を途中帰還させました${bonusNote}。`;
   appendBattleLog(state, msg, "system");
   saveState(state);

@@ -22,8 +22,9 @@ import {
   getInnatePassiveById,
   pickRandomScoutTrait
 } from "../../data/companions.js";
-import { getEnemyById } from "../../data/enemies.js";
+import { ENEMIES, getEnemyById } from "../../data/enemies.js";
 import {
+  BASE_ITEMS,
   EQUIP_SLOTS,
   RARITY_META,
   NON_ELEMENTAL_WEAPON_CONFIG,
@@ -1637,15 +1638,35 @@ export function renderWorldMapView(container, state, handlers = {}) {
     `;
   }).join("");
 
+  const enemyKills = state.records?.enemyKills || {};
+  const seenMonsters = ENEMIES.filter((e) => (Number(enemyKills[e.id]) || 0) > 0).length;
+  const uniqueList = BASE_ITEMS.filter((i) => i.unique_drop);
+  const discoveredUniques = new Set(state.discoveredUniqueDrops || []);
+  const gotUniques = uniqueList.filter((i) => discoveredUniques.has(i.id)).length;
+
   container.innerHTML = `
     <div class="stack-layout">
       <section class="card info-strip">
         <div>現在の階層構造：<strong>世界 ＞ リージョン ＞ スポット</strong></div>
         <div class="hint-text">国名をタップして開閉できます。隠しダンジョンを発見し、関所ボスを倒して新たな国を解放しよう！</div>
       </section>
+      <section class="card enc-shortcut-card">
+        <div>
+          <strong>📖 総合図鑑・冒険記録帳</strong>
+          <div class="hint-text" style="margin:2px 0 0;">魔物遭遇 ${seenMonsters}/${ENEMIES.length} ／ 固有収集 ${gotUniques}/${uniqueList.length}</div>
+        </div>
+        <button type="button" class="btn btn-small btn-primary" id="btn-map-open-encyclopedia">開く</button>
+      </section>
       ${regionBlocks}
     </div>
   `;
+
+  const openEncBtn = container.querySelector("#btn-map-open-encyclopedia");
+  if (openEncBtn) {
+    openEncBtn.addEventListener("click", () => {
+      handlers.onOpenEncyclopedia?.();
+    });
+  }
 
   for (const toggleBtn of container.querySelectorAll(".map-region-toggle")) {
     toggleBtn.addEventListener("click", () => {

@@ -61,7 +61,13 @@ import {
   isRelicActive,
   getActiveTickReductionMs,
   appendBattleLog,
-  saveState
+  saveState,
+  recordEnemyKill,
+  recordDamageDealt,
+  recordItemDiscovered,
+  recordChainProgress,
+  recordStrayEncounter,
+  recordStatIncrement
 } from "../state.js";
 import {
   processActionTags,
@@ -1044,6 +1050,7 @@ export class BattleEngine {
     if (!chain) return "";
     const { event, stepIndex, forceComplete } = chain;
     const step = event.steps[stepIndex];
+    recordChainProgress(this.state, event.id, stepIndex + 1);
     this.lastExploreWasSpecial = true;
     this.lastExploreSpecialTitle = `✨ 連鎖：${event.name}`;
     const party = this.state.party || [];
@@ -1136,6 +1143,7 @@ export class BattleEngine {
     this.pendingStray = null;
     if (!pending) return "";
     const { pattern } = pending;
+    recordStrayEncounter(this.state, pattern.id);
     this.lastExploreWasSpecial = true;
     this.lastExploreSpecialTitle = "✨ はぐれ魔物";
 
@@ -2270,11 +2278,13 @@ export class BattleEngine {
       let targetTotalDmg = Math.min(target.hp, result.damage);
       let rawSumDmg = result.damage;
       let actualHits = 1;
+      recordDamageDealt(this.state, result.damage, actor.name, skill.name, target.name);
       target.hp = Math.max(0, target.hp - result.damage);
 
       for (let h = 1; h < hitCount; h++) {
         if (target.hp <= 0) break;
         const extraHit = this._calculateDamage(actor, target, effectiveSkill, null);
+        recordDamageDealt(this.state, extraHit.damage, actor.name, skill.name, target.name);
         targetTotalDmg += Math.min(target.hp, extraHit.damage);
         rawSumDmg += extraHit.damage;
         target.hp = Math.max(0, target.hp - extraHit.damage);
@@ -2287,6 +2297,7 @@ export class BattleEngine {
       const hitLabel = hitCount > 1 ? `${actualHits}ヒット計 ` : "";
 
       if (reaction) {
+        recordStatIncrement(this.state, "totalReactions", 1);
         if (charModel) {
           processActionTags(this.state, charModel, ["action:reaction"], 1);
         }
@@ -2413,6 +2424,7 @@ export class BattleEngine {
       const followWasAlive = followTarget.hp > 0;
       const followSkill = { ...effectiveSkill, power_rate: (effectiveSkill.power_rate || 1.0) * 0.55 };
       const followRes = this._calculateDamage(actor, followTarget, followSkill, null);
+      recordDamageDealt(this.state, followRes.damage, actor.name, `${skill.name}(追撃)`, followTarget.name);
       totalDealtDmg += Math.min(followTarget.hp, followRes.damage);
       followTarget.hp = Math.max(0, followTarget.hp - followRes.damage);
       if (followWasAlive && followTarget.hp <= 0) {
@@ -3048,6 +3060,11 @@ export class BattleEngine {
 
     this.state.totalKills += this.enemies.length;
     this.state.gold += gainedGold;
+    recordStatIncrement(this.state, "totalBattlesWon", 1);
+    recordStatIncrement(this.state, "totalGoldEarned", gainedGold);
+    for (const e of this.enemies) {
+      recordEnemyKill(this.state, e);
+    }
 
     let totalDropBonus = (blessing.dropRatePct || 0) + townBonus.dropRatePct;
     let totalRareMatBonus = blessing.rareMaterialPct || 0;
@@ -3129,6 +3146,7 @@ export class BattleEngine {
           });
           if (bonusDrop) {
             this.state.inventory.equipment.push(bonusDrop);
+            recordItemDiscovered(this.state, bonusDrop.baseId);
             this.state.unreadLootCount = (this.state.unreadLootCount || 0) + 1;
             const rLabel = RARITY_META[bonusDrop.rarity]?.label || bonusDrop.rarity;
             appendBattleLog(
@@ -3251,6 +3269,7 @@ export class BattleEngine {
     this.activeTrialReward = null;
 
     const defeated = this.enemies.filter((e) => e.hp <= 0);
+    recordStatIncrement(this.state, "totalDefeats", 1);
     const avgEnemyLv =
       this.enemies.length > 0
         ? this.enemies.reduce((s, e) => s + (e.level || 1), 0) / this.enemies.length
@@ -3273,6 +3292,10 @@ export class BattleEngine {
       );
       this.state.totalKills += defeated.length;
       this.state.gold += partialGold;
+      recordStatIncrement(this.state, "totalGoldEarned", partialGold);
+      for (const e of defeated) {
+        recordEnemyKill(this.state, e);
+      }
 
       for (let i = 0; i < this.state.party.length; i++) {
         const char = this.state.party[i];

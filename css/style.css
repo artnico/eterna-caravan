@@ -2489,3 +2489,215 @@ body {
   background-color: rgba(82, 165, 245, 0.16);
   color: #8fd3ff;
 }
+
+/* 総合図鑑・冒険記録帳モーダル */
+.modal-sheet-tall {
+  max-height: 88dvh;
+  display: flex;
+  flex-direction: column;
+}
+
+.enc-tabs {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 5px;
+  margin-bottom: 8px;
+  flex: 0 0 auto;
+}
+
+.enc-body {
+  overflow-y: auto;
+  flex: 1 1 auto;
+  padding-right: 2px;
+}
+
+.enc-summary-bar {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 6px;
+  padding: 6px 8px;
+  margin-bottom: 8px;
+  border-radius: 7px;
+  border: 1px solid var(--border-color);
+  background-color: var(--bg-card-sub);
+  font-size: 11px;
+}
+
+.enc-filter-row {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin-bottom: 6px;
+}
+
+.enc-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.enc-monster-card {
+  padding: 7px 9px;
+  border-radius: 8px;
+  border: 1px solid var(--border-color);
+  background-color: var(--bg-card-sub);
+  font-size: 12px;
+}
+
+.enc-monster-card.enc-locked {
+  opacity: 0.72;
+}
+
+.enc-card-toggle {
+  width: 100%;
+  background: none;
+  border: none;
+  padding: 0;
+  color: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.enc-card-body {
+  margin-top: 6px;
+  padding-top: 6px;
+  border-top: 1px dashed rgba(154, 167, 189, 0.25);
+}
+
+.enc-badge-complete {
+  border-color: rgba(228, 184, 87, 0.65);
+  background-color: rgba(228, 184, 87, 0.16);
+  color: var(--accent-gold);
+}
+
+.enc-stat-strip {
+  padding: 4px 6px;
+  border-radius: 5px;
+  background-color: rgba(19, 24, 34, 0.6);
+  font-size: 11px;
+  color: var(--text-muted);
+  margin: 4px 0;
+}
+
+.enc-affinity-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin: 4px 0;
+}
+
+.enc-weak-chip,
+.enc-resist-chip {
+  padding: 1px 6px;
+  border-radius: 999px;
+  font-size: 10px;
+  font-weight: 700;
+}
+
+.enc-weak-chip {
+  background-color: rgba(240, 98, 107, 0.18);
+  border: 1px solid rgba(240, 98, 107, 0.55);
+  color: #ff9aa1;
+}
+
+.enc-resist-chip {
+  background-color: rgba(82, 165, 245, 0.16);
+  border: 1px solid rgba(82, 165, 245, 0.5);
+  color: #9dd0ff;
+}
+
+.enc-drop-box {
+  margin-top: 6px;
+  padding: 6px 8px;
+  border-radius: 6px;
+  border: 1px solid rgba(228, 184, 87, 0.35);
+  background-color: rgba(228, 184, 87, 0.06);
+  font-size: 11px;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.enc-drop-head {
+  font-weight: 700;
+  color: var(--accent-gold);
+  margin-bottom: 2px;
+}
+
+.enc-drop-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+}
+
+.enc-eff-rate {
+  color: var(--accent-green);
+  font-weight: 700;
+}
+
+.enc-got-mark {
+  color: var(--accent-green);
+  font-weight: 700;
+  margin-right: 2px;
+}
+
+.enc-skill-box {
+  margin-top: 5px;
+  padding: 4px 7px;
+  border-radius: 5px;
+  background-color: rgba(181, 137, 245, 0.1);
+  border: 1px solid rgba(181, 137, 245, 0.3);
+  font-size: 11px;
+}
+
+.enc-highlight-card {
+  text-align: center;
+  padding: 10px 12px;
+  margin-bottom: 10px;
+  border-radius: 9px;
+  border: 1px solid rgba(228, 184, 87, 0.6);
+  background: linear-gradient(180deg, rgba(228, 184, 87, 0.14) 0%, rgba(27, 34, 48, 0.9) 100%);
+}
+
+.enc-highlight-value {
+  font-size: 26px;
+  font-weight: 800;
+  color: var(--accent-gold);
+  line-height: 1.25;
+  margin: 2px 0;
+}
+
+.enc-record-grid {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 6px;
+}
+
+.enc-record-cell {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  padding: 7px 9px;
+  border-radius: 7px;
+  border: 1px solid var(--border-color);
+  background-color: var(--bg-card-sub);
+}
+
+.enc-record-label {
+  font-size: 10px;
+  color: var(--text-muted);
+}
+
+.enc-record-value {
+  font-size: 13px;
+  color: var(--text-main);
+}
+
+.enc-shortcut-card {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}

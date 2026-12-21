@@ -15,7 +15,10 @@ import {
 import {
   calculateCharacterStats,
   appendBattleLog,
-  saveState
+  saveState,
+  recordItemDiscovered,
+  recordMaterialDiscovered,
+  recordStatIncrement
 } from "../state.js";
 import { processActionTags } from "./growthEngine.js";
 import { createEquipmentInstance, rollEquipmentDrop } from "./lootEngine.js";
@@ -199,6 +202,7 @@ export class DungeonEngine {
     }
     this.state.inventory.materials[entry.materialId] =
       (this.state.inventory.materials[entry.materialId] || 0) + qty;
+    recordMaterialDiscovered(this.state, entry.materialId);
     const mat = getMaterialById(entry.materialId);
     return `💎${mat ? mat.name : entry.materialId}×${qty}`;
   }
@@ -388,6 +392,7 @@ export class DungeonEngine {
       const matId = matPool[Math.floor(Math.random() * matPool.length)];
       const qty = Math.random() < 0.35 ? 2 : 1;
       this.state.inventory.materials[matId] = (this.state.inventory.materials[matId] || 0) + qty;
+      recordMaterialDiscovered(this.state, matId);
       const mat = getMaterialById(matId);
       const foundParts = [`${mat ? mat.name : matId}×${qty}`];
 
@@ -796,6 +801,7 @@ export class DungeonEngine {
     }
     const firstTime = !(this.state.clearedDungeons || []).includes(spot.id);
     const contribGain = firstTime ? (isHidden ? 55 : 40) : isHidden ? 30 : 20;
+    recordStatIncrement(this.state, "totalDungeonsCleared", 1);
     if (this.region?.id) {
       addRegionContrib(this.state, this.region.id, contribGain);
       this._recordBonusNote(`地域貢献度：+${contribGain}`);
@@ -816,6 +822,7 @@ export class DungeonEngine {
         const crest = createEquipmentInstance(reward.crest_id, { rarity: "legendary" });
         if (crest) {
           this.state.inventory.equipment.push(crest);
+          recordItemDiscovered(this.state, crest.baseId);
           this.state.unreadLootCount = (this.state.unreadLootCount || 0) + 1;
           this.runSummary.gainedItems += 1;
         }

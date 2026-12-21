@@ -60,16 +60,20 @@ import { renderPartyView } from "./ui/partyView.js";
 import { renderJobView } from "./ui/jobView.js";
 import { renderTownView, renderWorldMapView, setTownSubTab } from "./ui/townView.js";
 import { renderSettingsModal } from "./ui/settingsView.js";
+import { renderEncyclopediaModal } from "./ui/encyclopediaView.js";
 
 let state = loadState();
 let activeTab = "explore";
 let settingsOpen = false;
+let encyclopediaOpen = false;
 
 const topLocationEl = document.getElementById("top-location");
 const topHeroLvEl = document.getElementById("top-hero-lv");
 const topGoldEl = document.getElementById("top-gold");
 const openSettingsBtnEl = document.getElementById("btn-open-settings");
+const openEncyclopediaBtnEl = document.getElementById("btn-open-encyclopedia");
 const settingsModalEl = document.getElementById("settings-modal");
+const encyclopediaModalEl = document.getElementById("encyclopedia-modal");
 const lootBadgeEl = document.getElementById("nav-loot-badge");
 const townBadgeEl = document.getElementById("nav-town-badge");
 
@@ -376,6 +380,9 @@ const mapHandlers = {
       dungeonEngine.enterDungeon(regionId, spotId);
     }
     switchTab("explore");
+  },
+  onOpenEncyclopedia: () => {
+    openEncyclopedia();
   }
 };
 
@@ -658,6 +665,28 @@ function refreshSettingsModal() {
   renderSettingsModal(settingsModalEl, state, battleEngine.getSnapshot(), settingsHandlers);
 }
 
+function openEncyclopedia() {
+  encyclopediaOpen = true;
+  if (encyclopediaModalEl) {
+    encyclopediaModalEl.hidden = false;
+    refreshEncyclopediaModal();
+  }
+}
+
+function closeEncyclopedia() {
+  encyclopediaOpen = false;
+  if (encyclopediaModalEl) {
+    encyclopediaModalEl.hidden = true;
+  }
+}
+
+function refreshEncyclopediaModal() {
+  if (!encyclopediaOpen || !encyclopediaModalEl) return;
+  renderEncyclopediaModal(encyclopediaModalEl, state, {
+    onClose: closeEncyclopedia
+  });
+}
+
 /**
  * 上部ステータスバーと未読ドロップバッジを最新化する
  */
@@ -744,11 +773,25 @@ openSettingsBtnEl.addEventListener("click", () => {
   openSettings();
 });
 
+if (openEncyclopediaBtnEl) {
+  openEncyclopediaBtnEl.addEventListener("click", () => {
+    openEncyclopedia();
+  });
+}
+
 settingsModalEl.addEventListener("click", (event) => {
   if (event.target === settingsModalEl) {
     closeSettings();
   }
 });
+
+if (encyclopediaModalEl) {
+  encyclopediaModalEl.addEventListener("click", (event) => {
+    if (event.target === encyclopediaModalEl) {
+      closeEncyclopedia();
+    }
+  });
+}
 
 window.addEventListener("beforeunload", () => {
   saveState(state);
