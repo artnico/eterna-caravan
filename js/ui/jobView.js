@@ -29,7 +29,7 @@ import {
 } from "../engine/growthEngine.js";
 
 let activeMemberId = null;
-let currentJobTierFilter = "all";
+let currentJobTierFilter = "1";
 let currentMasteryCategory = "combat";
 let lastJobFeedback = "";
 let currentJobDetailsExpanded = false;
@@ -37,10 +37,10 @@ let jobTreeExpanded = false;
 let reactionsExpanded = false;
 
 const JOB_TIER_TABS = [
-  { id: "all", label: "すべて" },
   { id: "1", label: "Tier 1 (基本)" },
   { id: "2", label: "Tier 2 (上位)" },
-  { id: "3", label: "Tier 3 (複合)" }
+  { id: "3", label: "Tier 3 (複合)" },
+  { id: "4", label: "Tier 4 (極致)" }
 ];
 
 const MASTERY_TABS = [
@@ -316,10 +316,7 @@ export function renderJobView(container, state, handlers = {}) {
     (j) => selectedChar.jobId === j.id || getJobUnlockStatus(selectedChar, j).unlocked
   ).length;
 
-  const filteredJobs =
-    currentJobTierFilter === "all"
-      ? JOBS
-      : JOBS.filter((j) => String(j.tier) === currentJobTierFilter);
+  const filteredJobs = JOBS.filter((j) => String(j.tier) === currentJobTierFilter);
 
   const jobTierButtons = JOB_TIER_TABS.map(
     (tab) => `
@@ -333,49 +330,62 @@ export function renderJobView(container, state, handlers = {}) {
     `
   ).join("");
 
-  const jobTreeCards = filteredJobs.map((jobDef) => {
-    const isCurrent = selectedChar.jobId === jobDef.id;
-    const jobProg = selectedChar.jobLevels?.[jobDef.id] || { level: 0, exp: 0 };
-    const status = getJobUnlockStatus(selectedChar, jobDef);
+  const jobTreeCards =
+    filteredJobs.length > 0
+      ? filteredJobs
+          .map((jobDef) => {
+            const isCurrent = selectedChar.jobId === jobDef.id;
+            const jobProg = selectedChar.jobLevels?.[jobDef.id] || { level: 0, exp: 0 };
+            const status = getJobUnlockStatus(selectedChar, jobDef);
 
-    const reqHtml =
-      status.requirements.length > 0
-        ? `<div class="req-list">${status.requirements
-            .map(
-              (r) =>
-                `<span class="req-chip ${r.met ? "req-met" : ""}">${r.label} (${r.current}/${r.target})</span>`
-            )
-            .join("")}</div>`
-        : "";
+            const reqHtml =
+              status.requirements.length > 0
+                ? `<div class="req-list">${status.requirements
+                    .map(
+                      (r) =>
+                        `<span class="req-chip ${r.met ? "req-met" : ""}">${r.label} (${r.current}/${r.target})</span>`
+                    )
+                    .join("")}</div>`
+                : "";
 
-    let actionHtml = "";
-    if (isCurrent) {
-      actionHtml = `<span class="badge">現在のジョブ</span>`;
-    } else if (isOnExpedition) {
-      actionHtml = `<span class="badge badge-paused">遠征中</span>`;
-    } else if (status.unlocked) {
-      actionHtml = `<button type="button" class="btn btn-small btn-primary btn-change-job" data-job-id="${jobDef.id}">転職する</button>`;
-    } else {
-      actionHtml = `<span class="badge badge-paused">未解放</span>`;
-    }
+            let actionHtml = "";
+            if (isCurrent) {
+              actionHtml = `<span class="badge">現在のジョブ</span>`;
+            } else if (isOnExpedition) {
+              actionHtml = `<span class="badge badge-paused">遠征中</span>`;
+            } else if (status.unlocked) {
+              actionHtml = `<button type="button" class="btn btn-small btn-primary btn-change-job" data-job-id="${jobDef.id}">転職する</button>`;
+            } else {
+              actionHtml = `<span class="badge badge-paused">未解放</span>`;
+            }
 
-    return `
-      <div class="job-tree-card ${isCurrent ? "job-tree-current" : ""} ${
-        !status.unlocked ? "job-tree-locked" : ""
-      }">
-        <div class="job-tree-top">
-          <div>
-            <strong>${jobDef.name}</strong>
-            <span class="badge badge-subtle">Tier ${jobDef.tier}</span>
-            <span class="hint-text">ジョブLv.${jobProg.level}</span>
+            return `
+              <div class="job-tree-card ${isCurrent ? "job-tree-current" : ""} ${
+                !status.unlocked ? "job-tree-locked" : ""
+              }">
+                <div class="job-tree-top">
+                  <div>
+                    <strong>${jobDef.name}</strong>
+                    <span class="badge badge-subtle">Tier ${jobDef.tier}</span>
+                    <span class="hint-text">ジョブLv.${jobProg.level}</span>
+                  </div>
+                  ${actionHtml}
+                </div>
+                <p class="skill-desc">${jobDef.role} — ${jobDef.description}</p>
+                ${reqHtml}
+              </div>
+            `;
+          })
+          .join("")
+      : `
+        <div class="job-tree-card job-tree-locked">
+          <div class="job-tree-top">
+            <strong>🔒 Tier 4（極致職）— 今後追加予定</strong>
+            <span class="badge badge-paused">Coming Soon</span>
           </div>
-          ${actionHtml}
+          <p class="skill-desc">複合職（Tier 3）・上位熟練度・極秘境踏破の先に解放される伝説の極致ジョブ群です。今後のアップデートで追加予定です！</p>
         </div>
-        <p class="skill-desc">${jobDef.role} — ${jobDef.description}</p>
-        ${reqHtml}
-      </div>
-    `;
-  }).join("");
+      `;
 
   const isCharMasteryUnlocked = (m) =>
     selectedChar.masteries?.[m.id]?.rank >= 1 || isMasteryUnlocked(selectedChar, m);
