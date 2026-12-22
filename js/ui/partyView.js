@@ -175,6 +175,7 @@ function renderStatBreakdown(statKey, stats) {
   const pctDetails = [];
   if (info.equipPct) pctDetails.push(`装備OP +${info.equipPct}%`);
   if (info.passivePct) pctDetails.push(`パッシブ +${info.passivePct}%`);
+  if (info.jobMasterPct) pctDetails.push(`ジョブMASTER +${info.jobMasterPct}%`);
   const pctDetailStr = pctDetails.length > 0 ? ` (${pctDetails.join(" / ")})` : "";
 
   const pctFactor = (1 + info.totalPct / 100).toFixed(2);
@@ -237,7 +238,7 @@ function renderStatBreakdown(statKey, stats) {
           <strong>×${info.jobMult.toFixed(2)}</strong>
         </div>
         <div class="breakdown-row">
-          <span>％補正（装備OP・パッシブ）</span>
+          <span>％補正（装備OP・パッシブ・MASTER）</span>
           <strong>+${info.totalPct}%${pctDetailStr}</strong>
         </div>
       </div>

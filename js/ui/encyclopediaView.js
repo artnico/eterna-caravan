@@ -19,7 +19,7 @@ import {
   buildUniqueDropSourceIndex,
   computePartyDropRates
 } from "../../data/encyclopedia.js";
-import { hasKeyItem } from "../state.js";
+import { getAllMembers, getCharacterMasteredJobs, hasKeyItem } from "../state.js";
 
 let activeEncTab = "monsters"; // monsters | items | events | records
 let activeMonsterRegion = "all"; // all | arcadia..aeterna | rare_special
@@ -461,6 +461,10 @@ function renderRecordsTab(state) {
   const unlockedRegions = (state.unlockedRegions || ["arcadia"]).length;
   const unlockedSpots = (state.unlockedSpots || []).length;
   const discoveredMats = (rec.discoveredMaterials || []).length;
+  const totalMasteredJobs = getAllMembers(state).reduce(
+    (sum, char) => sum + getCharacterMasteredJobs(char).length,
+    0
+  );
 
   const statItems = [
     { label: "勝利戦闘数", value: `${(rec.totalBattlesWon || 0).toLocaleString()} 戦` },
@@ -478,7 +482,8 @@ function renderRecordsTab(state) {
     { label: "鍛冶強化回数", value: `${(rec.totalEnhances || 0).toLocaleString()} 回` },
     { label: "最高強化値", value: `+${rec.maxEnhanceReached || 0}` },
     { label: "OT成功 / 破損", value: `${rec.totalOvertuneSuccess || 0} / ${rec.totalOvertuneBreaks || 0}` },
-    { label: "クラフト回数", value: `${(rec.totalCrafts || 0).toLocaleString()} 回` }
+    { label: "クラフト回数", value: `${(rec.totalCrafts || 0).toLocaleString()} 回` },
+    { label: "延べジョブMASTER", value: `${totalMasteredJobs} 職` }
   ];
 
   return `

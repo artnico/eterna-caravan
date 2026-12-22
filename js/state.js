@@ -2,7 +2,15 @@
  * ゲーム状態の初期化・localStorage保存/読込・ステータス計算モジュール
  */
 
-import { getJobById, getJobLearnedSkillIds } from "../data/jobs.js";
+import {
+  JOBS,
+  JOB_MASTER_BOOSTS,
+  getJobById,
+  getJobLearnedSkillIds,
+  getJobMasterLevel,
+  getJobMasterBp,
+  getJobMasterBoostById
+} from "../data/jobs.js";
 import { getMasteryById, computeMasteryPassiveValue } from "../data/masteries.js";
 import { getSkillById, SKILL_GROWTH_CONFIG } from "../data/skills.js";
 import {
@@ -182,6 +190,7 @@ export function createInitialState() {
         jobSkillLoadouts: {},
         inheritedSkills: [null, null],
         skillProgress: {},
+        masterBoosts: {},
         baseStats: {
           HP: 80,
           MP: 20,
@@ -359,7 +368,11 @@ function migrateState(state) {
     };
 
     const rawInherited = Array.isArray(char.inheritedSkills) ? char.inheritedSkills : [];
-    const inheritedSkills = [rawInherited[0] || null, rawInherited[1] || null];
+    const inheritedSkills = [
+      rawInherited[0] || null,
+      rawInherited[1] || null,
+      ...(rawInherited.length > 2 ? [rawInherited[2] || null] : [])
+    ];
     const namedDefaults = NAMED_META_DEFAULTS[char.id] || null;
     const isNamed = namedDefaults ? true : Boolean(char.isNamed);
     let innatePassiveId = char.innatePassiveId || namedDefaults?.innatePassiveId || null;
@@ -383,6 +396,7 @@ function migrateState(state) {
       jobSkillLoadouts: char.jobSkillLoadouts ? { ...char.jobSkillLoadouts } : {},
       inheritedSkills,
       skillProgress: char.skillProgress ? { ...char.skillProgress } : {},
+      masterBoosts: char.masterBoosts ? { ...char.masterBoosts } : {},
       baseStats,
       levelGrowth,
       masteries: { ...(char.masteries || {}) },
@@ -665,13 +679,121 @@ export function getCharacterJobSkillLoadout(character, jobId = character?.jobId)
 }
 
 /**
- * キャラの継承スキル2枠配列（長さ2）を返す
+ * 指定ジョブをMASTERしているか判定する（段階式Lv到達）
+ * @param {object} character
+ * @param {object} jobDef
+ * @returns {boolean}
+ */
+export function isJobMastered(character, jobDef) {
+  if (!character || !jobDef) return false;
+  const lv = character.jobLevels?.[jobDef.id]?.level || 0;
+  return lv >= getJobMasterLevel(jobDef.tier);
+}
+
+/**
+ * キャラがMASTER達成済みのジョブ定義一覧を返す
+ * @param {object} character
+ * @returns {Array<object>}
+ */
+export function getCharacterMasteredJobs(character) {
+  if (!character) return [];
+  return JOBS.filter((j) => isJobMastered(character, j));
+}
+
+/**
+ * キャラの指定BP振り分けランクを返す
+ * @param {object} character
+ * @param {string} boostId
+ * @returns {number}
+ */
+export function getCharacterMasterBoostRank(character, boostId) {
+  const def = getJobMasterBoostById(boostId);
+  if (!def || !character) return 0;
+  const raw = Math.max(0, Math.floor(Number(character.masterBoosts?.[boostId]) || 0));
+  return Math.min(def.maxRank, raw);
+}
+
+/**
+ * キャラのBP獲得・消費・残り合計を算出する
+ * @param {object} character
+ * @returns {{ totalBp: number, spentBp: number, availableBp: number, masteredCount: number }}
+ */
+export function getCharacterBpSummary(character) {
+  const masteredJobs = getCharacterMasteredJobs(character);
+  const totalBp = masteredJobs.reduce((sum, j) => sum + getJobMasterBp(j.tier), 0);
+  let spentBp = 0;
+  for (const def of JOB_MASTER_BOOSTS) {
+    const rank = getCharacterMasterBoostRank(character, def.id);
+    spentBp += rank * (def.costPerRank || 1);
+  }
+  return {
+    totalBp,
+    spentBp,
+    availableBp: Math.max(0, totalBp - spentBp),
+    masteredCount: masteredJobs.length
+  };
+}
+
+/**
+ * キャラの継承スキル枠数を返す（基礎2枠＋BP『継承枠拡張』で3枠）
+ * @param {object} character
+ * @returns {number}
+ */
+export function getCharacterInheritSlotCount(character) {
+  return 2 + (getCharacterMasterBoostRank(character, "boost_inherit_slot") >= 1 ? 1 : 0);
+}
+
+/**
+ * キャラの継承スキル成長反映率を返す（基礎50%＋BP『秘伝継承』で最大100%）
+ * @param {object} character
+ * @returns {number}
+ */
+export function getCharacterInheritedGrowthScale(character) {
+  const base = SKILL_GROWTH_CONFIG.inheritedGrowthScale || 0.5;
+  const bonus = getCharacterMasterBoostRank(character, "boost_inherit_scale") * 0.05;
+  return Math.min(1.0, Number((base + bonus).toFixed(2)));
+}
+
+/**
+ * キャラのジョブEXP獲得倍率（BP『ジョブ熟達』）
+ * @param {object} character
+ * @returns {number}
+ */
+export function getCharacterJobExpMult(character) {
+  return 1 + getCharacterMasterBoostRank(character, "boost_job_exp") * 0.08;
+}
+
+/**
+ * キャラのスキル使い込みEXP追加+1確率（%、BP『技の極み』）
+ * @param {object} character
+ * @returns {number}
+ */
+export function getCharacterSkillExpBonusPct(character) {
+  return getCharacterMasterBoostRank(character, "boost_skill_exp") * 10;
+}
+
+/**
+ * キャラの熟練度EXP追加+1確率（%、BP『研鑽の道』）
+ * @param {object} character
+ * @returns {number}
+ */
+export function getCharacterMasteryExpBonusPct(character) {
+  return getCharacterMasterBoostRank(character, "boost_mastery_exp") * 8;
+}
+
+/**
+ * キャラの継承スキル配列（2枠またはBP拡張で3枠）を返す
  * @param {object} character
  * @returns {Array<string|null>}
  */
 export function getCharacterInheritedSkills(character) {
+  const slotCount = getCharacterInheritSlotCount(character);
   const raw = Array.isArray(character?.inheritedSkills) ? character.inheritedSkills : [];
-  return [raw[0] || null, raw[1] || null];
+  const res = [];
+  for (let i = 0; i < slotCount; i++) {
+    res.push(raw[i] || null);
+  }
+  return res;
 }
 
 /**
@@ -702,7 +824,7 @@ export function getCharacterActivePassiveSpecs(character) {
       skill,
       source: "inherited",
       level,
-      growthScale: SKILL_GROWTH_CONFIG.inheritedGrowthScale
+      growthScale: getCharacterInheritedGrowthScale(character)
     });
   }
 
@@ -737,7 +859,7 @@ export function getCharacterCombatSkillEntries(character) {
       skillId,
       source: "inherited",
       level: getSkillLevelInfo(character, skillId).level,
-      growthScale: SKILL_GROWTH_CONFIG.inheritedGrowthScale
+      growthScale: getCharacterInheritedGrowthScale(character)
     });
   }
 
@@ -801,6 +923,7 @@ export function calculateCharacterStats(character) {
   const equipSources = {};
   const equipPctMap = {};
   const passivePctMap = {};
+  const masterJobPctMap = {};
   for (const key of STAT_KEYS) {
     masteryBonus[key] = 0;
     masterySources[key] = [];
@@ -808,6 +931,7 @@ export function calculateCharacterStats(character) {
     equipSources[key] = [];
     equipPctMap[key] = 0;
     passivePctMap[key] = 0;
+    masterJobPctMap[key] = 0;
   }
 
   const mods = {
@@ -956,6 +1080,33 @@ export function calculateCharacterStats(character) {
     }
   }
 
+  // ジョブMASTER永続ボーナス＆BPステータス/トレハン系
+  const masteredJobs = getCharacterMasteredJobs(character);
+  for (const mJob of masteredJobs) {
+    const mb = mJob.master_bonus;
+    if (!mb) continue;
+    for (const [statKey, pct] of Object.entries(mb.stat_pct_bonus || {})) {
+      if (pctBonus[statKey] !== undefined) {
+        pctBonus[statKey] += pct;
+        masterJobPctMap[statKey] += Math.round(pct * 1000) / 10;
+      }
+    }
+    for (const [mKey, mVal] of Object.entries(mb.modifiers || {})) {
+      if (mods[mKey] !== undefined) {
+        mods[mKey] += Number(mVal) || 0;
+      }
+    }
+  }
+  const bpCharExpRank = getCharacterMasterBoostRank(character, "boost_char_exp");
+  if (bpCharExpRank > 0) {
+    mods.exp_gain_pct += bpCharExpRank * 5;
+  }
+  const bpTreasureRank = getCharacterMasterBoostRank(character, "boost_treasure_luck");
+  if (bpTreasureRank > 0) {
+    mods.drop_rate_pct += bpTreasureRank * 2;
+    mods.rarity_up_pct += bpTreasureRank * 4;
+  }
+
   // 4. 最終ステータス算出＆内訳記録
   const finalStats = {};
   const breakdown = {};
@@ -979,7 +1130,8 @@ export function calculateCharacterStats(character) {
       jobMult: mult,
       equipPct: Math.round(equipPctMap[key] * 10) / 10,
       passivePct: Math.round(passivePctMap[key] * 10) / 10,
-      totalPct: Math.round((equipPctMap[key] + passivePctMap[key]) * 10) / 10,
+      jobMasterPct: Math.round(masterJobPctMap[key] * 10) / 10,
+      totalPct: Math.round((equipPctMap[key] + passivePctMap[key] + masterJobPctMap[key]) * 10) / 10,
       final: finalStats[key]
     };
   }
@@ -1024,8 +1176,9 @@ export function calculateCharacterStats(character) {
   finalStats.counterPct = Math.min(60, Math.round(mods.counter_pct || 0));
   finalStats.bossDmgPct = Math.round(mods.boss_dmg_pct || 0);
   finalStats.healPowerPct = Math.round(mods.heal_power_pct || 0);
-  finalStats.expGainPct = Math.min(100, Math.round(mods.exp_gain_pct || 0));
+  finalStats.expGainPct = Math.min(150, Math.round(mods.exp_gain_pct || 0));
   finalStats.goldGainPct = Math.min(100, Math.round(mods.gold_gain_pct || 0));
+  finalStats.masteredJobCount = masteredJobs.length;
   finalStats.defendMpBonus = Math.floor(masteryPassives.defend_mp_flat || 0);
   finalStats.defeatExpPct = Math.round(masteryPassives.defeat_exp_pct || 0);
   finalStats.lowHpDmgCutPct = Math.min(30, Math.round(masteryPassives.low_hp_dmg_cut_pct || 0));

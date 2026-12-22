@@ -2,7 +2,14 @@
  * ジョブ・熟練度タブのUIビュー（メンバー切替・ジョブツリー・転職・熟練度3サブタブ）
  */
 
-import { JOBS, getJobById, getJobLearnedSkillIds } from "../../data/jobs.js";
+import {
+  JOBS,
+  JOB_MASTER_BOOSTS,
+  getJobById,
+  getJobLearnedSkillIds,
+  getJobMasterLevel,
+  getJobMasterBp
+} from "../../data/jobs.js";
 import {
   MASTERIES,
   MASTERY_PASSIVE_META,
@@ -14,6 +21,12 @@ import {
   getAllMembers,
   getCharacterJobSkillLoadout,
   getCharacterInheritedSkills,
+  getCharacterInheritSlotCount,
+  getCharacterInheritedGrowthScale,
+  getCharacterMasteredJobs,
+  getCharacterMasterBoostRank,
+  getCharacterBpSummary,
+  isJobMastered,
   getEquippedSkillIds,
   getMemberExpedition,
   getSkillLevelInfo,
@@ -33,6 +46,7 @@ let currentJobTierFilter = "1";
 let currentMasteryCategory = "combat";
 let lastJobFeedback = "";
 let currentJobDetailsExpanded = false;
+let jobMasterExpanded = false;
 let jobTreeExpanded = false;
 let reactionsExpanded = false;
 
@@ -214,6 +228,9 @@ export function renderJobView(container, state, handlers = {}) {
       : "";
 
   const inheritedSlots = getCharacterInheritedSkills(selectedChar);
+  const inheritSlotCount = getCharacterInheritSlotCount(selectedChar);
+  const inheritGrowthScale = getCharacterInheritedGrowthScale(selectedChar);
+  const inheritGrowthPct = Math.round(inheritGrowthScale * 100);
   const inheritableList = getInheritableSkills(selectedChar).filter(
     (e) => !jobLoadout.includes(e.skillId)
   );
@@ -221,7 +238,7 @@ export function renderJobView(container, state, handlers = {}) {
     .map((skillId, idx) => {
       const skill = skillId ? getSkillById(skillId) : null;
       const lvInfo = skill ? getSkillLevelInfo(selectedChar, skillId) : null;
-      const growthScale = SKILL_GROWTH_CONFIG.inheritedGrowthScale;
+      const growthScale = inheritGrowthScale;
       const mpRed =
         skill && skill.type !== "passive" ? getSkillMpReduction(lvInfo.level, growthScale) : 0;
       const typeLabel = !skill
@@ -254,7 +271,7 @@ export function renderJobView(container, state, handlers = {}) {
             <span class="collapsible-header-meta">
               ${
                 skill
-                  ? `<span class="badge skill-inherit-badge">Lv.${lvInfo.level} 継承50%</span>`
+                  ? `<span class="badge skill-inherit-badge">Lv.${lvInfo.level} 継承${inheritGrowthPct}%</span>`
                   : ""
               }
               <span class="badge badge-subtle">${typeLabel}</span>
@@ -268,7 +285,7 @@ export function renderJobView(container, state, handlers = {}) {
 
   const inheritHintHtml =
     inheritableList.length === 0 && inheritedSlots.every((id) => !id)
-      ? `<p class="hint-text" style="margin:4px 0 0;">他ジョブを Lv.${SKILL_GROWTH_CONFIG.inheritMinJobLevel} 以上に育てると、習得済みスキルを最大2枠まで継承できます（成長効果50%反映）。</p>`
+      ? `<p class="hint-text" style="margin:4px 0 0;">他ジョブを Lv.${SKILL_GROWTH_CONFIG.inheritMinJobLevel} 以上に育てると、習得済みスキルを継承できます（現在の枠数${inheritSlotCount}／成長効果${inheritGrowthPct}%反映）。</p>`
       : "";
 
   const uniqueSkillSourceMap = new Map();
@@ -359,6 +376,9 @@ export function renderJobView(container, state, handlers = {}) {
               actionHtml = `<span class="badge badge-paused">未解放</span>`;
             }
 
+            const isMaster = isJobMastered(selectedChar, jobDef);
+            const masterLv = getJobMasterLevel(jobDef.tier);
+            const masterBp = getJobMasterBp(jobDef.tier);
             return `
               <div class="job-tree-card ${isCurrent ? "job-tree-current" : ""} ${
                 !status.unlocked ? "job-tree-locked" : ""
@@ -367,11 +387,13 @@ export function renderJobView(container, state, handlers = {}) {
                   <div>
                     <strong>${jobDef.name}</strong>
                     <span class="badge badge-subtle">Tier ${jobDef.tier}</span>
+                    ${isMaster ? `<span class="badge badge-master">👑 MASTER</span>` : `<span class="badge badge-subtle">MASTER Lv.${masterLv} (+${masterBp}BP)</span>`}
                     <span class="hint-text">ジョブLv.${jobProg.level}</span>
                   </div>
                   ${actionHtml}
                 </div>
                 <p class="skill-desc">${jobDef.role} — ${jobDef.description}</p>
+                ${jobDef.master_bonus?.summary ? `<div class="master-bonus-line">👑 MASTER永続：${jobDef.master_bonus.summary}</div>` : ""}
                 ${reqHtml}
               </div>
             `;
@@ -464,6 +486,45 @@ export function renderJobView(container, state, handlers = {}) {
     `;
   }).join("");
 
+  const currentMasterLv = getJobMasterLevel(currentJob.tier);
+  const currentMasterBp = getJobMasterBp(currentJob.tier);
+  const isCurrentMaster = isJobMastered(selectedChar, currentJob);
+  const masteredJobs = getCharacterMasteredJobs(selectedChar);
+  const bpInfo = getCharacterBpSummary(selectedChar);
+
+  const bpBoostRowsHtml = JOB_MASTER_BOOSTS.map((def) => {
+    const rank = getCharacterMasterBoostRank(selectedChar, def.id);
+    const cost = def.costPerRank || 1;
+    const canAdd = !isOnExpedition && rank < def.maxRank && bpInfo.availableBp >= cost;
+    const canSub = !isOnExpedition && rank > 0;
+    return `
+      <div class="bp-boost-row">
+        <div class="bp-boost-info">
+          <div class="relic-title-line">
+            <strong>${def.name}</strong>
+            <span class="badge ${rank > 0 ? "badge-master" : "badge-subtle"}">R.${rank}/${def.maxRank}</span>
+            <span class="hint-text" style="margin:0;">(${cost}BP)</span>
+          </div>
+          <div class="hint-text" style="margin:2px 0 0;">${def.description}</div>
+        </div>
+        <div class="bp-boost-controls">
+          <button type="button" class="btn btn-mini btn-bp-adjust" data-boost-id="${def.id}" data-delta="-1" ${canSub ? "" : "disabled"}>−</button>
+          <button type="button" class="btn btn-mini btn-primary btn-bp-adjust" data-boost-id="${def.id}" data-delta="1" ${canAdd ? "" : "disabled"}>＋</button>
+        </div>
+      </div>
+    `;
+  }).join("");
+
+  const masteredChipsHtml =
+    masteredJobs.length > 0
+      ? masteredJobs
+          .map(
+            (mj) =>
+              `<span class="chip">👑 ${mj.name}（${mj.master_bonus?.summary || ""}）</span>`
+          )
+          .join("")
+      : `<p class="hint-text" style="margin:2px 0 0;">まだMASTER達成ジョブがありません（基本Lv.20 / 上位Lv.25 / 複合Lv.30で達成＆BP獲得！到達後もLv上限なしで伸び続けます）。</p>`;
+
   container.innerHTML = `
     <div class="stack-layout">
       ${memberTabsHtml}
@@ -485,13 +546,13 @@ export function renderJobView(container, state, handlers = {}) {
         >
           <h2>現在のジョブ：${currentJob.name}（Lv.${currentJobProg.level}）</h2>
           <span class="collapsible-header-meta">
-            <span class="badge">Tier ${currentJob.tier}</span>
+            ${isCurrentMaster ? `<span class="badge badge-master">👑 MASTER</span>` : `<span class="badge">Tier ${currentJob.tier}</span>`}
             <span class="collapsible-caret">${currentJobDetailsExpanded ? "▴ 閉じる" : "▾ 詳細"}</span>
           </span>
         </button>
         <div class="bar-wrap" style="margin-top:8px;">
           <div class="bar-label">
-            <span>ジョブEXP</span>
+            <span>ジョブEXP${isCurrentMaster ? "（MASTER後も成長継続）" : `（MASTERまで Lv.${currentJobProg.level}/${currentMasterLv}・+${currentMasterBp}BP）`}</span>
             <span>${currentJobProg.exp} / ${reqJobExp} (${jobExpPct}%)</span>
           </div>
           <div class="bar-track"><div class="bar-fill bar-ct" style="width:${jobExpPct}%"></div></div>
@@ -504,11 +565,35 @@ export function renderJobView(container, state, handlers = {}) {
           <div class="skills-list">${skillRows}</div>
           ${learnablePreviewHtml}
 
-          <h3 class="sub-heading">継承スキル（2枠・成長反映50%）</h3>
+          <h3 class="sub-heading">継承スキル（${inheritSlotCount}枠・成長反映${inheritGrowthPct}%）</h3>
           <div class="skills-list">${inheritRows}</div>
           ${inheritHintHtml}
 
           ${uniqueSkillHtml}
+        </div>
+      </section>
+
+      <section class="card">
+        <button
+          type="button"
+          class="collapsible-header-btn"
+          id="btn-toggle-job-master"
+          aria-expanded="${jobMasterExpanded}"
+        >
+          <h2>👑 ジョブMASTER＆BP振り分け（${selectedChar.name}）</h2>
+          <span class="collapsible-header-meta">
+            ${bpInfo.availableBp > 0 ? `<span class="badge badge-master">未振分 ${bpInfo.availableBp} BP!</span>` : `<span class="badge badge-subtle">MASTER ${bpInfo.masteredCount}/${JOBS.length}</span>`}
+            <span class="collapsible-caret">${jobMasterExpanded ? "▴ 閉じる" : "▾ 開く"}</span>
+          </span>
+        </button>
+        <div class="collapsible-body" ${jobMasterExpanded ? "" : "hidden"}>
+          <div class="section-header-row" style="margin:6px 0;">
+            <span class="hint-text" style="margin:0;">残りBP：<strong>${bpInfo.availableBp}</strong> / 累計獲得：<strong>${bpInfo.totalBp} BP</strong></span>
+            <button type="button" class="btn btn-mini" id="btn-reset-bp" ${isOnExpedition || bpInfo.spentBp === 0 ? "disabled" : ""}>振り直し（無料）</button>
+          </div>
+          <div class="mastery-list">${bpBoostRowsHtml}</div>
+          <h3 class="sub-heading" style="margin-top:10px;">達成済みジョブMASTER（${masteredJobs.length}/${JOBS.length}）</h3>
+          <div class="chip-wrap">${masteredChipsHtml}</div>
         </div>
       </section>
 
@@ -607,6 +692,37 @@ export function renderJobView(container, state, handlers = {}) {
     toggleCurrentJobBtn.addEventListener("click", () => {
       currentJobDetailsExpanded = !currentJobDetailsExpanded;
       renderJobView(container, state, handlers);
+    });
+  }
+
+  const toggleJobMasterBtn = container.querySelector("#btn-toggle-job-master");
+  if (toggleJobMasterBtn) {
+    toggleJobMasterBtn.addEventListener("click", () => {
+      jobMasterExpanded = !jobMasterExpanded;
+      renderJobView(container, state, handlers);
+    });
+  }
+
+  for (const btn of container.querySelectorAll(".btn-bp-adjust")) {
+    btn.addEventListener("click", () => {
+      if (handlers.onInvestMasterBoost) {
+        const res = handlers.onInvestMasterBoost(
+          selectedChar.id,
+          btn.dataset.boostId,
+          Number(btn.dataset.delta)
+        );
+        lastJobFeedback = res?.message || "";
+      }
+    });
+  }
+
+  const resetBpBtn = container.querySelector("#btn-reset-bp");
+  if (resetBpBtn) {
+    resetBpBtn.addEventListener("click", () => {
+      if (handlers.onResetMasterBoosts) {
+        const res = handlers.onResetMasterBoosts(selectedChar.id);
+        lastJobFeedback = res?.message || "";
+      }
     });
   }
 

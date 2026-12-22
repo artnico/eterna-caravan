@@ -2701,3 +2701,39 @@ body {
   justify-content: space-between;
   gap: 8px;
 }
+
+/* ジョブMASTER＆BP振り分けUI */
+.badge-master {
+  border-color: rgba(228, 184, 87, 0.78);
+  background-color: rgba(228, 184, 87, 0.2);
+  color: var(--accent-gold);
+}
+
+.master-bonus-line {
+  font-size: 11px;
+  color: #f3d68a;
+  margin: 3px 0;
+}
+
+.bp-boost-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 6px 8px;
+  border-radius: 7px;
+  border: 1px solid var(--border-color);
+  background-color: var(--bg-card-sub);
+}
+
+.bp-boost-info {
+  min-width: 0;
+  flex: 1;
+}
+
+.bp-boost-controls {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  flex-shrink: 0;
+}

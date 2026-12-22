@@ -3,13 +3,27 @@
  */
 
 import { MASTERIES, getMasteryById } from "../../data/masteries.js";
-import { JOBS, getJobById, getJobLearnedSkillIds } from "../../data/jobs.js";
+import {
+  JOBS,
+  getJobById,
+  getJobLearnedSkillIds,
+  getJobMasterLevel,
+  getJobMasterBp,
+  getJobMasterBoostById
+} from "../../data/jobs.js";
 import { SKILL_GROWTH_CONFIG, getSkillById } from "../../data/skills.js";
 import { isSubWeaponCompatibleWithMain } from "../../data/items.js";
 import {
   appendBattleLog,
   getCharacterJobSkillLoadout,
   getCharacterInheritedSkills,
+  getCharacterInheritSlotCount,
+  getCharacterInheritedGrowthScale,
+  getCharacterJobExpMult,
+  getCharacterSkillExpBonusPct,
+  getCharacterMasteryExpBonusPct,
+  getCharacterMasterBoostRank,
+  getCharacterBpSummary,
   saveState
 } from "../state.js";
 
@@ -64,7 +78,10 @@ export function grantSkillExp(state, character, skillId, expGain = 1, source = "
   const entry = character.skillProgress[skillId];
   if (entry.level >= SKILL_GROWTH_CONFIG.maxLevel) return;
 
-  entry.exp += Math.max(1, expGain);
+  const bonusPct = getCharacterSkillExpBonusPct(character);
+  const guaranteedBonus = Math.floor(bonusPct / 100);
+  const extraRoll = Math.random() * 100 < bonusPct % 100 ? 1 : 0;
+  entry.exp += Math.max(1, expGain) + guaranteedBonus + extraRoll;
   while (
     entry.level < SKILL_GROWTH_CONFIG.maxLevel &&
     entry.exp >= getRequiredSkillExp(entry.level)
@@ -168,7 +185,8 @@ export function setJobSkillSlot(state, character, slotIndex, skillId) {
  * @returns {{ ok: boolean, message: string }}
  */
 export function setInheritedSkillSlot(state, character, slotIndex, skillId) {
-  if (!character || slotIndex < 0 || slotIndex > 1) {
+  const slotCount = getCharacterInheritSlotCount(character);
+  if (!character || slotIndex < 0 || slotIndex >= slotCount) {
     return { ok: false, message: "継承スキル枠の指定が不正です。" };
   }
   const slots = [...getCharacterInheritedSkills(character)];
@@ -192,17 +210,18 @@ export function setInheritedSkillSlot(state, character, slotIndex, skillId) {
     return { ok: false, message: "まだ継承条件（他職Lv.5以上）を満たしていません。" };
   }
 
-  const otherIdx = 1 - slotIndex;
-  if (slots[otherIdx] === skillId) {
-    slots[otherIdx] = slots[slotIndex] || null;
+  const dupIdx = slots.findIndex((id, idx) => idx !== slotIndex && id === skillId);
+  if (dupIdx !== -1) {
+    slots[dupIdx] = slots[slotIndex] || null;
   }
   slots[slotIndex] = skillId;
   character.inheritedSkills = slots;
 
+  const pct = Math.round(getCharacterInheritedGrowthScale(character) * 100);
   saveState(state);
   return {
     ok: true,
-    message: `${character.name} の継承枠${slotIndex + 1}に【${found.skill.name}】をセットしました（成長反映50%）。`
+    message: `${character.name} の継承枠${slotIndex + 1}に【${found.skill.name}】をセットしました（成長反映${pct}%）。`
   };
 }
 
@@ -273,7 +292,10 @@ export function processActionTags(state, character, tags, expGain = 1, options =
     state?.exploreBlessing?.remainingBattles > 0 && state.exploreBlessing.effects?.masteryExpMult
       ? state.exploreBlessing.effects.masteryExpMult
       : 1;
-  const effectiveExp = Math.max(1, Math.round(expGain * blessingMult));
+  const masteryBonusPct = getCharacterMasteryExpBonusPct(character);
+  const masteryExtra =
+    Math.floor(masteryBonusPct / 100) + (Math.random() * 100 < masteryBonusPct % 100 ? 1 : 0);
+  const effectiveExp = Math.max(1, Math.round(expGain * blessingMult)) + masteryExtra;
   const gained = [];
 
   for (const masteryDef of MASTERIES) {
@@ -370,7 +392,10 @@ export function grantMasteryExpById(state, character, masteryId, expGain = 1, op
     state?.exploreBlessing?.remainingBattles > 0 && state.exploreBlessing.effects?.masteryExpMult
       ? state.exploreBlessing.effects.masteryExpMult
       : 1;
-  const effectiveExp = Math.max(1, Math.round(expGain * blessingMult));
+  const masteryBonusPct = getCharacterMasteryExpBonusPct(character);
+  const masteryExtra =
+    Math.floor(masteryBonusPct / 100) + (Math.random() * 100 < masteryBonusPct % 100 ? 1 : 0);
+  const effectiveExp = Math.max(1, Math.round(expGain * blessingMult)) + masteryExtra;
 
   const entry = character.masteries[masteryDef.id];
   entry.exp += effectiveExp;
@@ -432,9 +457,12 @@ export function grantJobExp(state, character, expAmount) {
     character.jobLevels[jobId] = { level: 1, exp: 0 };
   }
   const progress = character.jobLevels[jobId];
-  progress.exp += expAmount;
+  const boostedExp = Math.max(1, Math.round(expAmount * getCharacterJobExpMult(character)));
+  progress.exp += boostedExp;
 
   const jobDef = getJobById(jobId);
+  const masterLv = jobDef ? getJobMasterLevel(jobDef.tier) : 20;
+  const masterBp = jobDef ? getJobMasterBp(jobDef.tier) : 1;
   while (progress.exp >= getRequiredJobExp(progress.level)) {
     progress.exp -= getRequiredJobExp(progress.level);
     progress.level += 1;
@@ -443,6 +471,13 @@ export function grantJobExp(state, character, expAmount) {
       `✦ ${character.name} のジョブ【${jobDef ? jobDef.name : jobId}】が Lv.${progress.level} になった！`,
       "levelup"
     );
+    if (jobDef && progress.level === masterLv) {
+      appendBattleLog(
+        state,
+        `👑【ジョブMASTER達成！】${character.name} は【${jobDef.name}】を極めた！（永続：${jobDef.master_bonus?.summary || "能力強化"} ／ +${masterBp} BP獲得！）`,
+        "special"
+      );
+    }
     for (const entry of jobDef?.learnable_skills || []) {
       if (entry.level === progress.level) {
         const learnedSkill = getSkillById(entry.skillId);
@@ -456,6 +491,74 @@ export function grantJobExp(state, character, expAmount) {
       }
     }
   }
+}
+
+/**
+ * キャラ別マスターブーストポイント（BP）を1ランク振る／戻す（振り直し無料）
+ * @param {object} state
+ * @param {object} character
+ * @param {string} boostId
+ * @param {number} [delta=1]
+ * @returns {{ ok: boolean, message: string }}
+ */
+export function investMasterBoost(state, character, boostId, delta = 1) {
+  const def = getJobMasterBoostById(boostId);
+  if (!character || !def) {
+    return { ok: false, message: "ブースト項目が見つかりません。" };
+  }
+  if (!character.masterBoosts) {
+    character.masterBoosts = {};
+  }
+  const curRank = getCharacterMasterBoostRank(character, boostId);
+  const bpInfo = getCharacterBpSummary(character);
+  const cost = def.costPerRank || 1;
+
+  if (delta > 0) {
+    if (curRank >= def.maxRank) {
+      return { ok: false, message: `【${def.name}】はすでに最大ランクです。` };
+    }
+    if (bpInfo.availableBp < cost) {
+      return { ok: false, message: `BPが不足しています（必要 ${cost} BP / 残り ${bpInfo.availableBp} BP）。` };
+    }
+    character.masterBoosts[boostId] = curRank + 1;
+    saveState(state);
+    return {
+      ok: true,
+      message: `${character.name} の【${def.name}】を Rank ${curRank + 1} に上げました（-${cost} BP）。`
+    };
+  }
+
+  if (curRank <= 0) {
+    return { ok: false, message: `【${def.name}】は未投資です。` };
+  }
+  character.masterBoosts[boostId] = curRank - 1;
+  if (boostId === "boost_inherit_slot" && Array.isArray(character.inheritedSkills)) {
+    character.inheritedSkills = character.inheritedSkills.slice(0, 2);
+  }
+  saveState(state);
+  return {
+    ok: true,
+    message: `${character.name} の【${def.name}】を Rank ${curRank - 1} に戻しました（+${cost} BP返却）。`
+  };
+}
+
+/**
+ * キャラのBP振り分けをすべて無料でリセットする
+ * @param {object} state
+ * @param {object} character
+ * @returns {{ ok: boolean, message: string }}
+ */
+export function resetMasterBoosts(state, character) {
+  if (!character) return { ok: false, message: "キャラクターが見つかりません。" };
+  character.masterBoosts = {};
+  if (Array.isArray(character.inheritedSkills) && character.inheritedSkills.length > 2) {
+    character.inheritedSkills = character.inheritedSkills.slice(0, 2);
+  }
+  saveState(state);
+  return {
+    ok: true,
+    message: `${character.name} のBP振り分けをすべてリセットしました（全BP返却）。`
+  };
 }
 
 /**

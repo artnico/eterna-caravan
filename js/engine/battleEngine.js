@@ -3006,7 +3006,7 @@ export class BattleEngine {
     const blessingExpPct = this._getActiveBlessingEffects().expGainPct || 0;
     const townExpPct = getTownRankBonuses(this.state, this.state.currentRegionId || "arcadia").expGainPct || 0;
     const expGainMult =
-      1 + Math.min(100, charStats.expGainPct || 0) / 100 + blessingExpPct / 100 + townExpPct / 100;
+      1 + Math.min(150, charStats.expGainPct || 0) / 100 + blessingExpPct / 100 + townExpPct / 100;
     const finalExp = Math.max(1, Math.round(rawExp * partyExpMult * lvDiffMult * expGainMult));
     char.exp += finalExp;
 

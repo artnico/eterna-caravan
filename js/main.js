@@ -24,6 +24,8 @@ import {
   changeCharacterJob,
   setJobSkillSlot,
   setInheritedSkillSlot,
+  investMasterBoost,
+  resetMasterBoosts,
   getRequiredMasteryExp,
   checkAndUnlockMasteries
 } from "./engine/growthEngine.js";
@@ -269,6 +271,32 @@ const jobHandlers = {
       return { ok: false, message: "遠征中のメンバーはスキル変更できません。" };
     }
     const res = setInheritedSkillSlot(state, found.char, slotIndex, skillId);
+    if (res.ok && found.location === "party" && battleEngine) {
+      battleEngine.syncParty();
+    }
+    renderCurrentTab(battleEngine.getSnapshot());
+    return res;
+  },
+  onInvestMasterBoost: (charId, boostId, delta) => {
+    const found = findMemberById(state, charId);
+    if (!found) return { ok: false, message: "キャラクターが見つかりません。" };
+    if (isMemberOnExpedition(state, charId)) {
+      return { ok: false, message: "遠征中のメンバーはBP振り分けできません。" };
+    }
+    const res = investMasterBoost(state, found.char, boostId, delta);
+    if (res.ok && found.location === "party" && battleEngine) {
+      battleEngine.syncParty();
+    }
+    renderCurrentTab(battleEngine.getSnapshot());
+    return res;
+  },
+  onResetMasterBoosts: (charId) => {
+    const found = findMemberById(state, charId);
+    if (!found) return { ok: false, message: "キャラクターが見つかりません。" };
+    if (isMemberOnExpedition(state, charId)) {
+      return { ok: false, message: "遠征中のメンバーはBP振り直しできません。" };
+    }
+    const res = resetMasterBoosts(state, found.char);
     if (res.ok && found.location === "party" && battleEngine) {
       battleEngine.syncParty();
     }

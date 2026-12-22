@@ -208,6 +208,7 @@ function createCompanionMember(compDef, targetLevel) {
     jobSkillLoadouts: {},
     inheritedSkills: [null, null],
     skillProgress: {},
+    masterBoosts: {},
     baseStats: { ...compDef.baseStats },
     levelGrowth,
     masteries: JSON.parse(JSON.stringify(compDef.masteries || {})),

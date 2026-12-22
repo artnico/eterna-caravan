@@ -1,6 +1,103 @@
 /**
- * ジョブツリー（Tier 1〜3 全21職）・成長傾向・解放条件のマスターデータ
+ * ジョブツリー（Tier 1〜3 全32職）・成長傾向・解放条件・ジョブMASTER＆BP振り分けのマスターデータ
  */
+
+/**
+ * ジョブMASTER到達レベル＆獲得BP設定（到達後もジョブLvは上限なしで伸び続ける）
+ */
+export const JOB_MASTER_CONFIG = {
+  levelByTier: { 1: 20, 2: 25, 3: 30, 4: 35 },
+  bpByTier: { 1: 1, 2: 2, 3: 3, 4: 4 }
+};
+
+/**
+ * ジョブのTierに応じたMASTER到達レベルを返す
+ * @param {number} tier
+ * @returns {number}
+ */
+export function getJobMasterLevel(tier) {
+  return JOB_MASTER_CONFIG.levelByTier[tier] || 20;
+}
+
+/**
+ * ジョブのTierに応じたMASTER獲得BPを返す
+ * @param {number} tier
+ * @returns {number}
+ */
+export function getJobMasterBp(tier) {
+  return JOB_MASTER_CONFIG.bpByTier[tier] || 1;
+}
+
+/**
+ * キャラ別マスターブーストポイント（BP）の振り分け先定義（全7項目・データ駆動）
+ */
+export const JOB_MASTER_BOOSTS = [
+  {
+    id: "boost_job_exp",
+    name: "ジョブ熟達",
+    costPerRank: 1,
+    maxRank: 15,
+    effect: { jobExpPctPerRank: 8 },
+    description: "獲得ジョブEXP +8% / Rank（最大+120%）"
+  },
+  {
+    id: "boost_skill_exp",
+    name: "技の極み",
+    costPerRank: 1,
+    maxRank: 20,
+    effect: { skillExpBonusPctPerRank: 10 },
+    description: "スキル使い込みEXP追加+1確率 +10% / Rank（10で常時2倍、20で3倍）"
+  },
+  {
+    id: "boost_inherit_scale",
+    name: "秘伝継承",
+    costPerRank: 1,
+    maxRank: 10,
+    effect: { inheritScalePctPerRank: 5 },
+    description: "継承スキルの成長反映率 +5% / Rank（基礎50%→最大100%）"
+  },
+  {
+    id: "boost_inherit_slot",
+    name: "継承枠拡張",
+    costPerRank: 5,
+    maxRank: 1,
+    effect: { extraInheritSlotsPerRank: 1 },
+    description: "継承スキル枠を 2枠→3枠 に拡張（必要5BP）"
+  },
+  {
+    id: "boost_mastery_exp",
+    name: "研鑽の道",
+    costPerRank: 1,
+    maxRank: 15,
+    effect: { masteryExpBonusPctPerRank: 8 },
+    description: "熟練度EXP追加+1確率 +8% / Rank（最大+120%）"
+  },
+  {
+    id: "boost_char_exp",
+    name: "成長加速",
+    costPerRank: 1,
+    maxRank: 10,
+    effect: { expGainPctPerRank: 5 },
+    description: "獲得キャラEXP +5% / Rank（最大+50%）"
+  },
+  {
+    id: "boost_treasure_luck",
+    name: "トレハン幸運",
+    costPerRank: 1,
+    maxRank: 10,
+    effect: { dropRatePctPerRank: 2, rarityUpPctPerRank: 4 },
+    description: "装備ドロップ率+2%・レア度UP+4% / Rank（最大+20%/+40%）"
+  }
+];
+
+/**
+ * BP振り分け定義をIDから取得する
+ * @param {string} boostId
+ * @returns {object|undefined}
+ */
+export function getJobMasterBoostById(boostId) {
+  return JOB_MASTER_BOOSTS.find((b) => b.id === boostId);
+}
 
 export const JOBS = [
   // === Tier 1：基本職（5種） ===
@@ -8,6 +105,7 @@ export const JOBS = [
     id: "warrior",
     name: "戦士",
     tier: 1,
+    master_bonus: { stat_pct_bonus: { HP: 0.03, DEF: 0.03 }, modifiers: { dmg_cut_pct: 2 }, summary: "HP+3% / DEF+3% / 被ダメ軽減+2%" },
     role: "前衛タンク・物理火力",
     description: "HPと物理防御に優れ、剣・斧と盾で前線を支える基本職。",
     unlock_conditions: null,
@@ -50,6 +148,7 @@ export const JOBS = [
     id: "mage",
     name: "魔術師",
     tier: 1,
+    master_bonus: { stat_pct_bonus: { MATK: 0.03 }, modifiers: { mp_cost_cut_pct: 3 }, summary: "MATK+3% / MP消費軽減+3%" },
     role: "後衛・属性魔法アタッカー",
     description: "火・雷・氷などの属性魔法と状態異常の起点を得意とする基本職。",
     unlock_conditions: null,
@@ -92,6 +191,7 @@ export const JOBS = [
     id: "thief",
     name: "盗賊",
     tier: 1,
+    master_bonus: { stat_pct_bonus: { SPD: 0.03 }, modifiers: { drop_rate_pct: 2, follow_up_pct: 2 }, summary: "SPD+3% / ドロップ+2% / 追撃+2%" },
     role: "前衛/後衛・手数・トレハン",
     description: "高い行動速度と会心率、ドロップ率UPを備えるトレハン基本職。",
     unlock_conditions: null,
@@ -134,6 +234,7 @@ export const JOBS = [
     id: "cleric",
     name: "聖職者",
     tier: 1,
+    master_bonus: { stat_pct_bonus: { MDEF: 0.03 }, modifiers: { heal_power_pct: 4 }, summary: "MDEF+3% / 回復効力+4%" },
     role: "後衛・回復支援・聖魔法",
     description: "味方を癒やす治癒術と聖属性魔法でパーティの生存力を高める基本職。",
     unlock_conditions: null,
@@ -176,6 +277,7 @@ export const JOBS = [
     id: "engineer",
     name: "機工士",
     tier: 1,
+    master_bonus: { stat_pct_bonus: { TEC: 0.03 }, modifiers: { def_pen_pct: 3 }, summary: "TEC+3% / 防御貫通+3%" },
     role: "後衛・魔導銃・貫通射撃",
     description: "属性弾や徹甲弾で敵の装甲を撃ち抜き、状態異常連携も支える基本職。",
     unlock_conditions: null,
@@ -220,6 +322,7 @@ export const JOBS = [
     id: "paladin",
     name: "聖騎士",
     tier: 2,
+    master_bonus: { stat_pct_bonus: { DEF: 0.03, MDEF: 0.03 }, modifiers: { dmg_cut_pct: 4 }, summary: "DEF+3% / MDEF+3% / 被ダメ軽減+4%" },
     role: "前衛鉄壁タンク・全体治癒",
     description: "強固な守りと全体回復・重撃盾技を兼ね備えた騎士の上位職。",
     unlock_conditions: {
@@ -265,6 +368,7 @@ export const JOBS = [
     id: "berserker",
     name: "狂戦士",
     tier: 2,
+    master_bonus: { stat_pct_bonus: { ATK: 0.03, HP: 0.02 }, modifiers: { crit_dmg_pct: 5 }, summary: "ATK+3% / HP+2% / 会心ダメ+5%" },
     role: "前衛・破砕特化アタッカー",
     description: "圧倒的な物理火力と大斧・大剣の一撃で敵を粉砕する物理特化職。",
     unlock_conditions: {
@@ -310,6 +414,7 @@ export const JOBS = [
     id: "assassin",
     name: "暗殺者",
     tier: 2,
+    master_bonus: { stat_pct_bonus: { SPD: 0.03 }, modifiers: { crit_rate_pct: 4, crit_dmg_pct: 4 }, summary: "SPD+3% / 会心率+4% / 会心ダメ+4%" },
     role: "前衛・状態異常連撃特化",
     description: "毒と闇の短剣技を駆使し、状態異常の敵へ多段追撃を叩き込む。",
     unlock_conditions: {
@@ -355,6 +460,7 @@ export const JOBS = [
     id: "hunter",
     name: "狩人",
     tier: 2,
+    master_bonus: { stat_pct_bonus: { TEC: 0.03 }, modifiers: { crit_rate_pct: 3, follow_up_pct: 4 }, summary: "TEC+3% / 会心率+3% / 追撃+4%" },
     role: "後衛・高会心スナイパー",
     description: "風と氷の矢で遠くから的確に弱点と状態異常を射抜く弓の上位職。",
     unlock_conditions: {
@@ -400,6 +506,7 @@ export const JOBS = [
     id: "archmage",
     name: "大魔導士",
     tier: 2,
+    master_bonus: { stat_pct_bonus: { MATK: 0.03, MP: 0.03 }, modifiers: { fire_dmg_pct: 5 }, summary: "MATK+3% / MP+3% / 火属性+5%" },
     role: "後衛・全体殲滅魔導",
     description: "隕石・雷・重力の広範囲魔導を自在に操る魔術師の上位職。",
     unlock_conditions: {
@@ -445,6 +552,7 @@ export const JOBS = [
     id: "warlock",
     name: "呪術師",
     tier: 2,
+    master_bonus: { stat_pct_bonus: { TEC: 0.03 }, modifiers: { status_chance_pct: 5, dark_dmg_pct: 4 }, summary: "TEC+3% / 異常付与+5% / 闇属性+4%" },
     role: "後衛・状態異常デバッファー",
     description: "毒・防御低下・凍結など多様な弱体を敵に刻み込む闇魔導の専門家。",
     unlock_conditions: {
@@ -490,6 +598,7 @@ export const JOBS = [
     id: "priest",
     name: "司祭",
     tier: 2,
+    master_bonus: { stat_pct_bonus: { MDEF: 0.03, MP: 0.03 }, modifiers: { heal_power_pct: 6 }, summary: "MDEF+3% / MP+3% / 回復効力+6%" },
     role: "後衛・全体回復＆聖光殲滅",
     description: "パーティ全体回復と強力な聖属性全体魔法で旅団を支える高位聖職者。",
     unlock_conditions: {
@@ -535,6 +644,7 @@ export const JOBS = [
     id: "battle_maiden",
     name: "戦巫女",
     tier: 2,
+    master_bonus: { stat_pct_bonus: { ATK: 0.02, MATK: 0.02 }, modifiers: { holy_dmg_pct: 5, heal_power_pct: 4 }, summary: "ATK/MATK+2% / 聖属性+5% / 回復+4%" },
     role: "前衛・聖槍アタッカー＆支援",
     description: "槍を振るって前線で戦いながら治癒もこなす万能の守護巫女。",
     unlock_conditions: {
@@ -580,6 +690,7 @@ export const JOBS = [
     id: "magi_gunner",
     name: "魔導砲手",
     tier: 2,
+    master_bonus: { stat_pct_bonus: { ATK: 0.03 }, modifiers: { def_pen_pct: 5, thunder_dmg_pct: 4 }, summary: "ATK+3% / 防御貫通+5% / 雷属性+4%" },
     role: "後衛・全体電磁砲＆重火器",
     description: "魔導レールガンと徹甲弾で敵陣を吹き飛ばす重火力ガンナー。",
     unlock_conditions: {
@@ -625,6 +736,7 @@ export const JOBS = [
     id: "alchemist",
     name: "錬金術師",
     tier: 2,
+    master_bonus: { stat_pct_bonus: { LUK: 0.03 }, modifiers: { rare_material_rate: 4, status_chance_pct: 4 }, summary: "LUK+3% / レア素材+4% / 異常付与+4%" },
     role: "後衛・状態異常爆薬＆エリクサー",
     description: "毒炎フラスコで状態異常を撒きつつエリクサーで味方全体を支える技師。",
     unlock_conditions: {
@@ -672,6 +784,7 @@ export const JOBS = [
     id: "magic_swordsman",
     name: "魔剣士",
     tier: 3,
+    master_bonus: { stat_pct_bonus: { ATK: 0.04, MATK: 0.04 }, modifiers: { reaction_dmg_pct: 6 }, summary: "ATK/MATK+4% / 連携ダメージ+6%" },
     role: "前衛・物理×魔法複合アタッカー",
     description: "剣に属性を宿し、物理と魔法の複合倍率で斬り裂く上位複合職。",
     unlock_conditions: {
@@ -717,6 +830,7 @@ export const JOBS = [
     id: "pirate",
     name: "海賊",
     tier: 3,
+    master_bonus: { stat_pct_bonus: { LUK: 0.04, SPD: 0.03 }, modifiers: { drop_rate_pct: 4, gold_gain_pct: 6 }, summary: "LUK+4% / SPD+3% / ドロップ+4% / 獲得G+6%" },
     role: "前衛/後衛・水銃連携＆高トレハン",
     description: "群島連合ベルーガ仕込みの水圧乱射と豪運で財宝を奪い取る自由の複合職。",
     unlock_conditions: {
@@ -762,6 +876,7 @@ export const JOBS = [
     id: "dragoon",
     name: "竜騎兵",
     tier: 3,
+    master_bonus: { stat_pct_bonus: { ATK: 0.04, SPD: 0.03 }, modifiers: { boss_dmg_pct: 6, wind_dmg_pct: 5 }, summary: "ATK+4% / SPD+3% / ボス特効+6% / 風+5%" },
     role: "前衛・風槍の超重撃アタッカー",
     description: "機工技術と槍術を融合し、空中からの竜槍一閃で敵を穿つ複合職。",
     unlock_conditions: {
@@ -807,6 +922,7 @@ export const JOBS = [
     id: "sage",
     name: "賢者",
     tier: 3,
+    master_bonus: { stat_pct_bonus: { MATK: 0.04, MDEF: 0.04 }, modifiers: { mp_cost_cut_pct: 5, heal_power_pct: 6 }, summary: "MATK/MDEF+4% / MP軽減+5% / 回復+6%" },
     role: "後衛・全能大魔法＆全体治癒",
     description: "究明された黒と白の魔導を同時に操り、攻撃も回復も最高峰でこなす複合職。",
     unlock_conditions: {
@@ -852,6 +968,7 @@ export const JOBS = [
     id: "shadow_binder",
     name: "影縫い",
     tier: 3,
+    master_bonus: { stat_pct_bonus: { SPD: 0.04, TEC: 0.04 }, modifiers: { status_chance_pct: 6, dark_dmg_pct: 6 }, summary: "SPD/TEC+4% / 異常付与+6% / 闇+6%" },
     role: "前衛/後衛・呪詛起点＆暗殺連撃",
     description: "自ら毒と防御低下の呪詛を刻み、そのまま急所連撃を叩き込む自己完結の複合職。",
     unlock_conditions: {
@@ -897,6 +1014,7 @@ export const JOBS = [
     id: "aegis_machina",
     name: "重装機神",
     tier: 3,
+    master_bonus: { stat_pct_bonus: { HP: 0.04, DEF: 0.04 }, modifiers: { dmg_cut_pct: 5, counter_pct: 6 }, summary: "HP/DEF+4% / 被ダメ軽減+5% / 反撃+6%" },
     role: "前衛・最硬装甲＆全体重撃砲",
     description: "鉄壁の重装甲と全体貫通電磁砲・全体治癒を併せ持つ最強クラスの複合職。",
     unlock_conditions: {
@@ -944,6 +1062,7 @@ export const JOBS = [
     id: "kengo",
     name: "剣豪",
     tier: 2,
+    master_bonus: { stat_pct_bonus: { ATK: 0.03, TEC: 0.02 }, modifiers: { counter_pct: 5 }, summary: "ATK+3% / TEC+2% / 反撃率+5%" },
     role: "前衛・居合会心・反撃剣士",
     description: "研ぎ澄まされた一閃と反撃を極める孤高の剣士。見切り術を活かした攻防一体の立ち回りが光る。",
     unlock_conditions: {
@@ -979,6 +1098,7 @@ export const JOBS = [
     id: "monk",
     name: "武闘家",
     tier: 2,
+    master_bonus: { stat_pct_bonus: { SPD: 0.03, HP: 0.02 }, modifiers: { init_ct_pct: 5 }, summary: "SPD+3% / HP+2% / 開幕CT+5%" },
     role: "前衛・高速連打・体術使い",
     description: "体術を主軸に戦う高速連撃アタッカー。気功再生と行動後CT加速で手数を圧倒する。",
     unlock_conditions: {
@@ -1014,6 +1134,7 @@ export const JOBS = [
     id: "elementalist",
     name: "精霊術師",
     tier: 2,
+    master_bonus: { stat_pct_bonus: { MATK: 0.03 }, modifiers: { reaction_dmg_pct: 5 }, summary: "MATK+3% / 連携ダメージ+5%" },
     role: "後衛・水風土の元素連携術師",
     description: "氷水・疾風・大地の精霊を操り、多彩な状態異常でパーティの元素連携を生み出す魔導職。",
     unlock_conditions: {
@@ -1049,6 +1170,7 @@ export const JOBS = [
     id: "holy_bard",
     name: "聖律詩人",
     tier: 2,
+    master_bonus: { stat_pct_bonus: { SPD: 0.03 }, modifiers: { exp_gain_pct: 4, heal_power_pct: 4 }, summary: "SPD+3% / 獲得EXP+4% / 回復+4%" },
     role: "後衛・全体回復＆高速支援",
     description: "聖なる歌で仲間を癒やし、連携ダメージと行動回転を高める万能サポート職。",
     unlock_conditions: {
@@ -1084,6 +1206,7 @@ export const JOBS = [
     id: "clock_knight",
     name: "機関騎士",
     tier: 2,
+    master_bonus: { stat_pct_bonus: { DEF: 0.03, TEC: 0.02 }, modifiers: { counter_pct: 4, def_pen_pct: 3 }, summary: "DEF+3% / TEC+2% / 反撃+4% / 貫通+3%" },
     role: "前衛・銃剣一体の装甲機士",
     description: "蒸気駆動の鎧を纏い、剣と魔導銃の双方で戦線を支える前衛ハイブリッド機工士。",
     unlock_conditions: {
@@ -1121,6 +1244,7 @@ export const JOBS = [
     id: "blade_saint",
     name: "剣聖",
     tier: 3,
+    master_bonus: { stat_pct_bonus: { ATK: 0.04, SPD: 0.03 }, modifiers: { crit_rate_pct: 4, crit_dmg_pct: 6 }, summary: "ATK+4% / SPD+3% / 会心率+4% / 会心ダメ+6%" },
     role: "前衛・極限連斬＆確定会心剣士",
     description: "剣豪と暗殺の技を昇華させた究極の剣士。確定会心の絶斬と高確率反撃で敵を圧倒する。",
     unlock_conditions: {
@@ -1156,6 +1280,7 @@ export const JOBS = [
     id: "dark_knight",
     name: "暗黒騎士",
     tier: 3,
+    master_bonus: { stat_pct_bonus: { ATK: 0.04, HP: 0.04 }, modifiers: { lifesteal_pct: 4, on_kill_heal_pct: 4 }, summary: "ATK/HP+4% / 吸血+4% / 討伐回復+4%" },
     role: "前衛・高吸血＆防御破壊重戦士",
     description: "狂戦士の破壊力と呪術の闇を宿す不屈の黒騎士。生気を奪いながら単騎でも戦線を維持する。",
     unlock_conditions: {
@@ -1191,6 +1316,7 @@ export const JOBS = [
     id: "treasure_hunter",
     name: "秘宝狩人",
     tier: 3,
+    master_bonus: { stat_pct_bonus: { LUK: 0.05 }, modifiers: { drop_rate_pct: 5, rarity_up_pct: 6, gold_gain_pct: 6 }, summary: "LUK+5% / ドロップ+5% / レア度+6% / G+6%" },
     role: "後衛・トレハン＆周回特化職",
     description: "LUK・ドロップ率・レア度・獲得Gのすべてを極めるハクスラ周回専門の複合職。",
     unlock_conditions: {
@@ -1226,6 +1352,7 @@ export const JOBS = [
     id: "ice_valkyrie",
     name: "蒼氷の戦乙女",
     tier: 3,
+    master_bonus: { stat_pct_bonus: { DEF: 0.04, MDEF: 0.04 }, modifiers: { ice_dmg_pct: 6, status_resist_pct: 6 }, summary: "DEF/MDEF+4% / 氷属性+6% / 異常耐性+6%" },
     role: "前衛・氷結槍＆聖癒の万能騎士",
     description: "聖騎士の守りと戦巫女の聖槍・氷魔導を兼ね備える万能前衛。凍結ブレイクから全体治癒まで担う。",
     unlock_conditions: {
@@ -1261,6 +1388,7 @@ export const JOBS = [
     id: "star_weaver",
     name: "星詠み",
     tier: 3,
+    master_bonus: { stat_pct_bonus: { MATK: 0.04, MP: 0.05 }, modifiers: { mp_regen_flat: 2, reaction_dmg_pct: 5 }, summary: "MATK+4% / MP+5% / 毎TMP+2 / 連携+5%" },
     role: "後衛・魔導書特化の極限魔法職",
     description: "大魔導と精霊術を極め、魔導書から星辰の破壊魔法を連発する最高峰アタッカー。",
     unlock_conditions: {
@@ -1296,6 +1424,7 @@ export const JOBS = [
     id: "fist_saint",
     name: "拳聖",
     tier: 3,
+    master_bonus: { stat_pct_bonus: { SPD: 0.04, ATK: 0.04 }, modifiers: { follow_up_pct: 5, init_ct_pct: 6 }, summary: "SPD/ATK+4% / 追撃+5% / 開幕CT+6%" },
     role: "前衛・神速多段＆気功の闘神",
     description: "神速体術を極め、5連拳撃・高速CT加速・自己再生を同時に体現するスピード特化複合職。",
     unlock_conditions: {

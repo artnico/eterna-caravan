@@ -172,6 +172,7 @@ export function scoutOriginalCompanion(state, options = {}) {
     jobSkillLoadouts: {},
     inheritedSkills: [null, null],
     skillProgress: {},
+    masterBoosts: {},
     baseStats,
     levelGrowth,
     masteries,
