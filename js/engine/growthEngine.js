@@ -207,7 +207,7 @@ export function setInheritedSkillSlot(state, character, slotIndex, skillId) {
   const inheritable = getInheritableSkills(character);
   const found = inheritable.find((e) => e.skillId === skillId);
   if (!found) {
-    return { ok: false, message: "まだ継承条件（他職Lv.5以上）を満たしていません。" };
+    return { ok: false, message: "まだ継承条件（他職JLv.5以上）を満たしていません。" };
   }
 
   const dupIdx = slots.findIndex((id, idx) => idx !== slotIndex && id === skillId);
@@ -468,8 +468,8 @@ export function grantJobExp(state, character, expAmount) {
     progress.level += 1;
     appendBattleLog(
       state,
-      `✦ ${character.name} のジョブ【${jobDef ? jobDef.name : jobId}】が Lv.${progress.level} になった！`,
-      "levelup"
+      `✦ ${character.name} のジョブ【${jobDef ? jobDef.name : jobId}】が JLv.${progress.level} になった！`,
+      "job-levelup"
     );
     if (jobDef && progress.level === masterLv) {
       appendBattleLog(
@@ -484,8 +484,8 @@ export function grantJobExp(state, character, expAmount) {
         if (learnedSkill) {
           appendBattleLog(
             state,
-            `★ ${character.name} は新スキル【${learnedSkill.name}】を習得した！（ジョブLv.${progress.level}）`,
-            "levelup"
+            `★ ${character.name} は新スキル【${learnedSkill.name}】を習得した！（JLv.${progress.level}）`,
+            "job-levelup"
           );
         }
       }
@@ -578,7 +578,7 @@ export function getJobUnlockStatus(character, jobDef) {
     const reqJob = getJobById(reqJobId);
     const curLv = character.jobLevels?.[reqJobId]?.level || 0;
     requirements.push({
-      label: `${reqJob ? reqJob.name : reqJobId} Lv.${reqLv}`,
+      label: `${reqJob ? reqJob.name : reqJobId} JLv.${reqLv}`,
       current: curLv,
       target: reqLv,
       met: curLv >= reqLv

@@ -291,7 +291,11 @@ export function createExploreView(container, handlers) {
             <span class="row-tag"></span>
             <span class="unit-name unit-name-ellipsis"></span>
           </div>
-          <span class="unit-sub"></span>
+          <span class="char-lv-inline ally-lv-text"></span>
+        </div>
+        <div class="unit-job-line">
+          <span class="unit-job-name"></span>
+          <span class="job-lv-inline ally-jlv-text"></span>
         </div>
         <div class="status-bar"></div>
         <div class="bars-inline">
@@ -327,7 +331,9 @@ export function createExploreView(container, handlers) {
         el,
         rowTagEl: el.querySelector(".row-tag"),
         nameEl: el.querySelector(".unit-name"),
-        subEl: el.querySelector(".unit-sub"),
+        lvEl: el.querySelector(".ally-lv-text"),
+        jobNameEl: el.querySelector(".unit-job-name"),
+        jobLvEl: el.querySelector(".ally-jlv-text"),
         statusBarEl: el.querySelector(".status-bar"),
         hpTextEl: el.querySelector(".hp-text"),
         hpBarEl: el.querySelector(".bar-hp"),
@@ -772,7 +778,9 @@ export function createExploreView(container, handlers) {
       const row = ensureAllyRow(ally);
       row.rowTagEl.textContent = ally.row === "front" ? "前" : "後";
       row.nameEl.textContent = `${ally.name}${ally.defending ? "[防]" : ""}`;
-      row.subEl.textContent = `${ally.jobName} Lv.${ally.level}`;
+      row.lvEl.textContent = `Lv.${ally.level}`;
+      row.jobNameEl.textContent = ally.jobName || "冒険者";
+      row.jobLvEl.textContent = `JLv.${ally.jobLevel || 1}`;
 
       const statusKey = (ally.statuses || []).map((s) => `${s.id}:${s.duration}`).join(",");
       if (statusKey !== row.lastStatusKey) {

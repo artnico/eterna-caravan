@@ -1325,14 +1325,15 @@ function renderTavernSubTab(state, region) {
           ${idleReserves
             .map((char) => {
               const j = getJobById(char.jobId);
+              const jLv = char.jobLevels?.[char.jobId]?.level || 1;
               const checked = expSelectedMemberIds.has(char.id);
               const maxReached = !checked && expSelectedMemberIds.size >= PARTY_LIMITS.maxMembersPerExpedition;
               return `
                 <label class="exp-member-tile ${checked ? "selected" : ""} ${maxReached ? "disabled" : ""}">
                   <input type="checkbox" class="exp-member-checkbox" value="${char.id}" ${checked ? "checked" : ""} ${maxReached ? "disabled" : ""} />
                   <span>
-                    <strong>${char.name}</strong>
-                    <span class="hint-text" style="display:block;margin:0;">${j ? j.name : ""} Lv.${char.level}</span>
+                    <strong>${char.name}</strong> <span class="char-lv-inline">Lv.${char.level}</span>
+                    <span class="hint-text" style="display:block;margin:0;">${j ? j.name : ""} <span class="job-lv-inline">JLv.${jLv}</span></span>
                   </span>
                 </label>
               `;

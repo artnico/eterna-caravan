@@ -348,6 +348,7 @@ export class BattleEngine {
         existing.row = char.row;
         existing.jobName = job ? job.name : "冒険者";
         existing.level = char.level;
+        existing.jobLevel = char.jobLevels?.[char.jobId]?.level || 1;
         existing.aiStrategy = char.aiStrategy;
         existing.stats = stats;
         existing.maxHp = stats.HP;
@@ -1712,6 +1713,7 @@ export class BattleEngine {
       row: char.row,
       jobName: job ? job.name : "冒険者",
       level: char.level,
+      jobLevel: char.jobLevels?.[char.jobId]?.level || 1,
       aiStrategy: char.aiStrategy,
       stats,
       hp: stats.HP,
@@ -3074,6 +3076,12 @@ export class BattleEngine {
       const char = this.state.party[i];
       const granted = this._grantCharacterBattleExp(char, gainedExp, avgEnemyLv);
       if (i === 0) heroExp = granted;
+
+      const allyRuntime = this.allies.find((a) => a.id === char.id);
+      if (allyRuntime) {
+        allyRuntime.level = char.level;
+        allyRuntime.jobLevel = char.jobLevels?.[char.jobId]?.level || 1;
+      }
 
       for (const spec of getCharacterActivePassiveSpecs(char)) {
         grantSkillExp(this.state, char, spec.skill.id, 1, spec.source);

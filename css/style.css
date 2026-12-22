@@ -540,6 +540,10 @@ body {
   background: linear-gradient(90deg, #8c63d9, #be9bff);
 }
 
+.bar-jexp {
+  background: linear-gradient(90deg, #1d8ec4, #5ce1e6);
+}
+
 .ally-bottom-row {
   display: flex;
   align-items: center;
@@ -676,6 +680,15 @@ body {
   color: #ffe285;
   font-weight: 700;
   background-color: rgba(228, 184, 87, 0.12);
+  padding: 3px 5px;
+  border-radius: 4px;
+}
+
+.log-job-levelup {
+  color: #8ef0f5;
+  font-weight: 700;
+  background-color: rgba(56, 189, 248, 0.14);
+  border-left: 3px solid #5ce1e6;
   padding: 3px 5px;
   border-radius: 4px;
 }
@@ -2736,4 +2749,59 @@ body {
   align-items: center;
   gap: 4px;
   flex-shrink: 0;
+}
+
+/* キャラLv（ゴールド） / ジョブLv（シアン）色ルール統一 */
+.char-lv-inline {
+  color: var(--accent-gold);
+  font-weight: 700;
+  font-size: 11px;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+.job-lv-inline {
+  color: #5ce1e6;
+  font-weight: 700;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+.badge-job-lv {
+  border-color: rgba(92, 225, 230, 0.6);
+  background-color: rgba(45, 168, 200, 0.16);
+  color: #7eeef2;
+}
+
+.unit-job-line {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px;
+  font-size: 10px;
+  line-height: 1.25;
+  margin: -1px 0 3px;
+  color: var(--text-muted);
+}
+
+.unit-job-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  min-width: 0;
+}
+
+.party-char-identity {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 0;
+}
+
+.party-char-title-line,
+.party-char-job-line {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 4px;
 }

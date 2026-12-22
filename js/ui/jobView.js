@@ -87,12 +87,13 @@ export function renderJobView(container, state, handlers = {}) {
       ? `<div class="member-tabs">${activeParty
           .map((c) => {
             const j = getJobById(c.jobId);
+            const jLv = c.jobLevels?.[c.jobId]?.level || 1;
             return `
               <button type="button" class="member-tab-btn ${
                 c.id === selectedChar.id ? "active" : ""
               }" data-member-id="${c.id}">
-                <span>${c.name}</span>
-                <span class="hint-text">${j ? j.name : ""}</span>
+                <span>${c.name} <span class="char-lv-inline">Lv.${c.level}</span></span>
+                <span class="hint-text">${j ? j.name : ""} <span class="job-lv-inline">JLv.${jLv}</span></span>
               </button>
             `;
           })
@@ -108,14 +109,15 @@ export function renderJobView(container, state, handlers = {}) {
             ${reserveParty
               .map((c) => {
                 const j = getJobById(c.jobId);
+                const jLv = c.jobLevels?.[c.jobId]?.level || 1;
                 const exp = getMemberExpedition(state, c.id);
                 const statusTag = exp ? (exp.completed ? "🎁帰還" : "🧭遠征") : "待機";
                 return `
                   <button type="button" class="member-tab-btn member-tab-reserve ${
                     c.id === selectedChar.id ? "active" : ""
                   }" data-member-id="${c.id}">
-                    <span>${c.name}</span>
-                    <span class="hint-text">${j ? j.name : ""}・${statusTag}</span>
+                    <span>${c.name} <span class="char-lv-inline">Lv.${c.level}</span></span>
+                    <span class="hint-text">${j ? j.name : ""} <span class="job-lv-inline">JLv.${jLv}</span>・${statusTag}</span>
                   </button>
                 `;
               })
@@ -222,7 +224,7 @@ export function renderJobView(container, state, handlers = {}) {
       ? `<div class="learnable-preview">今後の習得予定：${upcomingLearnable
           .map((e) => {
             const s = getSkillById(e.skillId);
-            return `Lv.${e.level} ${s ? s.name : e.skillId}`;
+            return `JLv.${e.level} ${s ? s.name : e.skillId}`;
           })
           .join(" / ")}</div>`
       : "";
@@ -285,7 +287,7 @@ export function renderJobView(container, state, handlers = {}) {
 
   const inheritHintHtml =
     inheritableList.length === 0 && inheritedSlots.every((id) => !id)
-      ? `<p class="hint-text" style="margin:4px 0 0;">他ジョブを Lv.${SKILL_GROWTH_CONFIG.inheritMinJobLevel} 以上に育てると、習得済みスキルを継承できます（現在の枠数${inheritSlotCount}／成長効果${inheritGrowthPct}%反映）。</p>`
+      ? `<p class="hint-text" style="margin:4px 0 0;">他ジョブを JLv.${SKILL_GROWTH_CONFIG.inheritMinJobLevel} 以上に育てると、習得済みスキルを継承できます（現在の枠数${inheritSlotCount}／成長効果${inheritGrowthPct}%反映）。</p>`
       : "";
 
   const uniqueSkillSourceMap = new Map();
@@ -387,8 +389,8 @@ export function renderJobView(container, state, handlers = {}) {
                   <div>
                     <strong>${jobDef.name}</strong>
                     <span class="badge badge-subtle">Tier ${jobDef.tier}</span>
-                    ${isMaster ? `<span class="badge badge-master">👑 MASTER</span>` : `<span class="badge badge-subtle">MASTER Lv.${masterLv} (+${masterBp}BP)</span>`}
-                    <span class="hint-text">ジョブLv.${jobProg.level}</span>
+                    ${isMaster ? `<span class="badge badge-master">👑 MASTER</span>` : `<span class="badge badge-subtle">MASTER JLv.${masterLv} (+${masterBp}BP)</span>`}
+                    <span class="badge ${jobProg.level > 0 ? "badge-job-lv" : "badge-subtle"}">JLv.${jobProg.level}</span>
                   </div>
                   ${actionHtml}
                 </div>
@@ -523,7 +525,7 @@ export function renderJobView(container, state, handlers = {}) {
               `<span class="chip">👑 ${mj.name}（${mj.master_bonus?.summary || ""}）</span>`
           )
           .join("")
-      : `<p class="hint-text" style="margin:2px 0 0;">まだMASTER達成ジョブがありません（基本Lv.20 / 上位Lv.25 / 複合Lv.30で達成＆BP獲得！到達後もLv上限なしで伸び続けます）。</p>`;
+      : `<p class="hint-text" style="margin:2px 0 0;">まだMASTER達成ジョブがありません（基本JLv.20 / 上位JLv.25 / 複合JLv.30で達成＆BP獲得！到達後もJLv上限なしで伸び続けます）。</p>`;
 
   container.innerHTML = `
     <div class="stack-layout">
@@ -544,7 +546,7 @@ export function renderJobView(container, state, handlers = {}) {
           id="btn-toggle-current-job"
           aria-expanded="${currentJobDetailsExpanded}"
         >
-          <h2>現在のジョブ：${currentJob.name}（Lv.${currentJobProg.level}）</h2>
+          <h2>${currentJob.name} <span class="badge badge-job-lv">JLv.${currentJobProg.level}</span> <span class="char-lv-inline" style="margin-left:2px;">(${selectedChar.name} Lv.${selectedChar.level})</span></h2>
           <span class="collapsible-header-meta">
             ${isCurrentMaster ? `<span class="badge badge-master">👑 MASTER</span>` : `<span class="badge">Tier ${currentJob.tier}</span>`}
             <span class="collapsible-caret">${currentJobDetailsExpanded ? "▴ 閉じる" : "▾ 詳細"}</span>
@@ -552,10 +554,10 @@ export function renderJobView(container, state, handlers = {}) {
         </button>
         <div class="bar-wrap" style="margin-top:8px;">
           <div class="bar-label">
-            <span>ジョブEXP${isCurrentMaster ? "（MASTER後も成長継続）" : `（MASTERまで Lv.${currentJobProg.level}/${currentMasterLv}・+${currentMasterBp}BP）`}</span>
+            <span>ジョブEXP${isCurrentMaster ? "（MASTER後も成長継続）" : `（MASTERまで JLv.${currentJobProg.level}/${currentMasterLv}・+${currentMasterBp}BP）`}</span>
             <span>${currentJobProg.exp} / ${reqJobExp} (${jobExpPct}%)</span>
           </div>
-          <div class="bar-track"><div class="bar-fill bar-ct" style="width:${jobExpPct}%"></div></div>
+          <div class="bar-track"><div class="bar-fill bar-jexp" style="width:${jobExpPct}%"></div></div>
         </div>
         <div class="collapsible-body" ${currentJobDetailsExpanded ? "" : "hidden"}>
           <p class="spot-desc">${currentJob.role} — ${currentJob.description}</p>

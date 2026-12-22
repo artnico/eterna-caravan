@@ -456,12 +456,13 @@ export function renderPartyView(container, state, handlers = {}) {
       ? `<div class="member-tabs">${activeParty
           .map((c) => {
             const j = getJobById(c.jobId);
+            const jLv = c.jobLevels?.[c.jobId]?.level || 1;
             return `
               <button type="button" class="member-tab-btn ${
                 c.id === selectedChar.id ? "active" : ""
               }" data-member-id="${c.id}">
-                <span>${c.name}</span>
-                <span class="hint-text">${j ? j.name : ""} Lv.${c.level}</span>
+                <span>${c.name} <span class="char-lv-inline">Lv.${c.level}</span></span>
+                <span class="hint-text">${j ? j.name : ""} <span class="job-lv-inline">JLv.${jLv}</span></span>
               </button>
             `;
           })
@@ -477,14 +478,15 @@ export function renderPartyView(container, state, handlers = {}) {
             ${reserveParty
               .map((c) => {
                 const j = getJobById(c.jobId);
+                const jLv = c.jobLevels?.[c.jobId]?.level || 1;
                 const exp = getMemberExpedition(state, c.id);
                 const statusLabel = exp ? (exp.completed ? "🎁帰還" : "🧭遠征中") : "待機";
                 return `
                   <button type="button" class="member-tab-btn member-tab-reserve ${
                     c.id === selectedChar.id ? "active" : ""
                   }" data-member-id="${c.id}">
-                    <span>${c.name}</span>
-                    <span class="hint-text">${j ? j.name : ""} Lv.${c.level}・${statusLabel}</span>
+                    <span>${c.name} <span class="char-lv-inline">Lv.${c.level}</span></span>
+                    <span class="hint-text">${j ? j.name : ""} <span class="job-lv-inline">JLv.${jLv}</span>・${statusLabel}</span>
                   </button>
                 `;
               })
@@ -505,6 +507,7 @@ export function renderPartyView(container, state, handlers = {}) {
       : "";
 
   const job = getJobById(selectedChar.jobId);
+  const currentJobLv = selectedChar.jobLevels?.[selectedChar.jobId]?.level || 1;
   const stats = calculateCharacterStats(selectedChar);
   const activeSpecialCount = SPECIAL_DERIVED_DEFS.filter(
     (def) => (stats.breakdown?.derived?.[def.prop] || 0) > 0
@@ -662,10 +665,16 @@ export function renderPartyView(container, state, handlers = {}) {
 
       <section class="card">
         <div class="party-char-header">
-          <div>
-            <span class="row-tag">${isReserveSelected ? "控え" : selectedChar.row === "front" ? "前衛" : "後衛"}</span>
-            <strong class="party-char-name">${selectedChar.name}</strong>
-            <span class="party-char-job">${job ? job.name : "冒険者"}</span>
+          <div class="party-char-identity">
+            <div class="party-char-title-line">
+              <span class="row-tag">${isReserveSelected ? "控え" : selectedChar.row === "front" ? "前衛" : "後衛"}</span>
+              <strong class="party-char-name">${selectedChar.name}</strong>
+              <span class="party-char-lv">Lv.${selectedChar.level}</span>
+            </div>
+            <div class="party-char-job-line">
+              <span class="party-char-job">${job ? job.name : "冒険者"}</span>
+              <span class="badge badge-job-lv">JLv.${currentJobLv}</span>
+            </div>
           </div>
           <div class="btn-group">
             <button type="button" class="btn btn-mini" id="btn-toggle-row" data-char-id="${selectedChar.id}" ${
@@ -673,14 +682,13 @@ export function renderPartyView(container, state, handlers = {}) {
             }>
               ${selectedChar.row === "front" ? "後衛へ" : "前衛へ"}
             </button>
-            <span class="party-char-lv">Lv.${selectedChar.level}</span>
           </div>
         </div>
         ${innateHtml}
         ${formationActionHtml}
         <div class="bar-wrap">
           <div class="bar-label">
-            <span>EXP</span>
+            <span>キャラEXP</span>
             <span>${selectedChar.exp} / ${reqExp} (${expPct}%)</span>
           </div>
           <div class="bar-track"><div class="bar-fill bar-exp" style="width:${expPct}%"></div></div>
