@@ -2847,3 +2847,29 @@ body {
   border: 1px solid var(--border-color);
   background-color: var(--bg-card-sub);
 }
+
+/* 装備ロック保護＆レアリティ選択式一括売却 */
+.inv-item-card.inv-item-locked {
+  border-color: rgba(228, 184, 87, 0.65);
+}
+
+.btn-lock-toggle {
+  min-width: 28px;
+  padding-left: 4px;
+  padding-right: 4px;
+}
+
+.btn-lock-toggle.locked {
+  color: var(--accent-gold);
+  border-color: rgba(228, 184, 87, 0.72);
+  background-color: rgba(228, 184, 87, 0.16);
+}
+
+.bulk-sell-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  flex-wrap: wrap;
+  margin-bottom: 6px;
+}

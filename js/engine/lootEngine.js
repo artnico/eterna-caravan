@@ -23,6 +23,7 @@ import { getJobById } from "../../data/jobs.js";
 import {
   appendBattleLog,
   findMemberById,
+  getAllMembers,
   isMemberOnExpedition,
   saveState,
   recordItemDiscovered,
@@ -883,7 +884,65 @@ export function unequipSlot(state, charId, slotId) {
 }
 
 /**
- * インベントリの装備を1つ売却する
+ * 装備の売却保護ロックを切り替える（所持品・装備中どちらにも対応）
+ * @param {object} state
+ * @param {string} itemUid
+ * @returns {{ ok: boolean, locked?: boolean, message: string }}
+ */
+export function toggleEquipmentLock(state, itemUid) {
+  let target = (state.inventory?.equipment || []).find((i) => i.uid === itemUid) || null;
+  if (!target) {
+    for (const char of getAllMembers(state)) {
+      for (const eq of Object.values(char.equipment || {})) {
+        if (eq && eq.uid === itemUid) {
+          target = eq;
+          break;
+        }
+      }
+      if (target) break;
+    }
+  }
+  if (!target) {
+    return { ok: false, message: "対象の装備が見つかりません。" };
+  }
+  target.locked = !target.locked;
+  saveState(state);
+  return {
+    ok: true,
+    locked: target.locked,
+    message: target.locked
+      ? `🔒『${target.name}』を売却保護ロックしました。`
+      : `🔓『${target.name}』のロックを解除しました。`
+  };
+}
+
+/**
+ * 指定レアリティ以下の一括売却対象件数・合計額・保護スキップ件数を集計する
+ * @param {object} state
+ * @param {string} maxRarity
+ * @returns {{ count: number, gold: number, lockedSkipped: number }}
+ */
+export function getBulkSellCandidates(state, maxRarity) {
+  const maxOrder = RARITY_META[maxRarity]?.order ?? 0;
+  let count = 0;
+  let gold = 0;
+  let lockedSkipped = 0;
+  for (const item of state.inventory?.equipment || []) {
+    const order = RARITY_META[item.rarity]?.order ?? 0;
+    if (order > maxOrder) continue;
+    if (item.locked) {
+      lockedSkipped += 1;
+      continue;
+    }
+    if (item.isUniqueDrop) continue;
+    count += 1;
+    gold += item.sellPrice || 5;
+  }
+  return { count, gold, lockedSkipped };
+}
+
+/**
+ * インベントリの装備を1つ売却する（ロック中は売却不可）
  * @param {object} state
  * @param {string} itemUid
  * @returns {number} 獲得ゴールド
@@ -892,6 +951,7 @@ export function sellEquipment(state, itemUid) {
   const list = state.inventory?.equipment || [];
   const idx = list.findIndex((i) => i.uid === itemUid);
   if (idx === -1) return 0;
+  if (list[idx].locked) return 0;
   const [item] = list.splice(idx, 1);
   const gold = item.sellPrice || 5;
   state.gold += gold;
@@ -910,10 +970,10 @@ export function sellEquipment(state, itemUid) {
 }
 
 /**
- * 指定レアリティ以下の所持装備を一括売却する
+ * 指定レアリティ以下の所持装備を一括売却する（ロック中・固有ドロップは自動保護）
  * @param {object} state
  * @param {string} maxRarity
- * @returns {{ count: number, gold: number }}
+ * @returns {{ count: number, gold: number, lockedSkipped: number }}
  */
 export function sellByMaxRarity(state, maxRarity) {
   const maxOrder = RARITY_META[maxRarity]?.order ?? 0;
@@ -921,10 +981,16 @@ export function sellByMaxRarity(state, maxRarity) {
   const kept = [];
   let soldCount = 0;
   let soldGold = 0;
+  let lockedSkipped = 0;
   let magicOrAboveCount = 0;
 
   for (const item of list) {
     const order = RARITY_META[item.rarity]?.order ?? 0;
+    if (order <= maxOrder && item.locked) {
+      lockedSkipped += 1;
+      kept.push(item);
+      continue;
+    }
     if (!item.isUniqueDrop && order <= maxOrder) {
       soldCount += 1;
       soldGold += item.sellPrice || 5;
@@ -949,7 +1015,7 @@ export function sellByMaxRarity(state, maxRarity) {
   }
 
   saveState(state);
-  return { count: soldCount, gold: soldGold };
+  return { count: soldCount, gold: soldGold, lockedSkipped };
 }
 
 /**

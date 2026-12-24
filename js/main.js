@@ -33,6 +33,7 @@ import {
   equipItem,
   unequipSlot,
   autoEquipBest,
+  toggleEquipmentLock,
   sellEquipment,
   sellByMaxRarity,
   rollEquipmentDrop,
@@ -196,12 +197,19 @@ const partyHandlers = {
   },
   onSellItem: (itemUid) => {
     const gold = sellEquipment(state, itemUid);
+    updateTopBar();
     renderCurrentTab(battleEngine.getSnapshot());
     return gold;
   },
-  onBulkSellCommon: () => {
-    const res = sellByMaxRarity(state, "common");
+  onToggleEquipLock: (itemUid) => {
+    const res = toggleEquipmentLock(state, itemUid);
+    renderCurrentTab(battleEngine.getSnapshot());
+    return res;
+  },
+  onBulkSellByRarity: (maxRarity) => {
+    const res = sellByMaxRarity(state, maxRarity);
     updateTopBar();
+    renderCurrentTab(battleEngine.getSnapshot());
     return res;
   },
   onChangeAutoSell: (maxRarity) => {

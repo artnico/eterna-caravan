@@ -32,7 +32,8 @@ import {
 import {
   canEquipWeapon,
   getEquipIncompatibilityReason,
-  getEquipmentBreakdown
+  getEquipmentBreakdown,
+  getBulkSellCandidates
 } from "../engine/lootEngine.js";
 
 const STAT_LABELS = {
@@ -81,6 +82,7 @@ let activeInventoryTab = "equipment"; // equipment | materials | keyItems
 let activeEquipSlot = "main_weapon";
 let activeSubCategory = null;
 let selectedStatKey = null;
+let bulkSellRarity = "common";
 let lastActionFeedback = "";
 const expandedEquipUids = new Set();
 
@@ -570,7 +572,7 @@ export function renderPartyView(container, state, handlers = {}) {
             ${item?.isUniqueDrop ? `<span class="badge badge-unique">★固有</span>` : ""}
             ${
               item
-                ? `<button type="button" class="btn btn-mini btn-unequip" data-char-id="${selectedChar.id}" data-slot-id="${slot.id}" ${
+                ? `<button type="button" class="btn btn-mini btn-lock-toggle ${item.locked ? "locked" : ""}" data-uid="${item.uid}" title="${item.locked ? "ロック解除" : "売却保護ロック"}">${item.locked ? "🔒" : "🔓"}</button><button type="button" class="btn btn-mini btn-unequip" data-char-id="${selectedChar.id}" data-slot-id="${slot.id}" ${
                     isOnExpedition ? "disabled" : ""
                   }>外す</button>`
                 : ""
@@ -879,16 +881,57 @@ export function renderPartyView(container, state, handlers = {}) {
     });
   }
 
-  // コモン一括売却
-  const bulkSellBtn = container.querySelector("#btn-bulk-sell-common");
+  // 一括売却レアリティ選択＆実行
+  const bulkSellSelect = container.querySelector("#select-bulk-sell-rarity");
+  if (bulkSellSelect) {
+    bulkSellSelect.addEventListener("change", (e) => {
+      bulkSellRarity = e.target.value;
+      renderPartyView(container, state, handlers);
+    });
+  }
+  const bulkSellBtn = container.querySelector("#btn-bulk-sell-exec");
   if (bulkSellBtn) {
     bulkSellBtn.addEventListener("click", () => {
-      if (handlers.onBulkSellCommon) {
-        const res = handlers.onBulkSellCommon();
-        lastActionFeedback =
-          res && res.count > 0
-            ? `コモン装備 ${res.count}個 を一括売却しました（+${res.gold} G）`
-            : "売却できるコモン装備がありません。";
+      if (!handlers.onBulkSellByRarity) return;
+      const preview = getBulkSellCandidates(state, bulkSellRarity);
+      if (preview.count <= 0) {
+        lastActionFeedback = "売却できる対象装備がありません（ロック中・固有ドロップは除外）。";
+        renderPartyView(container, state, handlers);
+        return;
+      }
+      const labelMap = {
+        common: "コモン以下",
+        magic: "マジック以下",
+        rare: "レア以下",
+        epic: "エピック以下",
+        legendary: "すべて（レジェンダリー以下）"
+      };
+      const label = labelMap[bulkSellRarity] || bulkSellRarity;
+      if ((RARITY_META[bulkSellRarity]?.order ?? 0) >= RARITY_META.rare.order) {
+        const protectNote =
+          preview.lockedSkipped > 0 ? `\n（🔒ロック中 ${preview.lockedSkipped}個 は保護されます）` : "";
+        const ok = window.confirm(
+          `${label}の装備 ${preview.count}個 を一括売却しますか？（+${preview.gold.toLocaleString()} G）${protectNote}\n※ ★固有ドロップは自動保護されます。`
+        );
+        if (!ok) return;
+      }
+      const res = handlers.onBulkSellByRarity(bulkSellRarity);
+      if (res && res.count > 0) {
+        const skippedText = res.lockedSkipped > 0 ? ` / 🔒${res.lockedSkipped}個保護` : "";
+        lastActionFeedback = `${label} ${res.count}個 を一括売却しました（+${res.gold.toLocaleString()} G${skippedText}）`;
+      } else {
+        lastActionFeedback = "売却できる対象装備がありません。";
+      }
+      renderPartyView(container, state, handlers);
+    });
+  }
+
+  // 装備保護ロック切替
+  for (const btn of container.querySelectorAll(".btn-lock-toggle")) {
+    btn.addEventListener("click", () => {
+      if (handlers.onToggleEquipLock) {
+        const res = handlers.onToggleEquipLock(btn.dataset.uid);
+        lastActionFeedback = res?.message || "";
         renderPartyView(container, state, handlers);
       }
     });
@@ -909,7 +952,11 @@ export function renderPartyView(container, state, handlers = {}) {
     btn.addEventListener("click", () => {
       if (handlers.onSellItem) {
         const gold = handlers.onSellItem(btn.dataset.uid);
-        lastActionFeedback = `装備を ${gold} G で売却しました。`;
+        lastActionFeedback =
+          gold > 0
+            ? `装備を ${gold} G で売却しました。`
+            : "保護ロック中のため売却できません。";
+        renderPartyView(container, state, handlers);
       }
     });
   }
@@ -1029,7 +1076,10 @@ function renderInventorySection(state, selectedChar, isOnExpedition = false) {
     const targetItems = activeSubCategory ? categoryGroups.get(activeSubCategory) || [] : [];
     const sorted = [...targetItems].sort((a, b) => {
       const diff = (RARITY_META[b.rarity]?.order || 0) - (RARITY_META[a.rarity]?.order || 0);
-      return diff !== 0 ? diff : (b.sellPrice || 0) - (a.sellPrice || 0);
+      if (diff !== 0) return diff;
+      const lockDiff = Number(Boolean(b.locked)) - Number(Boolean(a.locked));
+      if (lockDiff !== 0) return lockDiff;
+      return (b.sellPrice || 0) - (a.sellPrice || 0);
     });
 
     const globalDetailed = Boolean(state.settings?.showEquipDetailBreakdown);
@@ -1055,7 +1105,7 @@ function renderInventorySection(state, selectedChar, isOnExpedition = false) {
               const detailHtml = renderEquipStatsBlock(item, itemDetailed, { align: "left" });
 
               return `
-                <div class="inv-item-card">
+                <div class="inv-item-card ${item.locked ? "inv-item-locked" : ""}">
                   <div class="inv-item-top">
                     <span class="equip-item-name rarity-${item.rarity}">[${rMeta.label}] ${formatEquipmentName(item)}</span>
                     <span>
@@ -1075,10 +1125,13 @@ function renderInventorySection(state, selectedChar, isOnExpedition = false) {
                   <div class="inv-item-actions">
                     <span class="hint-text">売値 ${item.sellPrice} G${equipable ? "" : ` ・${incompatReason}`}</span>
                     <div class="btn-group">
+                      <button type="button" class="btn btn-mini btn-lock-toggle ${item.locked ? "locked" : ""}" data-uid="${item.uid}" title="${item.locked ? "ロック解除" : "売却保護ロック"}">${item.locked ? "🔒" : "🔓"}</button>
                       <button type="button" class="btn btn-mini btn-equip-item" data-uid="${item.uid}" ${
                         equipable && !isOnExpedition ? "" : "disabled"
                       }>装備</button>
-                      <button type="button" class="btn btn-mini btn-danger btn-sell-item" data-uid="${item.uid}">売却</button>
+                      <button type="button" class="btn btn-mini btn-danger btn-sell-item" data-uid="${item.uid}" ${
+                        item.locked ? "disabled" : ""
+                      }>${item.locked ? "保護中" : "売却"}</button>
                     </div>
                   </div>
                 </div>
@@ -1087,6 +1140,7 @@ function renderInventorySection(state, selectedChar, isOnExpedition = false) {
             .join("")
         : `<p class="hint-text">「${currentSlotMeta ? currentSlotMeta.label : activeEquipSlot}」の所持装備はありません。</p>`;
 
+    const bulkPreview = getBulkSellCandidates(state, bulkSellRarity);
     bodyHtml = `
       <div class="filter-bar">
         <label class="filter-label">
@@ -1096,10 +1150,26 @@ function renderInventorySection(state, selectedChar, isOnExpedition = false) {
             <option value="common" ${autoSell === "common" ? "selected" : ""}>コモン以下</option>
             <option value="magic" ${autoSell === "magic" ? "selected" : ""}>マジック以下</option>
             <option value="rare" ${autoSell === "rare" ? "selected" : ""}>レア以下</option>
+            <option value="epic" ${autoSell === "epic" ? "selected" : ""}>エピック以下</option>
           </select>
         </label>
-        <button type="button" class="btn btn-small" id="btn-bulk-sell-common">コモン一括売却</button>
       </div>
+      <div class="bulk-sell-bar">
+        <label class="filter-label">
+          <span>一括売却</span>
+          <select id="select-bulk-sell-rarity" class="strategy-select">
+            <option value="common" ${bulkSellRarity === "common" ? "selected" : ""}>コモン以下</option>
+            <option value="magic" ${bulkSellRarity === "magic" ? "selected" : ""}>マジック以下</option>
+            <option value="rare" ${bulkSellRarity === "rare" ? "selected" : ""}>レア以下</option>
+            <option value="epic" ${bulkSellRarity === "epic" ? "selected" : ""}>エピック以下</option>
+            <option value="legendary" ${bulkSellRarity === "legendary" ? "selected" : ""}>すべて</option>
+          </select>
+        </label>
+        <button type="button" class="btn btn-small btn-danger" id="btn-bulk-sell-exec" ${
+          bulkPreview.count === 0 ? "disabled" : ""
+        }>一括売却 (${bulkPreview.count}個 / +${bulkPreview.gold.toLocaleString()}G)</button>
+      </div>
+      <div class="hint-text" style="margin:-2px 0 6px;">※ 🔒ロック中・★固有ドロップは一括売却から自動保護されます</div>
       <div class="slot-tabs" aria-label="装備部位タブ">${slotTabsHtml}</div>
       ${subCatTabsHtml}
       <div class="inv-list">${itemsHtml}</div>

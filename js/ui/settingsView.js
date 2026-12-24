@@ -108,6 +108,7 @@ export function renderSettingsModal(container, state, snapshot, handlers) {
             <option value="common" ${autoSell === "common" ? "selected" : ""}>コモン以下</option>
             <option value="magic" ${autoSell === "magic" ? "selected" : ""}>マジック以下</option>
             <option value="rare" ${autoSell === "rare" ? "selected" : ""}>レア以下</option>
+            <option value="epic" ${autoSell === "epic" ? "selected" : ""}>エピック以下</option>
           </select>
         </div>
 
