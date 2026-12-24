@@ -2256,7 +2256,7 @@ export const BASE_ITEMS = [
     tags: ["weapon:spear"],
     description: "星環の玉座を守護する竜兵が携える星辰の長戟。"
   },
-  // === 秘境エンドボス3体専用ユニーク装備 ===
+  // === 秘境エンドボス3体専用ユニーク装備（各3種・計9種） ===
   {
     id: "uniq_leviathan_abyss_spear",
     name: "深淵海竜の蒼穹矛",
@@ -2306,6 +2306,96 @@ export const BASE_ITEMS = [
     grant_skill_id: "skill_eq_origin_singularity",
     tags: ["sub:grimoire"],
     description: "原初星竜バハムートの叡智が刻まれた創世の禁書。究極奥義『原初星環・創世光』を使用可能にする。"
+  },
+  {
+    id: "uniq_leviathan_scale_mail",
+    name: "海竜王の蒼鱗鎧",
+    slot: "body",
+    sub_category: "重鎧",
+    min_level: 80,
+    base_price: 1250,
+    drop_only: true,
+    unique_drop: true,
+    base_stats: { HP: 360, DEF: 112, MDEF: 108, SPD: 16 },
+    modifiers: { dmg_cut_pct: [10, 16], status_resist_pct: [18, 28], hp_regen_pct: [4, 7], heal_power_pct: [14, 24] },
+    grant_skill_id: "skill_eq_leviathan_aegis",
+    tags: ["armor:heavy"],
+    description: "深淵海竜リヴァイアサンの蒼鱗で編まれた伝説鎧。全体大回復『深海癒しの潮』を宿す。"
+  },
+  {
+    id: "uniq_leviathan_abyss_pearl",
+    name: "深淵の海竜宝珠",
+    slot: "accessory_a",
+    sub_category: "装飾品",
+    min_level: 80,
+    base_price: 1180,
+    drop_only: true,
+    unique_drop: true,
+    base_stats: { MATK: 76, MP: 85, SPD: 26, LUK: 30 },
+    modifiers: { water_dmg_pct: [16, 26], thunder_dmg_pct: [16, 26], mp_regen_flat: [2, 4], mp_cost_cut_pct: [10, 18], drop_rate_pct: [10, 18] },
+    tags: [],
+    description: "深淵海竜リヴァイアサンの体内で結晶化した極上の蒼宝珠。魔力循環と水・雷の威力を極める。"
+  },
+  {
+    id: "uniq_behemoth_titan_blade",
+    name: "巨獣王の覇砕大剣",
+    slot: "main_weapon",
+    weapon_type: "greatsword",
+    sub_category: "大剣",
+    min_level: 90,
+    base_price: 1580,
+    drop_only: true,
+    unique_drop: true,
+    base_stats: { ATK: 215, HP: 320, DEF: 48, TEC: 24 },
+    modifiers: { def_pen_pct: [16, 26], crit_dmg_pct: [20, 32], lifesteal_pct: [6, 12], boss_dmg_pct: [14, 24] },
+    grant_skill_id: "skill_eq_behemoth_meteor",
+    tags: ["weapon:greatsword"],
+    description: "砂塵巨獣ベヒーモスの角と剛骨から鍛えた無属性大剣。超重撃『巨獣メテオインパクト』を宿す。"
+  },
+  {
+    id: "uniq_behemoth_war_gauntlet",
+    name: "ベヒーモスの剛腕篭手",
+    slot: "arms",
+    sub_category: "篭手",
+    min_level: 90,
+    base_price: 1460,
+    drop_only: true,
+    unique_drop: true,
+    base_stats: { ATK: 68, DEF: 74, HP: 220, TEC: 26 },
+    modifiers: { atk_pct: [10, 18], follow_up_pct: [10, 18], counter_pct: [14, 24], crit_rate_pct: [6, 12] },
+    tags: [],
+    description: "砂塵巨獣ベヒーモスの覇気を封じた重篭手。反撃と追撃の猛攻を叩き込む前衛最終装備。"
+  },
+  {
+    id: "uniq_bahamut_astral_sword",
+    name: "星竜王の天翔聖剣",
+    element: "holy",
+    slot: "main_weapon",
+    weapon_type: "sword",
+    sub_category: "剣",
+    min_level: 105,
+    base_price: 2100,
+    drop_only: true,
+    unique_drop: true,
+    base_stats: { ATK: 196, MATK: 145, SPD: 42, TEC: 38 },
+    modifiers: { holy_dmg_pct: [20, 32], crit_rate_pct: [10, 16], follow_up_pct: [12, 20], def_pen_pct: [16, 26] },
+    grant_skill_id: "skill_eq_bahamut_megaflare",
+    tags: ["weapon:sword"],
+    description: "原初星竜バハムートの星翼を象った片手聖剣。『原初星竜の創世書』と同時装備可能。奥義『星竜メガフレア・ブレイド』を宿す。"
+  },
+  {
+    id: "uniq_bahamut_star_crown",
+    name: "バハムートの星環宝冠",
+    slot: "accessory_b",
+    sub_category: "装飾品",
+    min_level: 105,
+    base_price: 2050,
+    drop_only: true,
+    unique_drop: true,
+    base_stats: { HP: 280, MP: 120, ATK: 62, MATK: 62, DEF: 56, MDEF: 56, SPD: 34, TEC: 30, LUK: 42 },
+    modifiers: { init_ct_pct: [20, 35], reaction_dmg_pct: [18, 28], dmg_cut_pct: [8, 14], rarity_up_pct: [20, 32] },
+    tags: [],
+    description: "原初星竜バハムートの戴く星環の王冠。全能力・開幕CT・連携火力・レア度UPを極限まで高める至高の装飾品。"
   },
   // === 手動ダンジョン限定素材クラフト専用装備 ===
   {

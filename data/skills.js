@@ -1691,7 +1691,7 @@ export const SKILLS = [
     description: "防御35%無視・会心率+30%の無属性居合斬り。試練剣の固有技。"
   },
 
-  // 秘境エンドボス3体専用奥義（3種）
+  // 秘境エンドボス3体専用奥義（6種）
   {
     id: "skill_eq_leviathan_surge",
     name: "深淵リヴァイアサン",
@@ -1737,6 +1737,53 @@ export const SKILLS = [
     tags: ["sub:grimoire", "element:holy", "action:magic"],
     apply_status: null,
     description: "魔法防御45%無視・確定会心・吸血20%を兼ねる原初創世の究極奥義。"
+  },
+  {
+    id: "skill_eq_leviathan_aegis",
+    name: "深海癒しの潮",
+    type: "active",
+    target: "all_allies",
+    is_heal: true,
+    mp_cost: 14,
+    heal_rate: 1.25,
+    hp_pct_heal: 0.3,
+    stat_type: "MATK",
+    element: "water",
+    tags: ["element:water", "action:heal"],
+    apply_status: null,
+    description: "清らかな深海の潮で味方全員のHPを大きく回復する（最大HPの30%＋魔力大補正）。"
+  },
+  {
+    id: "skill_eq_behemoth_meteor",
+    name: "巨獣メテオインパクト",
+    type: "active",
+    target: "single",
+    mp_cost: 17,
+    power_rate: 2.35,
+    def_ignore_rate: 0.4,
+    stat_type: "ATK",
+    element: "none",
+    tags: ["weapon:greatsword", "weapon:two_hand", "action:melee", "trigger:heavy_impact"],
+    apply_status: { id: "armor_break", chance: 0.7, duration: 3 },
+    description: "防御40%無視の無属性超重撃を叩き込み、高確率で『防御低下』を与える。重撃連携の起爆可。"
+  },
+  {
+    id: "skill_eq_bahamut_megaflare",
+    name: "星竜メガフレア・ブレイド",
+    type: "active",
+    target: "single",
+    mp_cost: 18,
+    power_rate: 0.88,
+    hits: 3,
+    def_ignore_rate: 0.35,
+    crit_bonus_pct: 25,
+    self_ct_bonus: 25,
+    stat_type: "ATK",
+    hybrid_matk_rate: 0.4,
+    element: "holy",
+    tags: ["weapon:sword", "element:holy", "action:melee"],
+    apply_status: null,
+    description: "魔力複合・防御35%無視・会心+25%の聖光3連斬を放ち、行動後CTを+25加速する。"
   },
 
   // === 既存 Tier 2（10職）段階習得スキル（Lv.4 / Lv.7パッシブ / Lv.10奥義） ===
