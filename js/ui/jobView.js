@@ -407,7 +407,7 @@ export function renderJobView(container, state, handlers = {}) {
             <strong>🔒 Tier 4（極致職）— 今後追加予定</strong>
             <span class="badge badge-paused">Coming Soon</span>
           </div>
-          <p class="skill-desc">複合職（Tier 3）・上位熟練度・極秘境踏破の先に解放される伝説の極致ジョブ群です。今後のアップデートで追加予定です！</p>
+          <p class="skill-desc">複合職（Tier 3）・上位熟練度・秘境踏破の先に解放される伝説の極致ジョブ群です。今後のアップデートで追加予定です！</p>
         </div>
       `;
 

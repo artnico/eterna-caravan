@@ -111,7 +111,7 @@ export function addRegionContrib(state, regionId, expAmount, options = {}) {
     if (contrib.rank === secretReqRank) {
       appendBattleLog(
         state,
-        `✨【${townName}】街の発展により『極秘境』の噂が立った！（探索中に超低確率で発見可能）`,
+        `✨【${townName}】街の発展により『秘境』の噂が立った！（探索中に超低確率で発見可能）`,
         "discovery"
       );
     }

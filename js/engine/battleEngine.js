@@ -409,7 +409,10 @@ export class BattleEngine {
     this.enemies = this._instantiateEnemies(templates, {
       idPrefix: "dg",
       isElite: Boolean(options.isElite),
-      isBoss
+      isBoss,
+      isDungeon: true,
+      isSecretRealm: Boolean(options.spot?.is_secret_realm),
+      targetLevel: options.spot?.is_secret_realm ? options.spot.recommended_lv || 80 : null
     });
     this.selectedTargetId = this.enemies[0]?.id || null;
 
@@ -1514,7 +1517,10 @@ export class BattleEngine {
     this.enemies = this._instantiateEnemies(templates, {
       idPrefix: "fld",
       isElite: false,
-      isBoss: false
+      isBoss: false,
+      isDungeon: false,
+      isSecretRealm: Boolean(spot?.is_secret_realm),
+      targetLevel: spot?.is_secret_realm ? spot.recommended_lv || 75 : null
     });
     this.selectedTargetId = this.enemies[0]?.id || null;
 
@@ -1575,8 +1581,10 @@ export class BattleEngine {
 
   /**
    * 敵テンプレート配列からランタイム敵ユニットを生成する（同種複数時はA/B/Cを付与）
+   * 通常フィールドは現状維持。ダンジョン・ボス・秘境のみ速度・攻撃力・防御貫通を強化し、
+   * 秘境の雑魚敵は推奨Lv（Lv.75〜105）へ自動スケーリングする。
    * @param {Array<object>} templates
-   * @param {{ idPrefix: string, isElite: boolean, isBoss: boolean }} options
+   * @param {{ idPrefix: string, isElite: boolean, isBoss: boolean, isDungeon?: boolean, isSecretRealm?: boolean, targetLevel?: number|null }} options
    * @returns {Array<object>}
    */
   _instantiateEnemies(templates, options) {
@@ -1587,19 +1595,98 @@ export class BattleEngine {
     const seenByTemplate = {};
     const letters = ["A", "B", "C", "D", "E"];
     const eliteMult = options.isElite ? 1.2 : 1.0;
+    const isDungeon = Boolean(options.isDungeon);
+    const isSecretRealm = Boolean(options.isSecretRealm);
+    const targetLevel = options.targetLevel || null;
 
     return templates.map((template, index) => {
       const idx = seenByTemplate[template.id] || 0;
       seenByTemplate[template.id] = idx + 1;
       const suffix = countsByTemplate[template.id] > 1 ? letters[idx] || String(idx + 1) : "";
-      const baseName = options.isElite ? `強敵・${template.name}` : template.name;
-      const maxHp = Math.round(template.stats.HP * eliteMult);
+      const isBossUnit = Boolean(options.isBoss || template.is_boss);
+      const scaleSecretMob = Boolean(isSecretRealm && !isBossUnit && targetLevel);
+
+      let effLv = template.level || 1;
+      let maxHp = Math.round(template.stats.HP * eliteMult);
+      let atk = Math.round(template.stats.ATK * eliteMult);
+      let matk = Math.round(template.stats.MATK * eliteMult);
+      let def = template.stats.DEF;
+      let mdef = template.stats.MDEF;
+      let spd = template.stats.SPD;
+      let tec = template.stats.TEC;
+      let exp = Math.round((template.exp || 20) * eliteMult);
+      let gold = Math.round((template.gold || 10) * eliteMult);
+      let baseName = options.isElite ? `強敵・${template.name}` : template.name;
+
+      // 秘境の雑魚敵は推奨Lv（Lv.75〜105）相当へ自動スケーリング
+      if (scaleSecretMob) {
+        const baseLv = Math.max(1, template.level || 1);
+        effLv = Math.max(baseLv, targetLevel);
+        const lvRatio = effLv / baseLv;
+        const hpGrowth = Math.pow(lvRatio, 1.05);
+        const offGrowth = Math.pow(lvRatio, 0.92);
+        const defGrowth = Math.pow(lvRatio, 0.85);
+        const atkBase = Math.max(1, template.stats.ATK || 1);
+        const matkBase = Math.max(1, template.stats.MATK || 1);
+        const offMax = Math.max(atkBase, matkBase);
+        const targetOffBase = effLv * 11.5;
+
+        maxHp = Math.round(
+          Math.max(template.stats.HP * hpGrowth, effLv * 75 + effLv * effLv * 0.45) * eliteMult
+        );
+        atk = Math.round(
+          Math.max(atkBase * offGrowth, targetOffBase * (atkBase / offMax)) * eliteMult
+        );
+        matk = Math.round(
+          Math.max(matkBase * offGrowth, targetOffBase * (matkBase / offMax)) * eliteMult
+        );
+        def = Math.max(Math.round((template.stats.DEF || 10) * defGrowth), Math.round(effLv * 5.2));
+        mdef = Math.max(
+          Math.round((template.stats.MDEF || 10) * defGrowth),
+          Math.round(effLv * 5.0)
+        );
+        spd = Math.max(template.stats.SPD || 10, Math.round(55 + effLv * 1.7));
+        tec = Math.max(template.stats.TEC || 10, Math.round(25 + effLv * 0.7));
+        exp = Math.round(Math.max(template.exp || 20, effLv * 15) * eliteMult);
+        gold = Math.round(Math.max(template.gold || 10, effLv * 11) * eliteMult);
+        baseName = options.isElite ? `秘境強敵・${template.name}` : `秘境・${template.name}`;
+      }
+
+      // 通常フィールド以外のダンジョン・ボス・秘境のみ攻撃力・速度・防御貫通を強化
+      let enemyDefIgnoreRate = 0;
+      if (isDungeon || isBossUnit || isSecretRealm) {
+        let offenseMult = 1.0;
+        if (isSecretRealm && isBossUnit) {
+          offenseMult = 1.35;
+          spd = Math.max(spd, Math.round(70 + effLv * 1.95));
+          enemyDefIgnoreRate = 0.35;
+        } else if (isBossUnit) {
+          offenseMult = 1.45;
+          spd = Math.max(spd, Math.round((spd + effLv * 1.75) * 1.15));
+          enemyDefIgnoreRate = 0.25;
+        } else if (isSecretRealm) {
+          offenseMult = 1.25;
+          spd = Math.max(spd, Math.round(55 + effLv * 1.7));
+          enemyDefIgnoreRate = 0.25;
+        } else {
+          offenseMult = 1.32;
+          spd = Math.max(spd, Math.round(spd + effLv * 1.45));
+          enemyDefIgnoreRate = 0.15;
+        }
+        atk = Math.round(atk * offenseMult);
+        matk = Math.round(matk * offenseMult);
+      }
+
       const eStats = {
         ...template.stats,
         HP: maxHp,
-        ATK: Math.round(template.stats.ATK * eliteMult),
-        MATK: Math.round(template.stats.MATK * eliteMult),
-        critRate: 5 + template.stats.TEC * 0.2,
+        ATK: atk,
+        MATK: matk,
+        DEF: def,
+        MDEF: mdef,
+        SPD: spd,
+        TEC: tec,
+        critRate: 5 + tec * 0.2,
         critMult: 1.5
       };
 
@@ -1608,9 +1695,10 @@ export class BattleEngine {
         templateId: template.id,
         name: `${baseName}${suffix}`,
         side: "enemy",
-        isBoss: Boolean(options.isBoss || template.is_boss),
+        isBoss: isBossUnit,
         isRare: Boolean(template.is_rare),
-        level: template.level,
+        enemyDefIgnoreRate,
+        level: effLv,
         element: template.element,
         weaknesses: template.weaknesses || [],
         resistances: template.resistances || [],
@@ -1626,8 +1714,8 @@ export class BattleEngine {
         chargeInterval: template.charge_interval || 3,
         chargeSkillId: template.charge_skill_id || null,
         chargeWarning: template.charge_warning || "",
-        exp: Math.round((template.exp || 20) * eliteMult),
-        gold: Math.round((template.gold || 10) * eliteMult),
+        exp,
+        gold,
         equip_drop_rate: options.isBoss
           ? 1.0
           : (template.equip_drop_rate || 0.2) + (options.isElite ? 0.2 : 0),
@@ -2849,7 +2937,7 @@ export class BattleEngine {
     }
 
     if (actor.aiStrategy === "heal_priority") {
-      if (lowestAllyRatio <= 0.65 && allyHealSkills.length > 0) {
+      if (lowestAllyRatio <= 0.72 && allyHealSkills.length > 0) {
         return pickAllyHeal();
       }
       if (actor.hp <= actor.maxHp * 0.5 && selfHealSkills.length > 0) {
@@ -2912,7 +3000,8 @@ export class BattleEngine {
       (skill.def_ignore_rate || 0) +
         (reaction?.def_ignore_rate || 0) +
         Math.min(60, attacker.stats?.defPenPct || 0) / 100 +
-        (skill._isNonElementalMastery ? NON_ELEMENTAL_WEAPON_CONFIG.pureDefIgnorePct / 100 : 0)
+        (skill._isNonElementalMastery ? NON_ELEMENTAL_WEAPON_CONFIG.pureDefIgnorePct / 100 : 0) +
+        (attacker.side === "enemy" ? attacker.enemyDefIgnoreRate || 0 : 0)
     );
     const effectiveDef = rawDef * armorBreakMult * (1 - defIgnoreRate);
 

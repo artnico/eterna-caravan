@@ -959,9 +959,9 @@ export function renderTownView(container, state, handlers = {}) {
   const townBonusHtml =
     contrib.rank >= TOWN_RANK_CONFIG.bonusStartRank
       ? `<div class="hint-text" style="margin:4px 0 6px;">🏛 発展ボーナス：獲得G+${townBonus.goldGainPct}% / EXP+${townBonus.expGainPct}% / ドロップ+${townBonus.dropRatePct}% / レア度+${townBonus.rarityUpPct}% / 工房割引-${townBonus.smithDiscountPct}%${
-          contrib.rank >= secretReqRank ? " ／ ✨極秘境発見条件クリア" : ` ／ 極秘境はLv.${secretReqRank}`
+          contrib.rank >= secretReqRank ? " ／ ✨秘境発見条件クリア" : ` ／ 秘境はLv.${secretReqRank}`
         }</div>`
-      : `<div class="hint-text" style="margin:4px 0 6px;">🏛 機能解放フェーズ（Lv.6〜微量共通ボーナス／Lv.${secretReqRank}で極秘境発見解放）${
+      : `<div class="hint-text" style="margin:4px 0 6px;">🏛 機能解放フェーズ（Lv.6〜微量共通ボーナス／Lv.${secretReqRank}で秘境発見解放）${
           nextMilestoneRank
             ? `<br>次Lv.${nextMilestoneRank}：${TOWN_RANK_CONFIG.milestoneHints[nextMilestoneRank]}`
             : ""
@@ -1737,8 +1737,8 @@ export function renderWorldMapView(container, state, handlers = {}) {
               <div class="map-spot map-locked">
                 <span>${
                   ready
-                    ? `✨ ？？？［未発見の極秘境（${spot.type === "field" ? "自動周回" : "手動探索"}・超低確率）］`
-                    : `🔒 ？？？［極秘境：街ランク Lv.${reqR} 以上で発見可能］`
+                    ? `✨ ？？？［未発見の秘境（${spot.type === "field" ? "自動周回" : "手動探索"}・超低確率）］`
+                    : `🔒 ？？？［秘境：街ランク Lv.${reqR} 以上で発見可能］`
                 }</span>
                 <span class="badge badge-subtle">${ready ? "探索可" : `街Lv.${reqR}`}</span>
               </div>
@@ -1755,10 +1755,10 @@ export function renderWorldMapView(container, state, handlers = {}) {
         const typeLabel =
           spot.type === "field"
             ? spot.is_secret_realm
-              ? "極秘境（自動周回狩場）"
+              ? "秘境（自動周回狩場）"
               : "自動周回狩場"
             : spot.type === "hidden_dungeon"
-            ? `${spot.is_secret_realm ? "極秘境ダンジョン" : "隠しダンジョン"}（${spot.steps || 5}層）`
+            ? `${spot.is_secret_realm ? "秘境ダンジョン" : "隠しダンジョン"}（${spot.steps || 5}層）`
             : `国境関所（${spot.steps || 4}層）`;
 
         let actionHtml = `<span class="badge badge-subtle">解放済</span>`;
@@ -1781,7 +1781,7 @@ export function renderWorldMapView(container, state, handlers = {}) {
           <div class="map-spot ${isCurrent ? "map-current" : ""}">
             <div>
               <strong>${spot.name}</strong>
-              ${spot.is_secret_realm ? `<span class="badge badge-unique">✨極秘境</span>` : ""}
+              ${spot.is_secret_realm ? `<span class="badge badge-unique">✨秘境</span>` : ""}
               ${isNew ? `<span class="badge badge-new">NEW!</span>` : ""}
               <div class="hint-text">${typeLabel}（推奨 Lv.${spot.recommended_lv}）</div>
               ${dropHintHtml}

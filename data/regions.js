@@ -64,7 +64,7 @@ export const REGIONS = [
             required_town_rank: 7,
             is_secret_realm: true,
             bonus_mastery: "gathering_excavation",
-            message: "✨ 古王都の星盤が共鳴し、極秘境『星降る古王の聖域』への道が開かれた！"
+            message: "✨ 古王都の星盤が共鳴し、秘境『星降る古王の聖域』への道が開かれた！"
           }
         ]
       },
@@ -131,9 +131,9 @@ export const REGIONS = [
         is_secret_realm: true,
         required_town_rank: 7,
         unlocked_by_default: false,
-        recommended_lv: 22,
-        rarity_bonus_pct: 120,
-        description: "街ランクLv.7以上で稀に発見される極秘境。星光の満ちる古王の聖域で高レア装備と熟練度を狙える。",
+        recommended_lv: 75,
+        rarity_bonus_pct: 230,
+        description: "街ランクLv.7以上で発見されるエテルナ踏破後の秘境。強化された古王の魔物が徘徊する高難度狩場。",
         enemy_pool: [
           { enemy_id: "chapel_skeleton", weight: 35 },
           { enemy_id: "chapel_wraith", weight: 30 },
@@ -215,7 +215,7 @@ export const REGIONS = [
             required_town_rank: 7,
             is_secret_realm: true,
             bonus_mastery: "gathering_excavation",
-            message: "✨ 潮の割れ目の奥底に、極秘境『深淵海溝の竜宮跡』を発見した！"
+            message: "✨ 潮の割れ目の奥底に、秘境『深淵海溝の竜宮跡』を発見した！"
           }
         ]
       },
@@ -318,9 +318,9 @@ export const REGIONS = [
         required_town_rank: 7,
         unlocked_by_default: false,
         steps: 7,
-        recommended_lv: 32,
-        rarity_bonus_pct: 150,
-        description: "街ランクLv.7以上で稀に発見される極秘境ダンジョン。最奥に『深淵海竜リヴァイアサン』が潜む。",
+        recommended_lv: 80,
+        rarity_bonus_pct: 260,
+        description: "街ランクLv.7以上で発見されるエテルナ踏破後の秘境ダンジョン。最奥に『深淵海竜リヴァイアサン』が潜む。",
         enemy_pool: [
           { enemy_id: "abyss_siren", weight: 35 },
           { enemy_id: "ghost_sailor", weight: 30 },
@@ -328,8 +328,8 @@ export const REGIONS = [
         ],
         boss_id: "boss_abyssal_leviathan",
         first_clear_reward: {
-          gold: 2500,
-          message: "極秘境踏破！『深淵海溝の竜宮跡』を制覇し 2500 G を獲得した！"
+          gold: 12000,
+          message: "秘境踏破！『深淵海溝の竜宮跡』を制覇し 12000 G を獲得した！"
         }
       }
     ]
@@ -407,7 +407,7 @@ export const REGIONS = [
             required_town_rank: 7,
             is_secret_realm: true,
             bonus_mastery: "gathering_excavation",
-            message: "✨ 封印隔壁が解錠され、極秘境『零号魔導炉の禁区』への立入経路を発見した！"
+            message: "✨ 封印隔壁が解錠され、秘境『零号魔導炉の禁区』への立入経路を発見した！"
           }
         ]
       },
@@ -510,9 +510,9 @@ export const REGIONS = [
         is_secret_realm: true,
         required_town_rank: 7,
         unlocked_by_default: false,
-        recommended_lv: 42,
-        rarity_bonus_pct: 165,
-        description: "街ランクLv.7以上で稀に発見される極秘境。超高濃度の魔導炉が眠る機工都市の最深狩場。",
+        recommended_lv: 85,
+        rarity_bonus_pct: 280,
+        description: "街ランクLv.7以上で発見されるエテルナ踏破後の秘境。超高濃度の魔導炉が眠る最深機工狩場。",
         enemy_pool: [
           { enemy_id: "automaton_turret", weight: 35 },
           { enemy_id: "arc_drone", weight: 35 },
@@ -594,7 +594,7 @@ export const REGIONS = [
             required_town_rank: 7,
             is_secret_realm: true,
             bonus_mastery: "gathering_excavation",
-            message: "✨ 陽炎が幾重にも重なり、極秘境『永劫蜃気楼の黄金宮』への門が姿を現した！"
+            message: "✨ 陽炎が幾重にも重なり、秘境『永劫蜃気楼の黄金宮』への門が姿を現した！"
           }
         ]
       },
@@ -706,9 +706,9 @@ export const REGIONS = [
         required_town_rank: 7,
         unlocked_by_default: false,
         steps: 7,
-        recommended_lv: 52,
-        rarity_bonus_pct: 190,
-        description: "街ランクLv.7以上で稀に発見される極秘境ダンジョン。最奥で『永劫蜃気楼の黄金帝』が待ち受ける。",
+        recommended_lv: 90,
+        rarity_bonus_pct: 300,
+        description: "街ランクLv.7以上で発見されるエテルナ踏破後の秘境ダンジョン。最奥で『砂塵巨獣ベヒーモス』が待ち受ける。",
         enemy_pool: [
           { enemy_id: "obsidian_sentinel", weight: 35 },
           { enemy_id: "mirage_djinn", weight: 35 },
@@ -716,8 +716,8 @@ export const REGIONS = [
         ],
         boss_id: "boss_mirage_emperor",
         first_clear_reward: {
-          gold: 5500,
-          message: "極秘境踏破！『永劫蜃気楼の黄金宮』を制覇し 5500 G を獲得した！"
+          gold: 18000,
+          message: "秘境踏破！『永劫蜃気楼の黄金宮』を制覇し 18000 G を獲得した！"
         }
       }
     ]
@@ -795,7 +795,7 @@ export const REGIONS = [
             required_town_rank: 7,
             is_secret_realm: true,
             bonus_mastery: "gathering_excavation",
-            message: "✨ 極光の階段が雲を突き抜け、極秘境『極光冠の凍峰頂』へと繋がった！"
+            message: "✨ 極光の階段が雲を突き抜け、秘境『極光冠の凍峰頂』へと繋がった！"
           }
         ]
       },
@@ -887,9 +887,9 @@ export const REGIONS = [
         is_secret_realm: true,
         required_town_rank: 7,
         unlocked_by_default: false,
-        recommended_lv: 62,
-        rarity_bonus_pct: 215,
-        description: "街ランクLv.7以上で稀に発見される極秘境。絶え間ない極光の下、精鋭の氷魔が徘徊する究極狩場。",
+        recommended_lv: 95,
+        rarity_bonus_pct: 320,
+        description: "街ランクLv.7以上で発見されるエテルナ踏破後の秘境。絶え間ない極光の下、極限の氷魔が徘徊する究極狩場。",
         enemy_pool: [
           { enemy_id: "einherjar_knight", weight: 35 },
           { enemy_id: "ice_valkyrie", weight: 35 },
@@ -971,7 +971,7 @@ export const REGIONS = [
             required_town_rank: 8,
             is_secret_realm: true,
             bonus_mastery: "gathering_excavation",
-            message: "✨ 星環の深層座標が解放され、究極の極秘境『原初星環の深淵』が姿を現した！"
+            message: "✨ 星環の深層座標が解放され、究極の秘境『原初星環の深淵』が姿を現した！"
           }
         ]
       },
@@ -1008,7 +1008,7 @@ export const REGIONS = [
         steps: 7,
         recommended_lv: 70,
         rarity_bonus_pct: 250,
-        description: "エテルナ・キャラバンの旅の終着点。最奥に星環の古神エテルナが君臨する。初踏破で貢献度×1.5（投資除く）・極秘境発見率×2の秘宝『星環踏破の証』を獲得。",
+        description: "エテルナ・キャラバンの旅の終着点。最奥に星環の古神エテルナが君臨する。初踏破で貢献度×1.5（投資除く）・秘境発見率×2の秘宝『星環踏破の証』を獲得。",
         enemy_pool: [
           { enemy_id: "star_drake_lancer", weight: 40 },
           { enemy_id: "astral_guardian", weight: 30 },
@@ -1020,9 +1020,9 @@ export const REGIONS = [
           gold: 10000,
           keyItem: {
             id: "key_eternal_crown",
-            name: "星環踏破の証（貢献度×1.5・極秘境発見率×2）"
+            name: "星環踏破の証（貢献度×1.5・秘境発見率×2）"
           },
-          message: "完全踏破！至高のクレスト『星環の紋章』と秘宝『星環踏破の証（貢献度×1.5・極秘境発見率×2）』・10000 G を獲得した！"
+          message: "完全踏破！至高のクレスト『星環の紋章』と秘宝『星環踏破の証（貢献度×1.5・秘境発見率×2）』・10000 G を獲得した！"
         }
       },
       {
@@ -1033,9 +1033,9 @@ export const REGIONS = [
         required_town_rank: 8,
         unlocked_by_default: false,
         steps: 8,
-        recommended_lv: 75,
-        rarity_bonus_pct: 280,
-        description: "街ランクLv.8以上で稀に発見される最終極秘境。最奥に『原初星環の超越者』が君臨する。",
+        recommended_lv: 105,
+        rarity_bonus_pct: 380,
+        description: "街ランクLv.8以上で発見される最終秘境。最奥に『原初星竜バハムート』が君臨する。",
         enemy_pool: [
           { enemy_id: "star_drake_lancer", weight: 35 },
           { enemy_id: "astral_guardian", weight: 35 },
@@ -1043,8 +1043,8 @@ export const REGIONS = [
         ],
         boss_id: "boss_origin_astral",
         first_clear_reward: {
-          gold: 15000,
-          message: "究極制覇！『原初星環の深淵』を踏破し 15000 G を獲得した！"
+          gold: 30000,
+          message: "究極制覇！秘境『原初星環の深淵』を踏破し 30000 G を獲得した！"
         }
       }
     ]

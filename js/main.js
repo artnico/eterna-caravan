@@ -636,12 +636,12 @@ const settingsHandlers = {
       candidates[0] ||
       null;
     if (!nextSpot) {
-      return `『${curRegion?.name || "現在地域"}』の隠し・極秘境スポットはすべて発見済みです。`;
+      return `『${curRegion?.name || "現在地域"}』の隠し・秘境スポットはすべて発見済みです。`;
     }
     const unlocked = battleEngine.unlockHiddenSpot(
       nextSpot.id,
       nextSpot.is_secret_realm
-        ? `✨ デバッグ発見：極秘境『${nextSpot.name}』が解放された！`
+        ? `✨ デバッグ発見：秘境『${nextSpot.name}』が解放された！`
         : `『${nextSpot.name}』への秘密の道を発見した！`
     );
     renderCurrentTab(battleEngine.getSnapshot());

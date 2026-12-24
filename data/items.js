@@ -2256,7 +2256,7 @@ export const BASE_ITEMS = [
     tags: ["weapon:spear"],
     description: "星環の玉座を守護する竜兵が携える星辰の長戟。"
   },
-  // === 極秘境エンドボス3体専用ユニーク装備 ===
+  // === 秘境エンドボス3体専用ユニーク装備 ===
   {
     id: "uniq_leviathan_abyss_spear",
     name: "深淵海竜の蒼穹矛",
@@ -2264,11 +2264,11 @@ export const BASE_ITEMS = [
     slot: "main_weapon",
     weapon_type: "spear",
     sub_category: "槍",
-    min_level: 32,
-    base_price: 520,
+    min_level: 80,
+    base_price: 1200,
     drop_only: true,
     unique_drop: true,
-    base_stats: { ATK: 92, MATK: 48, HP: 120, SPD: 20 },
+    base_stats: { ATK: 158, MATK: 84, HP: 240, SPD: 32 },
     modifiers: { water_dmg_pct: [18, 28], boss_dmg_pct: [12, 20], def_pen_pct: [12, 20] },
     grant_skill_id: "skill_eq_leviathan_surge",
     tags: ["weapon:spear"],
@@ -2276,36 +2276,36 @@ export const BASE_ITEMS = [
   },
   {
     id: "uniq_mirage_emperor_bow",
-    name: "黄金帝の日蝕大弓",
+    name: "ベヒーモスの日蝕大弓",
     element: "fire",
     slot: "main_weapon",
     weapon_type: "bow",
     sub_category: "弓",
-    min_level: 52,
-    base_price: 740,
+    min_level: 90,
+    base_price: 1500,
     drop_only: true,
     unique_drop: true,
-    base_stats: { ATK: 122, SPD: 30, TEC: 26, LUK: 20 },
+    base_stats: { ATK: 182, SPD: 40, TEC: 36, LUK: 28 },
     modifiers: { fire_dmg_pct: [20, 30], crit_rate_pct: [10, 16], crit_dmg_pct: [18, 28] },
     grant_skill_id: "skill_eq_solar_eclipse_arrows",
     tags: ["weapon:bow"],
-    description: "永劫蜃気楼の黄金帝が携えた灼熱の弓。『日蝕の黄金矢雨』を解き放つ。"
+    description: "砂塵巨獣ベヒーモスの魔力が宿る灼熱の大弓。『日蝕の黄金矢雨』を解き放つ。"
   },
   {
     id: "uniq_origin_astral_grimoire",
-    name: "原初星環の創世書",
+    name: "原初星竜の創世書",
     slot: "sub_weapon",
     sub_weapon_type: "grimoire",
     sub_category: "魔導書",
-    min_level: 75,
-    base_price: 1100,
+    min_level: 105,
+    base_price: 2000,
     drop_only: true,
     unique_drop: true,
-    base_stats: { MATK: 86, MP: 95, MDEF: 52, SPD: 24, LUK: 28 },
+    base_stats: { MATK: 138, MP: 145, MDEF: 82, SPD: 36, LUK: 38 },
     modifiers: { holy_dmg_pct: [22, 34], reaction_dmg_pct: [20, 30], mp_cost_cut_pct: [12, 20], rarity_up_pct: [18, 28] },
     grant_skill_id: "skill_eq_origin_singularity",
     tags: ["sub:grimoire"],
-    description: "原初星環の超越者が編纂した創世の禁書。究極奥義『原初星環・創世光』を使用可能にする。"
+    description: "原初星竜バハムートの叡智が刻まれた創世の禁書。究極奥義『原初星環・創世光』を使用可能にする。"
   },
   // === 手動ダンジョン限定素材クラフト専用装備 ===
   {
