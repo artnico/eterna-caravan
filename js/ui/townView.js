@@ -266,7 +266,7 @@ function renderGuildSubTab(state, region) {
       : `<p class="hint-text">現在この街で受注できるギルド依頼はありません。</p>`;
 
   const allNpcDone = decoratedQuests.length > 0 && decoratedQuests.every((d) => d.prog.completed);
-  const contribMult = isRelicActive(state, "key_eternal_crown") ? 2 : 1;
+  const contribMult = isRelicActive(state, "key_eternal_crown") ? 1.5 : 1;
   const maxTownRank = TOWN_RANK_CONFIG.maxRank || 10;
   const curTownRank = state.regionContrib?.[region.id]?.rank || 1;
   const isTownMax = curTownRank >= maxTownRank;
@@ -277,12 +277,25 @@ function renderGuildSubTab(state, region) {
       const prog = getRepeatableQuestProgress(state, q);
       const pct = Math.min(100, Math.floor((Math.min(prog.current, prog.target) / prog.target) * 100));
       const estContrib = Math.round((q.rewards?.contribExp || 0) * contribMult);
-      const shardText = q.rewards?.shardCount > 0 ? ` / 💠銘の欠片×${q.rewards.shardCount}` : "";
-      const actionHtml = prog.claimable
-        ? `<button type="button" class="btn btn-small btn-primary btn-claim-repeatable" data-rep-id="${q.id}">報告する${
-            prog.claimableCount > 1 ? `(${prog.claimableCount})` : ""
-          }</button>`
-        : `<span class="badge badge-subtle">進行中</span>`;
+      const shardChance = q.rewards?.shardChance ?? 1.0;
+      const shardText =
+        q.rewards?.shardCount > 0
+          ? shardChance < 1
+            ? ` / 💠銘の欠片×${q.rewards.shardCount}(${Math.round(shardChance * 100)}%)`
+            : ` / 💠銘の欠片×${q.rewards.shardCount}`
+          : "";
+      const actionHtml = prog.cooldownLocked
+        ? `<span class="badge badge-paused">今サイクル済(あと${prog.battlesToNext}戦)</span>`
+        : prog.claimable
+          ? `<button type="button" class="btn btn-small btn-primary btn-claim-repeatable" data-rep-id="${q.id}">報告する${
+              prog.claimableCount > 1 ? `(${prog.claimableCount})` : ""
+            }</button>`
+          : `<span class="badge badge-subtle">進行中</span>`;
+      const progressNote = prog.cooldownLocked
+        ? `（次サイクルまであと${prog.battlesToNext}戦）`
+        : prog.claimableCount > 1
+          ? `（×${prog.claimableCount}回報告可）`
+          : "";
       return `
         <div class="quest-card">
           <div class="section-header-row">
@@ -292,7 +305,7 @@ function renderGuildSubTab(state, region) {
           <p class="skill-desc">${q.description}</p>
           <div class="bar-wrap bar-compact" style="margin-top:6px;">
             <div class="bar-label">
-              <span>進捗${prog.claimableCount > 1 ? `（×${prog.claimableCount}回報告可）` : ""}</span>
+              <span>進捗${progressNote}</span>
               <span>${prog.current} / ${prog.target}</span>
             </div>
             <div class="bar-track bar-track-sm"><div class="bar-fill bar-jexp" style="width:${pct}%"></div></div>
@@ -304,7 +317,6 @@ function renderGuildSubTab(state, region) {
     .join("");
 
   const investGoldBtnsHtml = TOWN_INVEST_GOLD_TIERS.map((tier) => {
-    const estContrib = Math.round(tier.contribGain * contribMult);
     const canAfford = (state.gold || 0) >= tier.goldCost;
     return `
       <button type="button" class="btn btn-small btn-invest-gold" data-tier-id="${tier.id}" ${
@@ -312,7 +324,7 @@ function renderGuildSubTab(state, region) {
       }>
         <strong>${tier.label}</strong>
         <span class="hint-text" style="display:block;margin:1px 0 0;">${tier.goldCost.toLocaleString()} G</span>
-        <span class="invest-contrib-label">貢献度 +${estContrib}</span>
+        <span class="invest-contrib-label">貢献度 +${tier.contribGain}</span>
       </button>
     `;
   }).join("");
@@ -338,7 +350,6 @@ function renderGuildSubTab(state, region) {
     donateEntries.length > 0
       ? donateEntries
           .map(({ matId, qty, mat, isLocal, unitContrib }) => {
-            const estUnit = Math.round(unitContrib * contribMult);
             const showFive = !mat.is_dungeon_exclusive && qty >= 5;
             return `
               <div class="donate-mat-row">
@@ -349,7 +360,7 @@ function renderGuildSubTab(state, region) {
                     ${isLocal ? `<span class="badge badge-master">地元×1.5</span>` : ""}
                     ${mat.is_dungeon_exclusive ? `<span class="badge badge-unique">秘宝素材</span>` : ""}
                   </div>
-                  <div class="hint-text" style="margin:2px 0 0;">1個あたり貢献度 <strong>+${estUnit}</strong></div>
+                  <div class="hint-text" style="margin:2px 0 0;">1個あたり貢献度 <strong>+${unitContrib}</strong></div>
                 </div>
                 <div class="btn-group">
                   <button type="button" class="btn btn-mini btn-donate-mat" data-mat-id="${matId}" data-qty="1">1個</button>
@@ -422,7 +433,7 @@ function renderGuildSubTab(state, region) {
     <section class="card">
       <div class="section-header-row">
         <h2>🏛️ 街への発展投資</h2>
-        <span class="hint-text">G・余剰素材で貢献度UP</span>
+        <span class="hint-text">秘宝倍率対象外</span>
       </div>
       ${investSectionHtml}
     </section>
@@ -1010,7 +1021,7 @@ export function renderTownView(container, state, handlers = {}) {
         <p class="spot-desc">${region.description}</p>
         <div class="bar-wrap bar-compact">
           <div class="bar-label">
-            <span>地域貢献度${isRelicActive(state, "key_eternal_crown") ? ` <span class="badge badge-master" style="margin-left:4px;">👑 貢献度×2</span>` : ""}</span>
+            <span>地域貢献度${isRelicActive(state, "key_eternal_crown") ? ` <span class="badge badge-master" style="margin-left:4px;">👑 貢献度×1.5</span>` : ""}</span>
             <span>${contrib.rank >= maxTownRank ? "MAX" : `${contrib.exp} / ${reqContrib}`}</span>
           </div>
           <div class="bar-track bar-track-sm"><div class="bar-fill bar-exp" style="width:${contribPct}%"></div></div>

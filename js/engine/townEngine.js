@@ -1405,7 +1405,7 @@ export function investTownGold(state, regionId, tierId) {
   }
 
   state.gold -= tier.goldCost;
-  const gained = addRegionContrib(state, regionId, tier.contribGain);
+  const gained = addRegionContrib(state, regionId, tier.contribGain, { applyRelic: false });
   const region = getRegionById(regionId);
   const townName = region ? region.town_name : regionId;
   const msg = `🏛【街への投資】${townName}へ ${tier.goldCost.toLocaleString()} G を投資した！（地域貢献度 +${gained}）`;
@@ -1442,7 +1442,7 @@ export function donateMaterialToTown(state, regionId, materialId, quantity = 1) 
   const qty = Math.min(owned, Math.max(1, Math.floor(quantity)));
   const unitContrib = getMaterialDonateContrib(matDef, regionId);
   state.inventory.materials[materialId] -= qty;
-  const gained = addRegionContrib(state, regionId, unitContrib * qty);
+  const gained = addRegionContrib(state, regionId, unitContrib * qty, { applyRelic: false });
   const region = getRegionById(regionId);
   const townName = region ? region.town_name : regionId;
   const msg = `🏛【素材寄付】${townName}へ ${matDef.name}×${qty} を寄付した！（地域貢献度 +${gained}）`;

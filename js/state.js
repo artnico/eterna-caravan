@@ -145,6 +145,7 @@ export function createInitialState() {
     clearedDungeons: [],
     completedQuests: [],
     repeatableQuestKills: {},
+    repeatableQuestCycleClaims: {},
     discoveredUniqueDrops: [],
     regionContrib: {
       arcadia: { rank: 1, exp: 0 },
@@ -287,6 +288,9 @@ function migrateState(state) {
     clearedDungeons: Array.isArray(state.clearedDungeons) ? state.clearedDungeons : [],
     completedQuests: Array.isArray(state.completedQuests) ? state.completedQuests : [],
     repeatableQuestKills: state.repeatableQuestKills ? { ...state.repeatableQuestKills } : {},
+    repeatableQuestCycleClaims: state.repeatableQuestCycleClaims
+      ? { ...state.repeatableQuestCycleClaims }
+      : {},
     discoveredUniqueDrops: Array.isArray(state.discoveredUniqueDrops)
       ? state.discoveredUniqueDrops
       : [],

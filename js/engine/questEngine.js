@@ -57,8 +57,10 @@ export function getTownRankBonuses(state, regionId) {
  * @param {object} state
  * @param {string} regionId
  * @param {number} expAmount
+ * @param {{ applyRelic?: boolean }} [options={}]
+ * @returns {number}
  */
-export function addRegionContrib(state, regionId, expAmount) {
+export function addRegionContrib(state, regionId, expAmount, options = {}) {
   if (!state.regionContrib) {
     state.regionContrib = {};
   }
@@ -70,7 +72,8 @@ export function addRegionContrib(state, regionId, expAmount) {
   const contrib = state.regionContrib[regionId];
   if (contrib.rank >= maxRank) return 0;
 
-  const mult = isRelicActive(state, "key_eternal_crown") ? 2 : 1;
+  const applyRelic = options?.applyRelic !== false;
+  const mult = applyRelic && isRelicActive(state, "key_eternal_crown") ? 1.5 : 1;
   const actualGain = Math.max(1, Math.round(expAmount * mult));
   contrib.exp += actualGain;
   const region = getRegionById(regionId);
@@ -355,10 +358,23 @@ export function claimQuestReward(state, questId) {
 }
 
 /**
+ * 交易サイクル（通常10戦／羅針盤5戦）情報を返す
+ * @param {object} state
+ * @returns {{ cycle: number, cycleSize: number, battlesToNext: number }}
+ */
+function getQuestCycleInfo(state) {
+  const cycleSize = isRelicActive(state, "relic_caravan_compass") ? 5 : 10;
+  const battles = state?.battleCount || 0;
+  const cycle = Math.floor(battles / cycleSize);
+  const battlesToNext = cycleSize - (battles % cycleSize);
+  return { cycle, cycleSize, battlesToNext };
+}
+
+/**
  * 常設・繰り返し貢献依頼の現在進捗を返す
  * @param {object} state
  * @param {object} quest
- * @returns {{ current: number, target: number, claimable: boolean, claimableCount: number }}
+ * @returns {{ current: number, target: number, claimable: boolean, claimableCount: number, cooldownLocked: boolean, cycle: number, battlesToNext: number }}
  */
 export function getRepeatableQuestProgress(state, quest) {
   const cond = quest?.condition || {};
@@ -370,17 +386,30 @@ export function getRepeatableQuestProgress(state, quest) {
   } else if (cond.type === "material") {
     current = state.inventory?.materials?.[cond.materialId] || 0;
   }
-  const claimableCount = Math.floor(current / target);
+  const rawCount = Math.floor(current / target);
+  const hasCycleLimit = Boolean(quest?.limitPerTradeCycle > 0);
+  const cycleInfo = hasCycleLimit ? getQuestCycleInfo(state) : { cycle: 0, battlesToNext: 0 };
+  const cooldownLocked =
+    hasCycleLimit && state.repeatableQuestCycleClaims?.[quest.id] === cycleInfo.cycle;
+  const claimable = !cooldownLocked && rawCount >= 1;
+  const claimableCount = cooldownLocked
+    ? 0
+    : hasCycleLimit
+      ? Math.min(1, rawCount)
+      : rawCount;
   return {
     current,
     target,
-    claimable: claimableCount >= 1,
-    claimableCount
+    claimable,
+    claimableCount,
+    cooldownLocked,
+    cycle: cycleInfo.cycle,
+    battlesToNext: cycleInfo.battlesToNext
   };
 }
 
 /**
- * 常設・繰り返し貢献依頼の報酬を受け取る（何度でも報告可）
+ * 常設・繰り返し貢献依頼の報酬を受け取る（定期納品は交易サイクルごと1回制限）
  * @param {object} state
  * @param {string} questId
  * @returns {{ ok: boolean, message: string, gainedContrib?: number }}
@@ -391,6 +420,12 @@ export function claimRepeatableQuestReward(state, questId) {
     return { ok: false, message: "常設依頼が見つかりません。" };
   }
   const prog = getRepeatableQuestProgress(state, quest);
+  if (prog.cooldownLocked) {
+    return {
+      ok: false,
+      message: `今サイクルは報告済みです（あと ${prog.battlesToNext} 戦で再受注可）。`
+    };
+  }
   if (!prog.claimable) {
     return { ok: false, message: "まだ報告条件を満たしていません。" };
   }
@@ -414,6 +449,11 @@ export function claimRepeatableQuestReward(state, questId) {
     );
   }
 
+  if (quest.limitPerTradeCycle > 0) {
+    if (!state.repeatableQuestCycleClaims) state.repeatableQuestCycleClaims = {};
+    state.repeatableQuestCycleClaims[quest.id] = prog.cycle;
+  }
+
   const rewards = quest.rewards || {};
   const goldGain = rewards.gold || 0;
   state.gold = (state.gold || 0) + goldGain;
@@ -424,7 +464,8 @@ export function claimRepeatableQuestReward(state, questId) {
   );
 
   const bonusNotes = [];
-  if (rewards.shardCount > 0 && AFFIXES.length > 0) {
+  const shardChance = rewards.shardChance ?? 1.0;
+  if (rewards.shardCount > 0 && AFFIXES.length > 0 && Math.random() < shardChance) {
     if (!state.inventory) {
       state.inventory = { equipment: [], materials: {}, affixShards: {}, keyItems: [] };
     }

@@ -1008,7 +1008,7 @@ export const REGIONS = [
         steps: 7,
         recommended_lv: 70,
         rarity_bonus_pct: 250,
-        description: "エテルナ・キャラバンの旅の終着点。最奥に星環の古神エテルナが君臨する。初踏破で全地域貢献度×2・極秘境発見率×2の秘宝『星環踏破の証』を獲得。",
+        description: "エテルナ・キャラバンの旅の終着点。最奥に星環の古神エテルナが君臨する。初踏破で貢献度×1.5（投資除く）・極秘境発見率×2の秘宝『星環踏破の証』を獲得。",
         enemy_pool: [
           { enemy_id: "star_drake_lancer", weight: 40 },
           { enemy_id: "astral_guardian", weight: 30 },
@@ -1020,9 +1020,9 @@ export const REGIONS = [
           gold: 10000,
           keyItem: {
             id: "key_eternal_crown",
-            name: "星環踏破の証（全地域貢献度×2・極秘境発見率×2）"
+            name: "星環踏破の証（貢献度×1.5・極秘境発見率×2）"
           },
-          message: "完全踏破！至高のクレスト『星環の紋章』と秘宝『星環踏破の証（全地域貢献度×2・極秘境発見率×2）』・10000 G を獲得した！"
+          message: "完全踏破！至高のクレスト『星環の紋章』と秘宝『星環踏破の証（貢献度×1.5・極秘境発見率×2）』・10000 G を獲得した！"
         }
       },
       {
@@ -1583,7 +1583,7 @@ export function getQuestById(questId) {
 }
 
 /**
- * 常設・繰り返し貢献依頼マスターデータ（各国2本：討伐20体／特産品5個納品）
+ * 常設・繰り返し貢献依頼マスターデータ（各国2本：討伐30体／特産品15個納品・交易サイクルごと1回制限）
  */
 export const REPEATABLE_GUILD_QUESTS = [
   // === 1. アルカディア ===
@@ -1591,102 +1591,108 @@ export const REPEATABLE_GUILD_QUESTS = [
     id: "rep_arcadia_hunt",
     regionId: "arcadia",
     title: "【常設】アルカディア街道の定期掃討",
-    description: "アルカディア国内の魔物を20体討伐するたびに報告可能。",
-    condition: { type: "region_kills", regionId: "arcadia", target: 20 },
-    rewards: { gold: 260, contribExp: 45, shardCount: 1 }
+    description: "アルカディア国内の魔物を30体討伐するたびに報告可能。",
+    condition: { type: "region_kills", regionId: "arcadia", target: 30 },
+    rewards: { gold: 220, contribExp: 30, shardCount: 1, shardChance: 1.0 }
   },
   {
     id: "rep_arcadia_deliver",
     regionId: "arcadia",
     title: "【常設】古代遺跡の魔導片の定期納品",
-    description: "古代遺跡の魔導片を5個納品して街の研究・整備に貢献する。",
-    condition: { type: "material", materialId: "mat_ancient_shard", target: 5 },
-    rewards: { gold: 320, contribExp: 65, shardCount: 1 }
+    description: "古代遺跡の魔導片を15個納品して街の研究・整備に貢献する（交易サイクルごとに1回まで）。",
+    limitPerTradeCycle: 1,
+    condition: { type: "material", materialId: "mat_ancient_shard", target: 15 },
+    rewards: { gold: 150, contribExp: 25, shardCount: 1, shardChance: 0.3 }
   },
   // === 2. 群島連合ベルーガ ===
   {
     id: "rep_beluga_hunt",
     regionId: "beluga",
     title: "【常設】ベルーガ航路の魔物掃討",
-    description: "ベルーガ国内の魔物を20体討伐するたびに報告可能。",
-    condition: { type: "region_kills", regionId: "beluga", target: 20 },
-    rewards: { gold: 520, contribExp: 50, shardCount: 1 }
+    description: "ベルーガ国内の魔物を30体討伐するたびに報告可能。",
+    condition: { type: "region_kills", regionId: "beluga", target: 30 },
+    rewards: { gold: 420, contribExp: 34, shardCount: 1, shardChance: 1.0 }
   },
   {
     id: "rep_beluga_deliver",
     regionId: "beluga",
     title: "【常設】ベルーガ真珠の定期調達",
-    description: "ベルーガの真珠を5個納品して港都の交易発展に貢献する。",
-    condition: { type: "material", materialId: "mat_beluga_pearl", target: 5 },
-    rewards: { gold: 640, contribExp: 70, shardCount: 1 }
+    description: "ベルーガの真珠を15個納品して港都の交易発展に貢献する（交易サイクルごとに1回まで）。",
+    limitPerTradeCycle: 1,
+    condition: { type: "material", materialId: "mat_beluga_pearl", target: 15 },
+    rewards: { gold: 320, contribExp: 28, shardCount: 1, shardChance: 0.3 }
   },
   // === 3. 機工都市ギアヘイム ===
   {
     id: "rep_gearheim_hunt",
     regionId: "gearheim",
     title: "【常設】機工都市外縁の警備掃討",
-    description: "ギアヘイム国内の魔物を20体討伐するたびに報告可能。",
-    condition: { type: "region_kills", regionId: "gearheim", target: 20 },
-    rewards: { gold: 880, contribExp: 55, shardCount: 1 }
+    description: "ギアヘイム国内の魔物を30体討伐するたびに報告可能。",
+    condition: { type: "region_kills", regionId: "gearheim", target: 30 },
+    rewards: { gold: 680, contribExp: 38, shardCount: 1, shardChance: 1.0 }
   },
   {
     id: "rep_gearheim_deliver",
     regionId: "gearheim",
     title: "【常設】精密歯車の定期補給",
-    description: "精密歯車を5個納品して都市機関の保全に貢献する。",
-    condition: { type: "material", materialId: "mat_precision_gear", target: 5 },
-    rewards: { gold: 1050, contribExp: 75, shardCount: 1 }
+    description: "精密歯車を15個納品して都市機関の保全に貢献する（交易サイクルごとに1回まで）。",
+    limitPerTradeCycle: 1,
+    condition: { type: "material", materialId: "mat_precision_gear", target: 15 },
+    rewards: { gold: 450, contribExp: 31, shardCount: 1, shardChance: 0.3 }
   },
   // === 4. 砂塵の皇国ザハール ===
   {
     id: "rep_zahar_hunt",
     regionId: "zahar",
     title: "【常設】紅砂交易路の魔物掃討",
-    description: "ザハール国内の魔物を20体討伐するたびに報告可能。",
-    condition: { type: "region_kills", regionId: "zahar", target: 20 },
-    rewards: { gold: 1350, contribExp: 60, shardCount: 1 }
+    description: "ザハール国内の魔物を30体討伐するたびに報告可能。",
+    condition: { type: "region_kills", regionId: "zahar", target: 30 },
+    rewards: { gold: 980, contribExp: 42, shardCount: 1, shardChance: 1.0 }
   },
   {
     id: "rep_zahar_deliver",
     regionId: "zahar",
     title: "【常設】黄金香辛料の定期調達",
-    description: "ザハールの黄金香辛料を5個納品して隊商街の繁栄に貢献する。",
-    condition: { type: "material", materialId: "mat_desert_spice", target: 5 },
-    rewards: { gold: 1600, contribExp: 80, shardCount: 1 }
+    description: "ザハールの黄金香辛料を15個納品して隊商街の繁栄に貢献する（交易サイクルごとに1回まで）。",
+    limitPerTradeCycle: 1,
+    condition: { type: "material", materialId: "mat_desert_spice", target: 15 },
+    rewards: { gold: 600, contribExp: 34, shardCount: 1, shardChance: 0.3 }
   },
   // === 5. 氷結領ノルンヘイム ===
   {
     id: "rep_nornheim_hunt",
     regionId: "nornheim",
     title: "【常設】氷結領の魔物掃討",
-    description: "ノルンヘイム国内の魔物を20体討伐するたびに報告可能。",
-    condition: { type: "region_kills", regionId: "nornheim", target: 20 },
-    rewards: { gold: 1950, contribExp: 65, shardCount: 1 }
+    description: "ノルンヘイム国内の魔物を30体討伐するたびに報告可能。",
+    condition: { type: "region_kills", regionId: "nornheim", target: 30 },
+    rewards: { gold: 1350, contribExp: 46, shardCount: 1, shardChance: 1.0 }
   },
   {
     id: "rep_nornheim_deliver",
     regionId: "nornheim",
     title: "【常設】万年氷の結晶の定期調達",
-    description: "万年氷の結晶を5個納品して白銀砦の防衛整備に貢献する。",
-    condition: { type: "material", materialId: "mat_eternal_ice", target: 5 },
-    rewards: { gold: 2200, contribExp: 85, shardCount: 1 }
+    description: "万年氷の結晶を15個納品して白銀砦の防衛整備に貢献する（交易サイクルごとに1回まで）。",
+    limitPerTradeCycle: 1,
+    condition: { type: "material", materialId: "mat_eternal_ice", target: 15 },
+    rewards: { gold: 750, contribExp: 37, shardCount: 1, shardChance: 0.3 }
   },
   // === 6. 空中浮遊遺跡エテルナ ===
   {
     id: "rep_aeterna_hunt",
     regionId: "aeterna",
     title: "【常設】星辰回廊の定期浄化",
-    description: "エテルナ国内の魔物を20体討伐するたびに報告可能。",
-    condition: { type: "region_kills", regionId: "aeterna", target: 20 },
-    rewards: { gold: 2800, contribExp: 75, shardCount: 1 }
+    description: "エテルナ国内の魔物を30体討伐するたびに報告可能。",
+    condition: { type: "region_kills", regionId: "aeterna", target: 30 },
+    rewards: { gold: 1850, contribExp: 52, shardCount: 1, shardChance: 1.0 }
   },
   {
     id: "rep_aeterna_deliver",
     regionId: "aeterna",
     title: "【常設】星辰結晶の定期献上",
-    description: "星辰結晶を5個納品して浮島天文台の観測維持に貢献する。",
-    condition: { type: "material", materialId: "mat_astral_crystal", target: 5 },
-    rewards: { gold: 3200, contribExp: 95, shardCount: 1 }
+    description: "星辰結晶を15個納品して浮島天文台の観測維持に貢献する（交易サイクルごとに1回まで）。",
+    limitPerTradeCycle: 1,
+    condition: { type: "material", materialId: "mat_astral_crystal", target: 15 },
+    rewards: { gold: 900, contribExp: 40, shardCount: 1, shardChance: 0.3 }
   }
 ];
 
