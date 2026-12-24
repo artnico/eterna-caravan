@@ -5,6 +5,7 @@
 import {
   REGIONS,
   GUILD_QUESTS,
+  REPEATABLE_GUILD_QUESTS,
   BOARD_RUMORS,
   getRegionById,
   getSpotById,
@@ -36,6 +37,7 @@ import {
 } from "../../data/items.js";
 import {
   TOWN_RANK_CONFIG,
+  TOWN_INVEST_GOLD_TIERS,
   ENHANCE_CONFIG,
   SHARD_IMPRINT_CONFIG,
   getCraftRecipesByRegion,
@@ -44,7 +46,8 @@ import {
 import {
   getRequiredContribExp,
   getTownRankBonuses,
-  getQuestProgress
+  getQuestProgress,
+  getRepeatableQuestProgress
 } from "../engine/questEngine.js";
 import {
   findEquipmentRef,
@@ -56,12 +59,14 @@ import {
   getTradeCycle,
   getTradeCycleSize,
   getMaterialMarketInfo,
-  getTownShopStatus
+  getTownShopStatus,
+  getMaterialDonateContrib
 } from "../engine/townEngine.js";
 import {
   getAllMembers,
   getCompletedExpeditionCount,
   isMemberOnExpedition,
+  isRelicActive,
   isTavernUnlocked
 } from "../state.js";
 import {
@@ -78,6 +83,7 @@ let forgeSourceFilter = "equipped"; // equipped | inventory
 let selectedForgeUid = null;
 let pendingReforge = null; // { before: object, preview: object }
 let useProtectStoneState = false;
+let doneQuestsExpanded = false;
 const mapExpandedState = new Map();
 
 // 酒場・遠征フォーム状態
@@ -259,6 +265,114 @@ function renderGuildSubTab(state, region) {
           .join("")
       : `<p class="hint-text">現在この街で受注できるギルド依頼はありません。</p>`;
 
+  const allNpcDone = decoratedQuests.length > 0 && decoratedQuests.every((d) => d.prog.completed);
+  const contribMult = isRelicActive(state, "key_eternal_crown") ? 2 : 1;
+  const maxTownRank = TOWN_RANK_CONFIG.maxRank || 10;
+  const curTownRank = state.regionContrib?.[region.id]?.rank || 1;
+  const isTownMax = curTownRank >= maxTownRank;
+
+  const repeatableQuests = REPEATABLE_GUILD_QUESTS.filter((q) => q.regionId === region.id);
+  const repeatableHtml = repeatableQuests
+    .map((q) => {
+      const prog = getRepeatableQuestProgress(state, q);
+      const pct = Math.min(100, Math.floor((Math.min(prog.current, prog.target) / prog.target) * 100));
+      const estContrib = Math.round((q.rewards?.contribExp || 0) * contribMult);
+      const shardText = q.rewards?.shardCount > 0 ? ` / 💠銘の欠片×${q.rewards.shardCount}` : "";
+      const actionHtml = prog.claimable
+        ? `<button type="button" class="btn btn-small btn-primary btn-claim-repeatable" data-rep-id="${q.id}">報告する${
+            prog.claimableCount > 1 ? `(${prog.claimableCount})` : ""
+          }</button>`
+        : `<span class="badge badge-subtle">進行中</span>`;
+      return `
+        <div class="quest-card">
+          <div class="section-header-row">
+            <strong>${q.title}</strong>
+            ${actionHtml}
+          </div>
+          <p class="skill-desc">${q.description}</p>
+          <div class="bar-wrap bar-compact" style="margin-top:6px;">
+            <div class="bar-label">
+              <span>進捗${prog.claimableCount > 1 ? `（×${prog.claimableCount}回報告可）` : ""}</span>
+              <span>${prog.current} / ${prog.target}</span>
+            </div>
+            <div class="bar-track bar-track-sm"><div class="bar-fill bar-jexp" style="width:${pct}%"></div></div>
+          </div>
+          <div class="mastery-bonus">報酬：${(q.rewards?.gold || 0).toLocaleString()} G / 貢献度+${estContrib}${shardText}</div>
+        </div>
+      `;
+    })
+    .join("");
+
+  const investGoldBtnsHtml = TOWN_INVEST_GOLD_TIERS.map((tier) => {
+    const estContrib = Math.round(tier.contribGain * contribMult);
+    const canAfford = (state.gold || 0) >= tier.goldCost;
+    return `
+      <button type="button" class="btn btn-small btn-invest-gold" data-tier-id="${tier.id}" ${
+        canAfford ? "" : "disabled"
+      }>
+        <strong>${tier.label}</strong>
+        <span class="hint-text" style="display:block;margin:1px 0 0;">${tier.goldCost.toLocaleString()} G</span>
+        <span class="invest-contrib-label">貢献度 +${estContrib}</span>
+      </button>
+    `;
+  }).join("");
+
+  const donateEntries = Object.entries(state.inventory?.materials || {})
+    .filter(([matId, qty]) => {
+      if (qty <= 0) return false;
+      const mat = getMaterialById(matId);
+      return Boolean(mat && !mat.is_protect_item && getMaterialDonateContrib(mat, region.id) > 0);
+    })
+    .map(([matId, qty]) => {
+      const mat = getMaterialById(matId);
+      const isLocal = mat.origin_region === region.id;
+      const unitContrib = getMaterialDonateContrib(mat, region.id);
+      return { matId, qty, mat, isLocal, unitContrib };
+    })
+    .sort((a, b) => {
+      if (a.isLocal !== b.isLocal) return Number(b.isLocal) - Number(a.isLocal);
+      return b.unitContrib - a.unitContrib;
+    });
+
+  const donateRowsHtml =
+    donateEntries.length > 0
+      ? donateEntries
+          .map(({ matId, qty, mat, isLocal, unitContrib }) => {
+            const estUnit = Math.round(unitContrib * contribMult);
+            const showFive = !mat.is_dungeon_exclusive && qty >= 5;
+            return `
+              <div class="donate-mat-row">
+                <div class="market-info">
+                  <div class="market-title-line">
+                    <strong>${mat.name}</strong>
+                    <span class="badge badge-subtle">×${qty}</span>
+                    ${isLocal ? `<span class="badge badge-master">地元×1.5</span>` : ""}
+                    ${mat.is_dungeon_exclusive ? `<span class="badge badge-unique">秘宝素材</span>` : ""}
+                  </div>
+                  <div class="hint-text" style="margin:2px 0 0;">1個あたり貢献度 <strong>+${estUnit}</strong></div>
+                </div>
+                <div class="btn-group">
+                  <button type="button" class="btn btn-mini btn-donate-mat" data-mat-id="${matId}" data-qty="1">1個</button>
+                  ${
+                    showFive
+                      ? `<button type="button" class="btn btn-mini btn-primary btn-donate-mat" data-mat-id="${matId}" data-qty="5">5個</button>`
+                      : ""
+                  }
+                </div>
+              </div>
+            `;
+          })
+          .join("")
+      : `<p class="hint-text">寄付できる素材を所持していません（星護の保護石は対象外）。</p>`;
+
+  const investSectionHtml = isTownMax
+    ? `<p class="hint-text" style="margin:4px 0 0;">🎉 この街はすでに最大ランク（Lv.${maxTownRank}）に到達済みです！</p>`
+    : `
+      <div class="invest-gold-grid">${investGoldBtnsHtml}</div>
+      <h3 class="sub-heading" style="margin-top:10px;">素材寄付（地元産は×1.5・保護石除く）</h3>
+      <div class="donate-mat-list">${donateRowsHtml}</div>
+    `;
+
   const visibleRumors = [];
   for (let i = 0; i < Math.min(4, BOARD_RUMORS.length); i++) {
     visibleRumors.push(BOARD_RUMORS[(rumorOffset + i) % BOARD_RUMORS.length]);
@@ -267,13 +381,50 @@ function renderGuildSubTab(state, region) {
     .map((text) => `<li class="rumor-item">${text}</li>`)
     .join("");
 
+  const npcQuestCardHtml = allNpcDone
+    ? `
+      <section class="card">
+        <button
+          type="button"
+          class="collapsible-header-btn"
+          id="btn-toggle-done-quests"
+          aria-expanded="${doneQuestsExpanded}"
+        >
+          <h2>📜 冒険者ギルド依頼（全${decoratedQuests.length}件 達成済）</h2>
+          <span class="collapsible-caret">${doneQuestsExpanded ? "▴ 閉じる" : "▾ 履歴"}</span>
+        </button>
+        <div class="collapsible-body" ${doneQuestsExpanded ? "" : "hidden"}>
+          <div class="mastery-list" style="margin-top:8px;">${questsHtml}</div>
+        </div>
+      </section>
+    `
+    : `
+      <section class="card">
+        <div class="section-header-row">
+          <h2>冒険者ギルド依頼</h2>
+          <span class="hint-text">街ランク上昇・仲間加入</span>
+        </div>
+        <div class="mastery-list">${questsHtml}</div>
+      </section>
+    `;
+
   return `
+    ${npcQuestCardHtml}
+
     <section class="card">
       <div class="section-header-row">
-        <h2>冒険者ギルド依頼</h2>
-        <span class="hint-text">街ランク上昇・仲間加入</span>
+        <h2>🔁 常設・繰り返し貢献依頼</h2>
+        <span class="hint-text">何度でも報告可・欠片も獲得</span>
       </div>
-      <div class="mastery-list">${questsHtml}</div>
+      <div class="mastery-list">${repeatableHtml}</div>
+    </section>
+
+    <section class="card">
+      <div class="section-header-row">
+        <h2>🏛️ 街への発展投資</h2>
+        <span class="hint-text">G・余剰素材で貢献度UP</span>
+      </div>
+      ${investSectionHtml}
     </section>
 
     <section class="card">
@@ -859,7 +1010,7 @@ export function renderTownView(container, state, handlers = {}) {
         <p class="spot-desc">${region.description}</p>
         <div class="bar-wrap bar-compact">
           <div class="bar-label">
-            <span>地域貢献度</span>
+            <span>地域貢献度${isRelicActive(state, "key_eternal_crown") ? ` <span class="badge badge-master" style="margin-left:4px;">👑 貢献度×2</span>` : ""}</span>
             <span>${contrib.rank >= maxTownRank ? "MAX" : `${contrib.exp} / ${reqContrib}`}</span>
           </div>
           <div class="bar-track bar-track-sm"><div class="bar-fill bar-exp" style="width:${contribPct}%"></div></div>
@@ -884,11 +1035,45 @@ export function renderTownView(container, state, handlers = {}) {
     });
   }
 
-  // ギルド依頼＆噂
+  // ギルド依頼＆常設依頼＆発展投資＆噂
+  const toggleDoneBtn = container.querySelector("#btn-toggle-done-quests");
+  if (toggleDoneBtn) {
+    toggleDoneBtn.addEventListener("click", () => {
+      doneQuestsExpanded = !doneQuestsExpanded;
+      renderTownView(container, state, handlers);
+    });
+  }
   for (const btn of container.querySelectorAll(".btn-claim-quest")) {
     btn.addEventListener("click", () => {
       if (handlers.onClaimQuest) {
         const res = handlers.onClaimQuest(btn.dataset.questId);
+        lastTownFeedback = res?.message || "";
+        renderTownView(container, state, handlers);
+      }
+    });
+  }
+  for (const btn of container.querySelectorAll(".btn-claim-repeatable")) {
+    btn.addEventListener("click", () => {
+      if (handlers.onClaimRepeatableQuest) {
+        const res = handlers.onClaimRepeatableQuest(btn.dataset.repId);
+        lastTownFeedback = res?.message || "";
+        renderTownView(container, state, handlers);
+      }
+    });
+  }
+  for (const btn of container.querySelectorAll(".btn-invest-gold")) {
+    btn.addEventListener("click", () => {
+      if (handlers.onInvestTownGold) {
+        const res = handlers.onInvestTownGold(btn.dataset.tierId);
+        lastTownFeedback = res?.message || "";
+        renderTownView(container, state, handlers);
+      }
+    });
+  }
+  for (const btn of container.querySelectorAll(".btn-donate-mat")) {
+    btn.addEventListener("click", () => {
+      if (handlers.onDonateMaterialToTown) {
+        const res = handlers.onDonateMaterialToTown(btn.dataset.matId, Number(btn.dataset.qty));
         lastTownFeedback = res?.message || "";
         renderTownView(container, state, handlers);
       }
@@ -1236,6 +1421,7 @@ function renderTavernSubTab(state, region) {
         <div class="hint-text" style="margin:2px 0 6px;">${lastExpeditionReport.courseName}（${lastExpeditionReport.memberNames.join("・")}）</div>
         <div class="breakdown-list">
           <div class="breakdown-row"><span>ゴールド</span><strong>+${lastExpeditionReport.gainedGold.toLocaleString()} G${lastExpeditionReport.autoSoldGold > 0 ? `（自動売却 +${lastExpeditionReport.autoSoldGold}G）` : ""}</strong></div>
+          ${lastExpeditionReport.gainedContrib > 0 ? `<div class="breakdown-row"><span>地域貢献度（${lastExpeditionReport.regionName}）</span><strong>+${lastExpeditionReport.gainedContrib}</strong></div>` : ""}
           <div class="breakdown-row"><span>獲得素材</span><strong>${lastExpeditionReport.materials.join(" / ") || "なし"}</strong></div>
           ${lastExpeditionReport.equips.length > 0 ? `<div class="breakdown-row"><span>発掘装備</span><strong>${lastExpeditionReport.equips.join(" / ")}</strong></div>` : ""}
           ${lastExpeditionReport.bonusItems.length > 0 ? `<div class="breakdown-row"><span>希少副産物</span><strong>${lastExpeditionReport.bonusItems.join(" / ")}</strong></div>` : ""}
@@ -1362,7 +1548,7 @@ function renderTavernSubTab(state, region) {
           </label>
         </div>
         <div class="exp-course-grid">${courseBtns}</div>
-        <div class="hint-text" style="margin:2px 0 6px;">${selectedCourse.description}（報酬倍率×${selectedCourse.rewardMult} / 装備発掘${Math.round(selectedCourse.equipChance * 100)}%${selectedCourse.protectStoneChance > 0 ? ` / 保護石${Math.round(selectedCourse.protectStoneChance * 100)}%` : ""}）</div>
+        <div class="hint-text" style="margin:2px 0 6px;">${selectedCourse.description}（報酬倍率×${selectedCourse.rewardMult} / 貢献度+${selectedCourse.contribGain}〜 / 装備発掘${Math.round(selectedCourse.equipChance * 100)}%${selectedCourse.protectStoneChance > 0 ? ` / 保護石${Math.round(selectedCourse.protectStoneChance * 100)}%` : ""}）</div>
         <div class="reserve-section-label">隊員を選択（${expSelectedMemberIds.size} / ${PARTY_LIMITS.maxMembersPerExpedition}人）</div>
         ${memberChecklistHtml}
         <button type="button" class="btn btn-primary" id="btn-start-expedition" style="width:100%;margin-top:8px;" ${canSubmitExp ? "" : "disabled"}>

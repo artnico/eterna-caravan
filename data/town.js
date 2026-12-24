@@ -41,6 +41,25 @@ export const TOWN_RANK_CONFIG = {
 };
 
 /**
+ * 街へのゴールド発展投資プラン定義
+ */
+export const TOWN_INVEST_GOLD_TIERS = [
+  { id: "small", label: "小口寄付", goldCost: 500, contribGain: 20 },
+  { id: "medium", label: "中口投資", goldCost: 2500, contribGain: 105 },
+  { id: "large", label: "大口出資", goldCost: 10000, contribGain: 450 }
+];
+
+/**
+ * 街への素材寄付による地域貢献度設定
+ */
+export const TOWN_DONATE_MATERIAL_CONFIG = {
+  normalContrib: 12,
+  specialtyContrib: 24,
+  dungeonContrib: 70,
+  localRegionMult: 1.5
+};
+
+/**
  * 装備強化（+1〜+10 安全強化 / +11〜 上限なしオーバーチューン）のルール設定
  */
 export const ENHANCE_CONFIG = {

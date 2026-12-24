@@ -3061,6 +3061,11 @@ export class BattleEngine {
     );
 
     this.state.totalKills += this.enemies.length;
+    if (!this.state.repeatableQuestKills) {
+      this.state.repeatableQuestKills = {};
+    }
+    this.state.repeatableQuestKills[currentRegionId] =
+      (this.state.repeatableQuestKills[currentRegionId] || 0) + this.enemies.length;
     this.state.gold += gainedGold;
     recordStatIncrement(this.state, "totalBattlesWon", 1);
     recordStatIncrement(this.state, "totalGoldEarned", gainedGold);
@@ -3252,10 +3257,12 @@ export class BattleEngine {
       const expLoreSpotBonus =
         getPartyMasteryPassiveTotal(this.state, "hidden_spot_rate", 15) / 100;
       const lensBonus = isRelicActive(this.state, "relic_discovery_lens") ? 0.025 : 0;
+      const crownMult = isRelicActive(this.state, "key_eternal_crown") ? 2 : 1;
       const chance = drop.is_secret_realm
         ? Math.min(
-            0.035,
-            (drop.base_chance || 0.005) + maxRank * 0.0005 + expLoreSpotBonus * 0.25 + lensBonus * 0.3
+            crownMult > 1 ? 0.07 : 0.035,
+            ((drop.base_chance || 0.005) + maxRank * 0.0005 + expLoreSpotBonus * 0.25 + lensBonus * 0.3) *
+              crownMult
           )
         : Math.min(
             0.25,

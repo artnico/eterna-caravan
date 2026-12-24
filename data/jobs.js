@@ -29,6 +29,25 @@ export function getJobMasterBp(tier) {
 }
 
 /**
+ * ジョブのTier別必要EXP倍率（上位職・複合職はしっかり重め）
+ */
+export const JOB_TIER_EXP_MULT = {
+  1: 1.0,
+  2: 2.2,
+  3: 4.0,
+  4: 6.5
+};
+
+/**
+ * ジョブのTierに応じた必要EXP倍率を返す
+ * @param {number} tier
+ * @returns {number}
+ */
+export function getJobTierExpMult(tier) {
+  return JOB_TIER_EXP_MULT[tier] || 1.0;
+}
+
+/**
  * キャラ別マスターブーストポイント（BP）の振り分け先定義（全7項目・データ駆動）
  */
 export const JOB_MASTER_BOOSTS = [

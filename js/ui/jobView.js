@@ -131,7 +131,7 @@ export function renderJobView(container, state, handlers = {}) {
 
   const currentJob = getJobById(selectedChar.jobId) || JOBS[0];
   const currentJobProg = selectedChar.jobLevels?.[currentJob.id] || { level: 1, exp: 0 };
-  const reqJobExp = getRequiredJobExp(currentJobProg.level);
+  const reqJobExp = getRequiredJobExp(currentJobProg.level, currentJob.tier || 1);
   const jobExpPct = Math.min(100, Math.floor((currentJobProg.exp / reqJobExp) * 100));
 
   const learnedSkillIds = getJobLearnedSkillIds(currentJob, currentJobProg.level);

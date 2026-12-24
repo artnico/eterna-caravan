@@ -9,7 +9,8 @@ import {
   getJobLearnedSkillIds,
   getJobMasterLevel,
   getJobMasterBp,
-  getJobMasterBoostById
+  getJobMasterBoostById,
+  getJobTierExpMult
 } from "../../data/jobs.js";
 import { SKILL_GROWTH_CONFIG, getSkillById } from "../../data/skills.js";
 import { isSubWeaponCompatibleWithMain } from "../../data/items.js";
@@ -38,12 +39,13 @@ export function getRequiredMasteryExp(rank, masteryDef = null) {
 }
 
 /**
- * ジョブレベルアップに必要な経験値
+ * ジョブレベルアップに必要な経験値（Tier別倍率を適用）
  * @param {number} jobLevel
+ * @param {number} [tier=1]
  * @returns {number}
  */
-export function getRequiredJobExp(jobLevel) {
-  return Math.floor(120 * Math.pow(jobLevel, 1.65));
+export function getRequiredJobExp(jobLevel, tier = 1) {
+  return Math.floor(120 * Math.pow(jobLevel, 1.65) * getJobTierExpMult(tier));
 }
 
 /**
@@ -461,10 +463,11 @@ export function grantJobExp(state, character, expAmount) {
   progress.exp += boostedExp;
 
   const jobDef = getJobById(jobId);
-  const masterLv = jobDef ? getJobMasterLevel(jobDef.tier) : 20;
-  const masterBp = jobDef ? getJobMasterBp(jobDef.tier) : 1;
-  while (progress.exp >= getRequiredJobExp(progress.level)) {
-    progress.exp -= getRequiredJobExp(progress.level);
+  const jobTier = jobDef?.tier || 1;
+  const masterLv = jobDef ? getJobMasterLevel(jobTier) : 20;
+  const masterBp = jobDef ? getJobMasterBp(jobTier) : 1;
+  while (progress.exp >= getRequiredJobExp(progress.level, jobTier)) {
+    progress.exp -= getRequiredJobExp(progress.level, jobTier);
     progress.level += 1;
     appendBattleLog(
       state,

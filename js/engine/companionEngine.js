@@ -30,6 +30,7 @@ import {
 } from "../state.js";
 import { grantJobExp, processActionTags } from "./growthEngine.js";
 import { rollEquipmentDrop } from "./lootEngine.js";
+import { addRegionContrib } from "./questEngine.js";
 
 /**
  * 現在の国のオリジナル仲間スカウト費用（G）を返す
@@ -682,6 +683,10 @@ export function claimExpeditionReward(state, expeditionId) {
   }
 
   state.expeditions.splice(idx, 1);
+  const baseContrib = Math.round(
+    (course.contribGain || 30) * (1 + Math.max(0, members.length - 1) * 0.25)
+  );
+  const gainedContrib = addRegionContrib(state, exp.regionId, baseContrib);
   recordStatIncrement(state, "totalExpeditionsClaimed", 1);
   recordStatIncrement(state, "totalGoldEarned", gainedGold + autoSoldGold);
 
@@ -693,6 +698,7 @@ export function claimExpeditionReward(state, expeditionId) {
     gainedGold,
     autoSoldGold,
     autoSoldCount,
+    gainedContrib,
     materials: gainedMaterialsList,
     bonusItems: gainedBonusItems,
     equips: gainedEquips,
@@ -708,7 +714,8 @@ export function claimExpeditionReward(state, expeditionId) {
         ? ` / 自動売却:${autoSoldCount}点(+${autoSoldGold}G)`
         : "";
   const bonusText = gainedBonusItems.length > 0 ? ` / ${gainedBonusItems.join(" ")}` : "";
-  const summary = `🧭【遠征報酬受取：${report.spotName}】+${gainedGold} G / EXP+${expPerMember}${eqText}${bonusText}`;
+  const contribText = gainedContrib > 0 ? ` / 貢献度+${gainedContrib}` : "";
+  const summary = `🧭【遠征報酬受取：${report.spotName}】+${gainedGold} G / EXP+${expPerMember}${contribText}${eqText}${bonusText}`;
   appendBattleLog(state, summary, "loot");
   saveState(state);
 
@@ -745,8 +752,6 @@ export function cancelExpedition(state, expeditionId) {
     bonusNote = `（道中で ${matDef ? matDef.name : mId}×1 を回収）`;
   }
   state.expeditions.splice(idx, 1);
-  recordStatIncrement(state, "totalExpeditionsClaimed", 1);
-  recordStatIncrement(state, "totalGoldEarned", gainedGold + autoSoldGold);
   const msg = `『${spot ? spot.name : exp.spotId}』の遠征隊を途中帰還させました${bonusNote}。`;
   appendBattleLog(state, msg, "system");
   saveState(state);

@@ -38,7 +38,7 @@ import {
   rollEquipmentDrop,
   createEquipmentInstance
 } from "./engine/lootEngine.js";
-import { claimQuestReward } from "./engine/questEngine.js";
+import { claimQuestReward, claimRepeatableQuestReward } from "./engine/questEngine.js";
 import {
   enhanceEquipment,
   rollReforgePreview,
@@ -46,7 +46,9 @@ import {
   imprintAffixShard,
   craftRecipe,
   sellMaterialAtMarket,
-  buyTownShopItem
+  buyTownShopItem,
+  investTownGold,
+  donateMaterialToTown
 } from "./engine/townEngine.js";
 import {
   scoutOriginalCompanion,
@@ -312,6 +314,25 @@ const townHandlers = {
       battleEngine.syncParty();
     }
     renderCurrentTab(battleEngine.getSnapshot());
+    updateTopBar();
+    return res;
+  },
+  onClaimRepeatableQuest: (questId) => {
+    const res = claimRepeatableQuestReward(state, questId);
+    renderCurrentTab(battleEngine.getSnapshot());
+    updateTopBar();
+    return res;
+  },
+  onInvestTownGold: (tierId) => {
+    const res = investTownGold(state, state.currentRegionId || "arcadia", tierId);
+    renderCurrentTab(battleEngine.getSnapshot());
+    updateTopBar();
+    return res;
+  },
+  onDonateMaterialToTown: (materialId, qty) => {
+    const res = donateMaterialToTown(state, state.currentRegionId || "arcadia", materialId, qty);
+    renderCurrentTab(battleEngine.getSnapshot());
+    updateTopBar();
     return res;
   },
   onEnhance: (uid, steps, options = {}) => {

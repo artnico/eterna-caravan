@@ -325,6 +325,7 @@ export const EXPEDITION_COURSES = [
     rareBonusChance: 0.05,
     protectStoneChance: 0,
     masteryTicks: 3,
+    contribGain: 30,
     description: "短時間で素材と経験値を回収する身軽な偵察任務。"
   },
   {
@@ -339,6 +340,7 @@ export const EXPEDITION_COURSES = [
     rareBonusChance: 0.14,
     protectStoneChance: 0,
     masteryTicks: 6,
+    contribGain: 80,
     description: "装備発掘と熟練度鍛錬をバランスよく狙える標準任務。"
   },
   {
@@ -353,6 +355,7 @@ export const EXPEDITION_COURSES = [
     rareBonusChance: 0.3,
     protectStoneChance: 0.12,
     masteryTicks: 12,
+    contribGain: 200,
     description: "高レア装備や銘の欠片・保護石まで狙える大規模踏査任務。"
   }
 ];

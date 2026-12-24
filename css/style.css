@@ -2805,3 +2805,45 @@ body {
   flex-wrap: wrap;
   gap: 4px;
 }
+
+/* 街への発展投資・素材寄付UI */
+.invest-gold-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 6px;
+}
+
+.invest-gold-grid .btn-invest-gold {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: 7px 4px;
+  text-align: center;
+}
+
+.invest-contrib-label {
+  font-size: 10px;
+  font-weight: 700;
+  color: #7eeef2;
+  margin-top: 2px;
+}
+
+.donate-mat-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  max-height: 220px;
+  overflow-y: auto;
+}
+
+.donate-mat-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 6px 8px;
+  border-radius: 7px;
+  border: 1px solid var(--border-color);
+  background-color: var(--bg-card-sub);
+}

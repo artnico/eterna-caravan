@@ -2,12 +2,23 @@
  * ギルド依頼・地域貢献度（街ランク）・仲間加入エンジン
  */
 
-import { getQuestById, getCompanionById, getRegionById } from "../../data/regions.js";
+import {
+  getQuestById,
+  getRepeatableQuestById,
+  getCompanionById,
+  getRegionById
+} from "../../data/regions.js";
 import { getJobById } from "../../data/jobs.js";
 import { AFFIXES } from "../../data/items.js";
 import { TOWN_RANK_CONFIG } from "../../data/town.js";
 import { PARTY_LIMITS } from "../../data/companions.js";
-import { appendBattleLog, buildStarterEquipInstance, getAllMembers, saveState } from "../state.js";
+import {
+  appendBattleLog,
+  buildStarterEquipInstance,
+  getAllMembers,
+  isRelicActive,
+  saveState
+} from "../state.js";
 import { processActionTags } from "./growthEngine.js";
 
 /**
@@ -57,9 +68,11 @@ export function addRegionContrib(state, regionId, expAmount) {
 
   const maxRank = TOWN_RANK_CONFIG.maxRank || 10;
   const contrib = state.regionContrib[regionId];
-  if (contrib.rank >= maxRank) return;
+  if (contrib.rank >= maxRank) return 0;
 
-  contrib.exp += expAmount;
+  const mult = isRelicActive(state, "key_eternal_crown") ? 2 : 1;
+  const actualGain = Math.max(1, Math.round(expAmount * mult));
+  contrib.exp += actualGain;
   const region = getRegionById(regionId);
   const townName = region ? region.town_name : regionId;
   const secretReqRank = regionId === "aeterna" ? 8 : 7;
@@ -100,6 +113,7 @@ export function addRegionContrib(state, regionId, expAmount) {
       );
     }
   }
+  return actualGain;
 }
 
 /**
@@ -338,4 +352,98 @@ export function claimQuestReward(state, questId) {
       : summary,
     joinedCompanion
   };
+}
+
+/**
+ * 常設・繰り返し貢献依頼の現在進捗を返す
+ * @param {object} state
+ * @param {object} quest
+ * @returns {{ current: number, target: number, claimable: boolean, claimableCount: number }}
+ */
+export function getRepeatableQuestProgress(state, quest) {
+  const cond = quest?.condition || {};
+  const target = Math.max(1, cond.target || 1);
+  let current = 0;
+  if (cond.type === "region_kills") {
+    const rId = cond.regionId || quest.regionId;
+    current = state.repeatableQuestKills?.[rId] || 0;
+  } else if (cond.type === "material") {
+    current = state.inventory?.materials?.[cond.materialId] || 0;
+  }
+  const claimableCount = Math.floor(current / target);
+  return {
+    current,
+    target,
+    claimable: claimableCount >= 1,
+    claimableCount
+  };
+}
+
+/**
+ * 常設・繰り返し貢献依頼の報酬を受け取る（何度でも報告可）
+ * @param {object} state
+ * @param {string} questId
+ * @returns {{ ok: boolean, message: string, gainedContrib?: number }}
+ */
+export function claimRepeatableQuestReward(state, questId) {
+  const quest = getRepeatableQuestById(questId);
+  if (!quest) {
+    return { ok: false, message: "常設依頼が見つかりません。" };
+  }
+  const prog = getRepeatableQuestProgress(state, quest);
+  if (!prog.claimable) {
+    return { ok: false, message: "まだ報告条件を満たしていません。" };
+  }
+
+  const cond = quest.condition || {};
+  if (cond.type === "region_kills") {
+    const rId = cond.regionId || quest.regionId;
+    if (!state.repeatableQuestKills) state.repeatableQuestKills = {};
+    state.repeatableQuestKills[rId] = Math.max(0, (state.repeatableQuestKills[rId] || 0) - prog.target);
+  } else if (cond.type === "material") {
+    if (!state.inventory?.materials) {
+      if (!state.inventory) {
+        state.inventory = { equipment: [], materials: {}, affixShards: {}, keyItems: [] };
+      } else {
+        state.inventory.materials = {};
+      }
+    }
+    state.inventory.materials[cond.materialId] = Math.max(
+      0,
+      (state.inventory.materials[cond.materialId] || 0) - prog.target
+    );
+  }
+
+  const rewards = quest.rewards || {};
+  const goldGain = rewards.gold || 0;
+  state.gold = (state.gold || 0) + goldGain;
+  const gainedContrib = addRegionContrib(
+    state,
+    quest.regionId || state.currentRegionId,
+    rewards.contribExp || 0
+  );
+
+  const bonusNotes = [];
+  if (rewards.shardCount > 0 && AFFIXES.length > 0) {
+    if (!state.inventory) {
+      state.inventory = { equipment: [], materials: {}, affixShards: {}, keyItems: [] };
+    }
+    if (!state.inventory.affixShards) state.inventory.affixShards = {};
+    const af = AFFIXES[Math.floor(Math.random() * AFFIXES.length)];
+    state.inventory.affixShards[af.id] =
+      (state.inventory.affixShards[af.id] || 0) + rewards.shardCount;
+    bonusNotes.push(`💠${af.name}の欠片×${rewards.shardCount}`);
+  }
+
+  for (const char of state.party || []) {
+    processActionTags(state, char, ["adventure:trade"], 1);
+  }
+
+  const contribText = gainedContrib > 0 ? ` / 貢献度+${gainedContrib}` : "";
+  const extraText = bonusNotes.length > 0 ? ` / ${bonusNotes.join(" / ")}` : "";
+  const summary = `🔁 ${quest.title} を報告！ +${goldGain} G${contribText}${extraText}`;
+  appendBattleLog(state, summary, "win");
+  saveState(state);
+
+  return { ok: true, message: summary, gainedContrib };
 }

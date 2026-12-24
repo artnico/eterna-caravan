@@ -17,6 +17,9 @@ import {
 } from "../../data/items.js";
 import {
   REGION_ORDER,
+  TOWN_RANK_CONFIG,
+  TOWN_INVEST_GOLD_TIERS,
+  TOWN_DONATE_MATERIAL_CONFIG,
   ENHANCE_CONFIG,
   REFORGE_CONFIG,
   SHARD_IMPRINT_CONFIG,
@@ -1357,4 +1360,93 @@ export function buyTownShopItem(state, shopItemId, regionId) {
   saveState(state);
 
   return { ok: true, message: msg };
+}
+
+/**
+ * 指定素材を街へ寄付した際の1個あたり基礎貢献度を返す（地元産は1.5倍・保護石は寄付不可）
+ * @param {object|null|undefined} materialDef
+ * @param {string} regionId
+ * @returns {number}
+ */
+export function getMaterialDonateContrib(materialDef, regionId) {
+  if (!materialDef || materialDef.is_protect_item) return 0;
+  const base = materialDef.is_dungeon_exclusive
+    ? TOWN_DONATE_MATERIAL_CONFIG.dungeonContrib
+    : materialDef.is_specialty
+      ? TOWN_DONATE_MATERIAL_CONFIG.specialtyContrib
+      : TOWN_DONATE_MATERIAL_CONFIG.normalContrib;
+  return materialDef.origin_region === regionId
+    ? Math.round(base * TOWN_DONATE_MATERIAL_CONFIG.localRegionMult)
+    : base;
+}
+
+/**
+ * 滞在国の街へゴールドを投資して地域貢献度を獲得する
+ * @param {object} state
+ * @param {string} regionId
+ * @param {string} tierId
+ * @returns {{ ok: boolean, message: string, gainedContrib?: number }}
+ */
+export function investTownGold(state, regionId, tierId) {
+  const tier = TOWN_INVEST_GOLD_TIERS.find((t) => t.id === tierId);
+  if (!tier) {
+    return { ok: false, message: "投資プランが見つかりません。" };
+  }
+  const maxRank = TOWN_RANK_CONFIG.maxRank || 10;
+  const curRank = state.regionContrib?.[regionId]?.rank || 1;
+  if (curRank >= maxRank) {
+    return { ok: false, message: `この街はすでに最大ランク（Lv.${maxRank}）に到達しています。` };
+  }
+  if ((state.gold || 0) < tier.goldCost) {
+    return {
+      ok: false,
+      message: `ゴールドが不足しています（必要 ${tier.goldCost.toLocaleString()} G）。`
+    };
+  }
+
+  state.gold -= tier.goldCost;
+  const gained = addRegionContrib(state, regionId, tier.contribGain);
+  const region = getRegionById(regionId);
+  const townName = region ? region.town_name : regionId;
+  const msg = `🏛【街への投資】${townName}へ ${tier.goldCost.toLocaleString()} G を投資した！（地域貢献度 +${gained}）`;
+  appendBattleLog(state, msg, "system");
+  saveState(state);
+  return { ok: true, message: msg, gainedContrib: gained };
+}
+
+/**
+ * 所持素材を滞在国の街へ寄付して地域貢献度を獲得する（保護石は寄付不可）
+ * @param {object} state
+ * @param {string} regionId
+ * @param {string} materialId
+ * @param {number} [quantity=1]
+ * @returns {{ ok: boolean, message: string, gainedContrib?: number }}
+ */
+export function donateMaterialToTown(state, regionId, materialId, quantity = 1) {
+  const matDef = getMaterialById(materialId);
+  if (!matDef) {
+    return { ok: false, message: "素材が見つかりません。" };
+  }
+  if (matDef.is_protect_item) {
+    return { ok: false, message: "希少保護アイテムは寄付できません。" };
+  }
+  const maxRank = TOWN_RANK_CONFIG.maxRank || 10;
+  const curRank = state.regionContrib?.[regionId]?.rank || 1;
+  if (curRank >= maxRank) {
+    return { ok: false, message: `この街はすでに最大ランク（Lv.${maxRank}）に到達しています。` };
+  }
+  const owned = state.inventory?.materials?.[materialId] || 0;
+  if (owned <= 0) {
+    return { ok: false, message: `${matDef.name} を所持していません。` };
+  }
+  const qty = Math.min(owned, Math.max(1, Math.floor(quantity)));
+  const unitContrib = getMaterialDonateContrib(matDef, regionId);
+  state.inventory.materials[materialId] -= qty;
+  const gained = addRegionContrib(state, regionId, unitContrib * qty);
+  const region = getRegionById(regionId);
+  const townName = region ? region.town_name : regionId;
+  const msg = `🏛【素材寄付】${townName}へ ${matDef.name}×${qty} を寄付した！（地域貢献度 +${gained}）`;
+  appendBattleLog(state, msg, "system");
+  saveState(state);
+  return { ok: true, message: msg, gainedContrib: gained };
 }
