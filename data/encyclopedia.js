@@ -4,7 +4,7 @@
 
 import { REGIONS, getSpotById } from "./regions.js";
 import { ENEMIES } from "./enemies.js";
-import { calculateCharacterStats } from "../js/state.js";
+import { calculateCharacterStats, getAchievementBonuses } from "../js/state.js";
 
 /**
  * 討伐数に応じたモンスター解析の3段階しきい値
@@ -129,7 +129,8 @@ export function computePartyDropRates(state) {
   const townRank = state?.regionContrib?.[regionId]?.rank || 1;
   const townDropPct = Math.max(0, Math.min(5, townRank - 5)) * 2;
 
-  let dropRatePct = (blessing.dropRatePct || 0) + townDropPct;
+  const achBonus = getAchievementBonuses(state);
+  let dropRatePct = (blessing.dropRatePct || 0) + townDropPct + (achBonus.dropRatePct || 0);
   let rareMaterialPct = blessing.rareMaterialPct || 0;
 
   for (const char of state?.party || []) {

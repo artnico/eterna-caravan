@@ -19,12 +19,29 @@ import {
   buildUniqueDropSourceIndex,
   computePartyDropRates
 } from "../../data/encyclopedia.js";
-import { getAllMembers, getCharacterMasteredJobs, hasKeyItem } from "../state.js";
+import {
+  ACHIEVEMENTS,
+  ACHIEVEMENT_CATEGORIES,
+  ACHIEVEMENT_BONUS_LABELS
+} from "../../data/achievements.js";
+import {
+  getAchievementProgress,
+  getClaimableAchievementCount
+} from "../engine/achievementEngine.js";
+import {
+  getAllMembers,
+  getCharacterMasteredJobs,
+  getAchievementBonuses,
+  getEquippedTitleText,
+  hasKeyItem
+} from "../state.js";
 
-let activeEncTab = "monsters"; // monsters | items | events | records
+let activeEncTab = "monsters"; // monsters | items | events | records | achievements
 let activeMonsterRegion = "all"; // all | arcadia..aeterna | rare_special
 let activeMonsterCat = "all"; // all | normal | boss | rare
 let activeItemSub = "unique"; // unique | crest | craft
+let activeAchCategory = "all"; // all | battle | adventure | growth | treasure
+let lastAchFeedback = "";
 const expandedEnemyIds = new Set();
 
 const CAT_LABELS = {
@@ -486,7 +503,13 @@ function renderRecordsTab(state) {
     { label: "延べジョブMASTER", value: `${totalMasteredJobs} 職` }
   ];
 
+  const equippedTitle = getEquippedTitleText(state);
   return `
+    ${
+      equippedTitle
+        ? `<div class="ach-title-banner">🎖 現在のキャラバン称号：<strong>《${equippedTitle}》</strong></div>`
+        : ""
+    }
     <div class="enc-highlight-card">
       <div class="hint-text" style="margin:0;">最大単発ダメージ記録</div>
       <div class="enc-highlight-value">${(mDmg.value || 0).toLocaleString()}</div>
@@ -512,17 +535,131 @@ function renderRecordsTab(state) {
 }
 
 /**
+ * 実績・称号タブHTMLを生成する
+ * @param {object} state
+ * @returns {string}
+ */
+function renderAchievementsTab(state) {
+  const claimedSet = new Set(state.claimedAchievements || []);
+  const bonuses = getAchievementBonuses(state);
+  const equippedTitleId = state.equippedTitleId || "";
+  const decorated = ACHIEVEMENTS.map((def) => ({
+    def,
+    prog: getAchievementProgress(state, def)
+  }));
+  const claimableTotal = decorated.filter((e) => e.prog.claimable).length;
+
+  const titleOptions = [
+    `<option value="" ${!equippedTitleId ? "selected" : ""}>（称号を表示しない）</option>`,
+    ...ACHIEVEMENTS.filter((a) => claimedSet.has(a.id) && a.awardTitle).map(
+      (a) =>
+        `<option value="${a.id}" ${
+          equippedTitleId === a.id ? "selected" : ""
+        }>《${a.awardTitle}》（${a.name}）</option>`
+    )
+  ].join("");
+
+  const bonusChips = Object.entries(ACHIEVEMENT_BONUS_LABELS)
+    .filter(([k]) => (bonuses[k] || 0) > 0)
+    .map(([k, label]) => `<span class="chip">${label}+${bonuses[k]}%</span>`)
+    .join("");
+
+  const catBtns = ACHIEVEMENT_CATEGORIES.map(
+    (c) =>
+      `<button type="button" class="subtab-btn ach-cat-btn ${
+        activeAchCategory === c.id ? "active" : ""
+      }" data-ach-cat="${c.id}">${c.label}</button>`
+  ).join("");
+
+  const filtered = decorated
+    .filter((e) => activeAchCategory === "all" || e.def.category === activeAchCategory)
+    .sort((a, b) => {
+      const rank = (p) => (p.claimable ? 0 : !p.claimed ? 1 : 2);
+      return rank(a.prog) - rank(b.prog);
+    });
+
+  const rowsHtml = filtered
+    .map(({ def, prog }) => {
+      const pct = Math.min(100, Math.floor((prog.current / prog.target) * 100));
+      const rw = def.rewards || {};
+      const rwParts = [];
+      if (rw.gold > 0) rwParts.push(`${rw.gold.toLocaleString()} G`);
+      if (rw.shardCount > 0) rwParts.push(`💠銘の欠片×${rw.shardCount}`);
+      if (rw.protectStone > 0) rwParts.push(`🛡保護石×${rw.protectStone}`);
+      const bonusText = Object.entries(def.bonus || {})
+        .map(([k, v]) => `${ACHIEVEMENT_BONUS_LABELS[k] || k}+${v}%`)
+        .join(" / ");
+
+      let actionHtml = `<span class="badge badge-subtle">進行中</span>`;
+      if (prog.claimed) {
+        actionHtml = `<span class="badge enc-badge-complete">受取済</span>`;
+      } else if (prog.claimable) {
+        actionHtml = `<button type="button" class="btn btn-mini btn-primary btn-claim-ach" data-ach-id="${def.id}">受取</button>`;
+      }
+
+      return `
+        <div class="enc-monster-card ${
+          prog.claimable ? "ach-card-claimable" : prog.claimed ? "ach-card-done" : ""
+        }">
+          <div class="section-header-row">
+            <div>
+              <strong>${def.name}</strong>
+              ${def.awardTitle ? `<span class="badge badge-subtle">《${def.awardTitle}》</span>` : ""}
+            </div>
+            ${actionHtml}
+          </div>
+          <p class="skill-desc">${def.description}</p>
+          <div class="bar-wrap bar-compact" style="margin-top:4px;">
+            <div class="bar-label">
+              <span>進捗</span>
+              <span>${prog.current.toLocaleString()} / ${prog.target.toLocaleString()}</span>
+            </div>
+            <div class="bar-track bar-track-sm"><div class="bar-fill ${prog.claimed ? "bar-hp" : "bar-jexp"}" style="width:${pct}%"></div></div>
+          </div>
+          <div class="hint-text" style="margin:3px 0 0;">
+            報酬：${rwParts.join(" / ")} ｜ 永続：<strong>${bonusText}</strong>
+          </div>
+        </div>
+      `;
+    })
+    .join("");
+
+  return `
+    ${lastAchFeedback ? `<div class="feedback-banner" style="margin-bottom:8px;">${lastAchFeedback}</div>` : ""}
+    <div class="ach-title-box">
+      <div class="section-header-row" style="margin-bottom:6px;">
+        <strong>🏆 達成 ${claimedSet.size} / ${ACHIEVEMENTS.length}</strong>
+        ${
+          claimableTotal > 0
+            ? `<button type="button" class="btn btn-small btn-primary" id="btn-claim-all-ach">未受取 ${claimableTotal}件 を一括受取</button>`
+            : `<span class="hint-text" style="margin:0;">未受取なし</span>`
+        }
+      </div>
+      <label class="filter-label" style="width:100%;margin-bottom:6px;">
+        <span>称号</span>
+        <select id="select-equipped-title" class="strategy-select" style="flex:1;min-width:0;">${titleOptions}</select>
+      </label>
+      <div class="chip-wrap">${bonusChips || `<span class="hint-text" style="margin:0;">実績を受け取るとキャラバン永続ボーナスが加算されます</span>`}</div>
+    </div>
+    <div class="subtabs ach-cat-tabs">${catBtns}</div>
+    <div class="enc-list">${rowsHtml}</div>
+  `;
+}
+
+/**
  * 総合図鑑・冒険記録帳モーダルを描画する
  * @param {HTMLElement} container
  * @param {object} state
- * @param {{ onClose?: Function }} [handlers]
+ * @param {{ onClose?: Function, onClaimAchievement?: Function, onClaimAllAchievements?: Function, onSelectTitle?: Function }} [handlers]
  */
 export function renderEncyclopediaModal(container, state, handlers = {}) {
+  const claimableAch = getClaimableAchievementCount(state);
   const tabs = [
     { id: "monsters", label: "👾 魔物" },
     { id: "items", label: "💎 装備" },
     { id: "events", label: "🗝 秘宝" },
-    { id: "records", label: "📜 記録" }
+    { id: "records", label: "📜 記録" },
+    { id: "achievements", label: claimableAch > 0 ? `🏆 実績(${claimableAch})` : "🏆 実績" }
   ];
 
   const tabsHtml = tabs
@@ -541,6 +678,8 @@ export function renderEncyclopediaModal(container, state, handlers = {}) {
     bodyHtml = renderEventsTab(state);
   } else if (activeEncTab === "records") {
     bodyHtml = renderRecordsTab(state);
+  } else if (activeEncTab === "achievements") {
+    bodyHtml = renderAchievementsTab(state);
   } else {
     bodyHtml = renderMonstersTab(state);
   }
@@ -601,6 +740,42 @@ export function renderEncyclopediaModal(container, state, handlers = {}) {
     btn.addEventListener("click", () => {
       activeItemSub = btn.dataset.encItemSub;
       renderEncyclopediaModal(container, state, handlers);
+    });
+  }
+
+  for (const btn of container.querySelectorAll(".ach-cat-btn")) {
+    btn.addEventListener("click", () => {
+      activeAchCategory = btn.dataset.achCat;
+      renderEncyclopediaModal(container, state, handlers);
+    });
+  }
+  const titleSel = container.querySelector("#select-equipped-title");
+  if (titleSel) {
+    titleSel.addEventListener("change", (e) => {
+      if (handlers.onSelectTitle) {
+        const res = handlers.onSelectTitle(e.target.value || null);
+        lastAchFeedback = res?.message || "";
+        renderEncyclopediaModal(container, state, handlers);
+      }
+    });
+  }
+  for (const btn of container.querySelectorAll(".btn-claim-ach")) {
+    btn.addEventListener("click", () => {
+      if (handlers.onClaimAchievement) {
+        const res = handlers.onClaimAchievement(btn.dataset.achId);
+        lastAchFeedback = res?.message || "";
+        renderEncyclopediaModal(container, state, handlers);
+      }
+    });
+  }
+  const claimAllBtn = container.querySelector("#btn-claim-all-ach");
+  if (claimAllBtn) {
+    claimAllBtn.addEventListener("click", () => {
+      if (handlers.onClaimAllAchievements) {
+        const res = handlers.onClaimAllAchievements();
+        lastAchFeedback = res?.message || "";
+        renderEncyclopediaModal(container, state, handlers);
+      }
     });
   }
 }

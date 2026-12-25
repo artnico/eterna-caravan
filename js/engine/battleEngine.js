@@ -60,6 +60,7 @@ import {
   isSpdDynamicUnlocked,
   isRelicActive,
   getActiveTickReductionMs,
+  getAchievementBonuses,
   appendBattleLog,
   saveState,
   recordEnemyKill,
@@ -3094,10 +3095,15 @@ export class BattleEngine {
     }
 
     const charStats = calculateCharacterStats(char);
+    const achBonus = getAchievementBonuses(this.state);
     const blessingExpPct = this._getActiveBlessingEffects().expGainPct || 0;
     const townExpPct = getTownRankBonuses(this.state, this.state.currentRegionId || "arcadia").expGainPct || 0;
     const expGainMult =
-      1 + Math.min(150, charStats.expGainPct || 0) / 100 + blessingExpPct / 100 + townExpPct / 100;
+      1 +
+      Math.min(150, charStats.expGainPct || 0) / 100 +
+      blessingExpPct / 100 +
+      townExpPct / 100 +
+      (achBonus.expGainPct || 0) / 100;
     const finalExp = Math.max(1, Math.round(rawExp * partyExpMult * lvDiffMult * expGainMult));
     char.exp += finalExp;
 
@@ -3139,6 +3145,7 @@ export class BattleEngine {
 
     const currentRegionId = this.state.currentRegionId || "arcadia";
     const townBonus = getTownRankBonuses(this.state, currentRegionId);
+    const achBonus = getAchievementBonuses(this.state);
     const blessing = this._getActiveBlessingEffects();
     const partyGoldGainPct = Math.min(
       100,
@@ -3146,7 +3153,12 @@ export class BattleEngine {
     );
     gainedGold = Math.round(
       gainedGold *
-        (1 + (partyGoldGainPct + (blessing.goldGainPct || 0) + townBonus.goldGainPct) / 100)
+        (1 +
+          (partyGoldGainPct +
+            (blessing.goldGainPct || 0) +
+            townBonus.goldGainPct +
+            (achBonus.goldGainPct || 0)) /
+            100)
     );
 
     this.state.totalKills += this.enemies.length;
@@ -3162,9 +3174,11 @@ export class BattleEngine {
       recordEnemyKill(this.state, e);
     }
 
-    let totalDropBonus = (blessing.dropRatePct || 0) + townBonus.dropRatePct;
+    let totalDropBonus =
+      (blessing.dropRatePct || 0) + townBonus.dropRatePct + (achBonus.dropRatePct || 0);
     let totalRareMatBonus = blessing.rareMaterialPct || 0;
-    let totalRarityUp = (blessing.rarityUpPct || 0) + townBonus.rarityUpPct;
+    let totalRarityUp =
+      (blessing.rarityUpPct || 0) + townBonus.rarityUpPct + (achBonus.rarityUpPct || 0);
     let heroExp = gainedExp;
     for (let i = 0; i < this.state.party.length; i++) {
       const char = this.state.party[i];

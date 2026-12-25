@@ -25,6 +25,7 @@ import {
   getCharacterMasteryExpBonusPct,
   getCharacterMasterBoostRank,
   getCharacterBpSummary,
+  getAchievementBonuses,
   saveState
 } from "../state.js";
 
@@ -294,7 +295,8 @@ export function processActionTags(state, character, tags, expGain = 1, options =
     state?.exploreBlessing?.remainingBattles > 0 && state.exploreBlessing.effects?.masteryExpMult
       ? state.exploreBlessing.effects.masteryExpMult
       : 1;
-  const masteryBonusPct = getCharacterMasteryExpBonusPct(character);
+  const masteryBonusPct =
+    getCharacterMasteryExpBonusPct(character) + (getAchievementBonuses(state).masteryExpBonusPct || 0);
   const masteryExtra =
     Math.floor(masteryBonusPct / 100) + (Math.random() * 100 < masteryBonusPct % 100 ? 1 : 0);
   const effectiveExp = Math.max(1, Math.round(expGain * blessingMult)) + masteryExtra;
@@ -394,7 +396,8 @@ export function grantMasteryExpById(state, character, masteryId, expGain = 1, op
     state?.exploreBlessing?.remainingBattles > 0 && state.exploreBlessing.effects?.masteryExpMult
       ? state.exploreBlessing.effects.masteryExpMult
       : 1;
-  const masteryBonusPct = getCharacterMasteryExpBonusPct(character);
+  const masteryBonusPct =
+    getCharacterMasteryExpBonusPct(character) + (getAchievementBonuses(state).masteryExpBonusPct || 0);
   const masteryExtra =
     Math.floor(masteryBonusPct / 100) + (Math.random() * 100 < masteryBonusPct % 100 ? 1 : 0);
   const effectiveExp = Math.max(1, Math.round(expGain * blessingMult)) + masteryExtra;
@@ -459,7 +462,11 @@ export function grantJobExp(state, character, expAmount) {
     character.jobLevels[jobId] = { level: 1, exp: 0 };
   }
   const progress = character.jobLevels[jobId];
-  const boostedExp = Math.max(1, Math.round(expAmount * getCharacterJobExpMult(character)));
+  const achJobExpPct = getAchievementBonuses(state).jobExpPct || 0;
+  const boostedExp = Math.max(
+    1,
+    Math.round(expAmount * (getCharacterJobExpMult(character) + achJobExpPct / 100))
+  );
   progress.exp += boostedExp;
 
   const jobDef = getJobById(jobId);

@@ -21,6 +21,7 @@ import {
 } from "../data/items.js";
 import { REGIONS } from "../data/regions.js";
 import { RELICS } from "../data/relics.js";
+import { getAchievementById } from "../data/achievements.js";
 import {
   getInnatePassiveById,
   TAVERN_UNLOCK_REGION_ID,
@@ -144,6 +145,8 @@ export function createInitialState() {
     newUnlockedSpots: [],
     clearedDungeons: [],
     completedQuests: [],
+    claimedAchievements: [],
+    equippedTitleId: null,
     repeatableQuestKills: {},
     repeatableQuestCycleClaims: {},
     discoveredUniqueDrops: [],
@@ -287,6 +290,10 @@ function migrateState(state) {
     newUnlockedSpots: Array.isArray(state.newUnlockedSpots) ? state.newUnlockedSpots : [],
     clearedDungeons: Array.isArray(state.clearedDungeons) ? state.clearedDungeons : [],
     completedQuests: Array.isArray(state.completedQuests) ? state.completedQuests : [],
+    claimedAchievements: Array.isArray(state.claimedAchievements)
+      ? state.claimedAchievements
+      : [],
+    equippedTitleId: state.equippedTitleId || null,
     repeatableQuestKills: state.repeatableQuestKills ? { ...state.repeatableQuestKills } : {},
     repeatableQuestCycleClaims: state.repeatableQuestCycleClaims
       ? { ...state.repeatableQuestCycleClaims }
@@ -551,6 +558,44 @@ export function resetState() {
  */
 export function getRequiredExp(level) {
   return Math.floor(140 * Math.pow(level, 1.85));
+}
+
+/**
+ * 受取済み実績によるキャラバン永続ボーナス合計を返す
+ * @param {object|null} state
+ * @returns {{ expGainPct: number, goldGainPct: number, jobExpPct: number, dropRatePct: number, rarityUpPct: number, masteryExpBonusPct: number }}
+ */
+export function getAchievementBonuses(state) {
+  const totals = {
+    expGainPct: 0,
+    goldGainPct: 0,
+    jobExpPct: 0,
+    dropRatePct: 0,
+    rarityUpPct: 0,
+    masteryExpBonusPct: 0
+  };
+  for (const achId of state?.claimedAchievements || []) {
+    const def = getAchievementById(achId);
+    if (!def?.bonus) continue;
+    for (const [k, v] of Object.entries(def.bonus)) {
+      if (totals[k] !== undefined) {
+        totals[k] += Number(v) || 0;
+      }
+    }
+  }
+  return totals;
+}
+
+/**
+ * 現在装備中のキャラバン称号テキストを返す
+ * @param {object|null} state
+ * @returns {string}
+ */
+export function getEquippedTitleText(state) {
+  const id = state?.equippedTitleId;
+  if (!id || !(state?.claimedAchievements || []).includes(id)) return "";
+  const def = getAchievementById(id);
+  return def?.awardTitle || "";
 }
 
 /**

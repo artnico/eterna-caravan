@@ -15,6 +15,7 @@ import {
   getRequiredExp,
   findMemberById,
   getCompletedExpeditionCount,
+  getEquippedTitleText,
   isMemberOnExpedition,
   appendBattleLog
 } from "./state.js";
@@ -60,6 +61,12 @@ import {
   claimExpeditionReward,
   cancelExpedition
 } from "./engine/companionEngine.js";
+import {
+  claimAchievementReward,
+  claimAllAchievements,
+  setEquippedTitle,
+  getClaimableAchievementCount
+} from "./engine/achievementEngine.js";
 import { createExploreView } from "./ui/exploreView.js";
 import { renderPartyView } from "./ui/partyView.js";
 import { renderJobView } from "./ui/jobView.js";
@@ -740,7 +747,22 @@ function closeEncyclopedia() {
 function refreshEncyclopediaModal() {
   if (!encyclopediaOpen || !encyclopediaModalEl) return;
   renderEncyclopediaModal(encyclopediaModalEl, state, {
-    onClose: closeEncyclopedia
+    onClose: closeEncyclopedia,
+    onClaimAchievement: (achId) => {
+      const res = claimAchievementReward(state, achId);
+      updateTopBar();
+      return res;
+    },
+    onClaimAllAchievements: () => {
+      const res = claimAllAchievements(state);
+      updateTopBar();
+      return res;
+    },
+    onSelectTitle: (achId) => {
+      const res = setEquippedTitle(state, achId);
+      updateTopBar();
+      return res;
+    }
   });
 }
 
@@ -750,9 +772,17 @@ function refreshEncyclopediaModal() {
 function updateTopBar() {
   const region = getRegionById(state.currentRegionId);
   const hero = state.party[0];
-  topLocationEl.textContent = region ? region.name : "アルカディア王国";
+  const titleText = getEquippedTitleText(state);
+  const regionName = region ? region.name : "アルカディア王国";
+  topLocationEl.textContent = titleText ? `${regionName} ｜《${titleText}》` : regionName;
   topHeroLvEl.textContent = hero ? `Lv.${hero.level} (${state.party.length}人)` : "Lv.1";
   topGoldEl.textContent = `${state.gold.toLocaleString()} G`;
+
+  if (openEncyclopediaBtnEl) {
+    const claimableAch = getClaimableAchievementCount(state);
+    openEncyclopediaBtnEl.textContent = claimableAch > 0 ? `🏆 図鑑(${claimableAch})` : "📖 図鑑";
+    openEncyclopediaBtnEl.classList.toggle("btn-ach-notify", claimableAch > 0);
+  }
 
   if (lootBadgeEl) {
     const unread = state.unreadLootCount || 0;
