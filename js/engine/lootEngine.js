@@ -31,7 +31,7 @@ import {
   recordMaterialDiscovered,
   recordStatIncrement
 } from "../state.js";
-import { processActionTags } from "./growthEngine.js";
+import { processPartyActionTags } from "./growthEngine.js";
 
 /**
  * 一意な装備インスタンスIDを生成する
@@ -492,9 +492,7 @@ export function processBattleLoot(state, defeatedEnemies, spot, partyBonus) {
           `素材【${matDef ? matDef.name : matDrop.material_id}】を手に入れた！`,
           "loot"
         );
-        for (const char of state.party) {
-          processActionTags(state, char, ["adventure:gather"], 1);
-        }
+        processPartyActionTags(state, state.party || [], ["adventure:gather"], 1);
       }
     }
 
@@ -544,9 +542,7 @@ export function processBattleLoot(state, defeatedEnemies, spot, partyBonus) {
         }
 
         if (rMeta.order >= RARITY_META.magic.order) {
-          for (const char of state.party) {
-            processActionTags(state, char, ["adventure:appraise"], 1);
-          }
+          processPartyActionTags(state, state.party || [], ["adventure:appraise"], 1);
         }
       }
     }
@@ -578,9 +574,7 @@ export function processBattleLoot(state, defeatedEnemies, spot, partyBonus) {
           `💎【固有ドロップ！】★${uMeta.label}『${uItem.name}』を獲得した！（${enemy.name}）`,
           "special"
         );
-        for (const char of state.party) {
-          processActionTags(state, char, ["adventure:appraise"], 1);
-        }
+        processPartyActionTags(state, state.party || [], ["adventure:appraise"], 1);
       }
     }
   }
@@ -1025,13 +1019,9 @@ export function sellEquipment(state, itemUid) {
   state.gold += gold;
 
   if ((RARITY_META[item.rarity]?.order || 0) >= RARITY_META.magic.order) {
-    for (const char of state.party) {
-      processActionTags(state, char, ["adventure:appraise", "adventure:trade"], 1);
-    }
+    processPartyActionTags(state, state.party || [], ["adventure:appraise", "adventure:trade"], 1);
   } else {
-    for (const char of state.party) {
-      processActionTags(state, char, ["adventure:trade"], 1);
-    }
+    processPartyActionTags(state, state.party || [], ["adventure:trade"], 1);
   }
   saveState(state);
   return gold;
@@ -1074,11 +1064,14 @@ export function sellByMaxRarity(state, maxRarity) {
   state.gold += soldGold;
 
   if (soldCount > 0) {
-    for (const char of state.party || []) {
-      processActionTags(state, char, ["adventure:trade"], Math.min(15, soldCount));
-      if (magicOrAboveCount > 0) {
-        processActionTags(state, char, ["adventure:appraise"], Math.min(10, magicOrAboveCount));
-      }
+    processPartyActionTags(state, state.party || [], ["adventure:trade"], Math.min(15, soldCount));
+    if (magicOrAboveCount > 0) {
+      processPartyActionTags(
+        state,
+        state.party || [],
+        ["adventure:appraise"],
+        Math.min(10, magicOrAboveCount)
+      );
     }
   }
 

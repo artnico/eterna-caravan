@@ -3457,3 +3457,23 @@ body {
   justify-content: flex-end;
   padding-top: 2px;
 }
+
+/* キャラバン共有熟練度バッジ・案内バナー */
+.badge-shared {
+  background-color: rgba(56, 189, 248, 0.16);
+  border: 1px solid rgba(56, 189, 248, 0.48);
+  color: #bae6fd;
+  font-size: 9.5px;
+  padding: 1px 5px;
+}
+
+.mastery-shared-banner {
+  margin: 6px 0 8px;
+  padding: 6px 8px;
+  border-radius: 7px;
+  border: 1px solid rgba(56, 189, 248, 0.4);
+  background-color: rgba(14, 116, 144, 0.18);
+  font-size: 11px;
+  line-height: 1.45;
+  color: #e0f2fe;
+}

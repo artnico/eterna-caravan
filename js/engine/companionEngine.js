@@ -34,8 +34,14 @@ import {
   recordStatIncrement
 } from "../state.js";
 import {
+  getMasteryRank,
+  isSharedMastery,
+  getPartyMasteryPassiveTotal
+} from "../../data/masteries.js";
+import {
   grantJobExp,
   processActionTags,
+  processPartyActionTags,
   getJobUnlockStatus,
   changeCharacterJob
 } from "./growthEngine.js";
@@ -140,9 +146,20 @@ export function scoutOriginalCompanion(state, options = {}) {
 
   const masteries = {};
   for (const [mId, rank] of Object.entries(starter.starterMasteries || {})) {
+    if (isSharedMastery(mId)) continue;
     masteries[mId] = { rank, exp: 0 };
   }
   for (const [mId, rank] of Object.entries(profile.masteries || {})) {
+    if (isSharedMastery(mId)) {
+      if (state) {
+        if (!state.sharedMasteries) state.sharedMasteries = {};
+        const curShared = state.sharedMasteries[mId];
+        if (!curShared || rank > curShared.rank) {
+          state.sharedMasteries[mId] = { rank, exp: 0 };
+        }
+      }
+      continue;
+    }
     const cur = masteries[mId]?.rank || 0;
     masteries[mId] = { rank: Math.max(cur, rank), exp: 0 };
   }
@@ -209,9 +226,7 @@ export function scoutOriginalCompanion(state, options = {}) {
     state.reserveParty.push(newMember);
   }
 
-  for (const char of state.party || []) {
-    processActionTags(state, char, ["adventure:trade"], 1);
-  }
+  processPartyActionTags(state, state.party || [], ["adventure:trade"], 1);
 
   const placeLabel = placement === "party" ? "一軍パーティ" : "控えメンバー";
   const msg = `🍻 ${profile.label}の【${job.name}】『${charName}』（Lv.${targetLevel} / 種族：${chosenRace.icon}${chosenRace.name} / 素質：${chosenTrait.name}）を勧誘し、${placeLabel}へ加えた！`;
@@ -377,6 +392,30 @@ export function getIdleReserveMembers(state) {
  * @param {{ regionId: string, spotId: string, courseId: string, memberIds: Array<string> }} options
  * @returns {{ ok: boolean, message: string, expedition?: object }}
  */
+/**
+ * キャラバン共有熟練度（踏破学・交易術）に応じた遠征補正を算出する
+ * @param {object|null|undefined} state
+ * @returns {{ timeCutPct: number, rewardBonusPct: number, calcRequiredBattles: (base: number) => number }}
+ */
+export function getExpeditionMasteryBonuses(state) {
+  const timeCutPct = Math.min(
+    15,
+    getPartyMasteryPassiveTotal(state, "expedition_time_cut_pct", 15)
+  );
+  const rewardBonusPct = Math.min(
+    20,
+    getPartyMasteryPassiveTotal(state, "expedition_reward_pct", 20)
+  );
+  return {
+    timeCutPct,
+    rewardBonusPct,
+    calcRequiredBattles(baseBattles) {
+      const base = Math.max(1, Number(baseBattles) || 15);
+      return Math.max(5, Math.round(base * (1 - timeCutPct / 100)));
+    }
+  };
+}
+
 export function startExpedition(state, options = {}) {
   if (!isTavernUnlocked(state)) {
     return {
@@ -434,6 +473,8 @@ export function startExpedition(state, options = {}) {
     selectedChars.push(found.char);
   }
 
+  const expBonuses = getExpeditionMasteryBonuses(state);
+  const requiredBattles = expBonuses.calcRequiredBattles(course.requiredBattles);
   const expedition = {
     id: `exp_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 6)}`,
     regionId,
@@ -441,14 +482,18 @@ export function startExpedition(state, options = {}) {
     courseId: course.id,
     memberIds,
     progressBattles: 0,
-    requiredBattles: course.requiredBattles,
+    requiredBattles,
     completed: false,
     startedAt: Date.now()
   };
 
   state.expeditions.push(expedition);
   const names = selectedChars.map((c) => c.name).join("・");
-  const msg = `🧭【遠征出発】${names} が『${spot.name}』の${course.name}（${course.requiredBattles}戦）へ出発した！`;
+  const cutNote =
+    requiredBattles < course.requiredBattles
+      ? `（踏破学で${course.requiredBattles}→${requiredBattles}戦）`
+      : "";
+  const msg = `🧭【遠征出発】${names} が『${spot.name}』の${course.name}（${requiredBattles}戦）${cutNote}へ出発した！`;
   appendBattleLog(state, msg, "system");
   saveState(state);
 
@@ -578,27 +623,25 @@ export function claimExpeditionReward(state, expeditionId) {
   if (!state.inventory.affixShards) state.inventory.affixShards = {};
   if (!Array.isArray(state.inventory.equipment)) state.inventory.equipment = [];
 
-  // 参加メンバーのLUK・冒険熟練度による報酬補正
+  // 参加メンバーのLUK・キャラバン共有の冒険熟練度による報酬補正
   let totalLuk = 0;
-  let maxGather = 0;
-  let maxLore = 0;
-  let maxAppraise = 0;
-  let maxTrade = 0;
   for (const char of members) {
     const st = calculateCharacterStats(char);
     totalLuk += st.LUK || 10;
-    maxGather = Math.max(maxGather, char.masteries?.gathering_excavation?.rank || 0);
-    maxLore = Math.max(maxLore, char.masteries?.expedition_lore?.rank || 0);
-    maxAppraise = Math.max(maxAppraise, char.masteries?.appraisal_treasure?.rank || 0);
-    maxTrade = Math.max(maxTrade, char.masteries?.trade_negotiation?.rank || 0);
   }
+  const maxGather = getMasteryRank(state, null, "gathering_excavation");
+  const maxLore = getMasteryRank(state, null, "expedition_lore");
+  const maxAppraise = getMasteryRank(state, null, "appraisal_treasure");
+  const maxTrade = getMasteryRank(state, null, "trade_negotiation");
+  const expBonuses = getExpeditionMasteryBonuses(state);
+  const expRewardMult = 1 + (expBonuses.rewardBonusPct || 0) / 100;
 
   const partySizeMult = 1 + Math.max(0, members.length - 1) * 0.45;
   const courseMult = course.rewardMult || 1.0;
 
   // 1. ゴールド
   const baseGold = (28 + recLv * 14) * courseMult * partySizeMult;
-  const goldMult = 1 + Math.min(0.4, maxTrade * 0.015);
+  const goldMult = (1 + Math.min(0.4, maxTrade * 0.015)) * expRewardMult;
   const gainedGold = Math.round(baseGold * goldMult * (0.9 + Math.random() * 0.25));
   state.gold += gainedGold;
 
@@ -610,7 +653,7 @@ export function claimExpeditionReward(state, expeditionId) {
     ])
   );
   const matGains = {};
-  const gatherBonus = 1 + Math.min(0.8, maxGather * 0.04 + maxLore * 0.02);
+  const gatherBonus = (1 + Math.min(0.8, maxGather * 0.04 + maxLore * 0.02)) * expRewardMult;
   const matRolls = Math.max(2, Math.round((2 + members.length) * courseMult * 0.7));
   for (let i = 0; i < matRolls && matPool.length > 0; i++) {
     const mId = matPool[Math.floor(Math.random() * matPool.length)];
@@ -683,12 +726,14 @@ export function claimExpeditionReward(state, expeditionId) {
   const masteryTicks = Math.max(1, course.masteryTicks || 3);
   const memberGrowth = [];
 
-  for (const char of members) {
+  for (let mIdx = 0; mIdx < members.length; mIdx++) {
+    const char = members[mIdx];
     const lvRes = grantReserveLevelExp(state, char, expPerMember);
     grantJobExp(state, char, jobExpPerMember);
     const tags = buildExpeditionTrainingTags(char);
     const gainedMasteries = processActionTags(state, char, tags, masteryTicks, {
-      silentGainLog: true
+      silentGainLog: true,
+      skipShared: mIdx > 0
     });
     memberGrowth.push({
       name: char.name,

@@ -71,6 +71,9 @@ export function getAchievementProgress(state, def) {
       break;
     case "max_mastery_rank": {
       let best = 0;
+      for (const m of Object.values(state?.sharedMasteries || {})) {
+        if ((m?.rank || 0) > best) best = m.rank;
+      }
       for (const c of getAllMembers(state)) {
         for (const m of Object.values(c.masteries || {})) {
           if ((m?.rank || 0) > best) best = m.rank;

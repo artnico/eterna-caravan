@@ -85,6 +85,7 @@ import {
 } from "../state.js";
 import {
   getAvailableExpeditionSpots,
+  getExpeditionMasteryBonuses,
   getIdleReserveMembers,
   pickRandomScoutName
 } from "../engine/companionEngine.js";
@@ -888,6 +889,30 @@ function renderCrestGachaPanel(state) {
         <span class="chip">OP2枠 ${preview.doubleOpPct}%</span>
         ${preview.biasRegionName ? `<span class="chip">${preview.biasRegionName}系 ×2.5</span>` : ""}
       </div>
+      ${
+        preview.masteryBonus &&
+        (preview.masteryBonus.goldDiscountPct > 0 ||
+          preview.masteryBonus.fusionBonusPct > 0 ||
+          preview.masteryBonus.doubleOpBonusPct > 0)
+          ? `<div class="hint-text" style="margin:4px 0 0;">🌐 共有熟練度補正：${[
+              preview.masteryBonus.goldDiscountPct > 0
+                ? `費用-${preview.masteryBonus.goldDiscountPct}%`
+                : "",
+              preview.masteryBonus.fusionBonusPct > 0
+                ? `融合限定+${preview.masteryBonus.fusionBonusPct}%`
+                : "",
+              preview.masteryBonus.doubleOpBonusPct > 0
+                ? `OP2枠+${preview.masteryBonus.doubleOpBonusPct}%`
+                : ""
+            ]
+              .filter(Boolean)
+              .join(" / ")}${
+              preview.masteryBonus.alchemyRank > 0
+                ? `（紋章練成学 R.${preview.masteryBonus.alchemyRank}）`
+                : ""
+            }</div>`
+          : ""
+      }
 
       <div style="margin:8px 0;">
         <label class="hint-text" for="select-gacha-catalyst" style="display:block;margin-bottom:3px;">触媒素材（通常10個 / 特産8個 / 迷宮素材2個）：</label>
@@ -898,7 +923,7 @@ function renderCrestGachaPanel(state) {
 
       <div class="section-header-row" style="margin-top:8px;">
         <span class="hint-text" style="margin:0;">素材紋章を選択（${selectedGachaCrestUids.length} / 3）</span>
-        <button type="button" class="btn btn-small btn-primary" id="btn-run-crest-gacha" ${preview.canRun ? "" : "disabled"}>⚗️ 練成する（${preview.goldCost.toLocaleString()} G）</button>
+        <button type="button" class="btn btn-small btn-primary" id="btn-run-crest-gacha" ${preview.canRun ? "" : "disabled"}>⚗️ 練成する（${preview.goldCost.toLocaleString()} G${preview.baseGoldCost > preview.goldCost ? `・割引` : ""}）</button>
       </div>
       ${
         !preview.canRun && preview.missing.length > 0
@@ -944,7 +969,7 @@ function renderCrestFusionPanel(state) {
         ${outDef?.unique_effect?.description ? `<div class="hint-text" style="margin:2px 0 0;">✦ ${outDef.unique_effect.description}</div>` : ""}
         <div class="breakdown-chips" style="margin-top:5px;">
           ${crestTags}
-          <span class="chip ${(state.gold || 0) >= recipe.goldCost ? "chip-ok" : "chip-ng"}">${recipe.goldCost.toLocaleString()} G</span>
+          <span class="chip ${(state.gold || 0) >= (status.effectiveGoldCost ?? recipe.goldCost) ? "chip-ok" : "chip-ng"}">${(status.effectiveGoldCost ?? recipe.goldCost).toLocaleString()} G${status.goldDiscountPct > 0 ? ` (-${status.goldDiscountPct}%)` : ""}</span>
           ${matTags}
         </div>
       </div>
@@ -1803,7 +1828,9 @@ function renderTavernSubTab(state, region) {
       : `<p class="hint-text">現在派遣中の遠征隊はありません。</p>`;
 
   const canLaunchMore = expeditions.length < PARTY_LIMITS.maxExpeditionTeams;
+  const expBonuses = getExpeditionMasteryBonuses(state);
   const selectedCourse = getExpeditionCourseById(expCourseDraft);
+  const selectedCourseReqBattles = expBonuses.calcRequiredBattles(selectedCourse.requiredBattles);
   const regionOptions = unlockedRegionIds
     .map((rId) => {
       const r = getRegionById(rId);
@@ -1816,14 +1843,15 @@ function renderTavernSubTab(state, region) {
         `<option value="${s.id}" ${s.id === expSpotDraft ? "selected" : ""}>${s.name}（推奨Lv.${s.recommended_lv || 1}）</option>`
     )
     .join("");
-  const courseBtns = EXPEDITION_COURSES.map(
-    (c) => `
+  const courseBtns = EXPEDITION_COURSES.map((c) => {
+    const req = expBonuses.calcRequiredBattles(c.requiredBattles);
+    return `
       <button type="button" class="exp-course-btn ${c.id === expCourseDraft ? "active" : ""}" data-course-id="${c.id}">
         <strong>${c.name}</strong>
-        <span class="hint-text">${c.requiredBattles}戦</span>
+        <span class="hint-text">${req}戦${req < c.requiredBattles ? ` <small>(元${c.requiredBattles})</small>` : ""}</span>
       </button>
-    `
-  ).join("");
+    `;
+  }).join("");
 
   const memberChecklistHtml =
     idleReserves.length > 0
@@ -1870,10 +1898,20 @@ function renderTavernSubTab(state, region) {
         </div>
         <div class="exp-course-grid">${courseBtns}</div>
         <div class="hint-text" style="margin:2px 0 6px;">${selectedCourse.description}（報酬倍率×${selectedCourse.rewardMult} / 貢献度+${selectedCourse.contribGain}〜 / 装備発掘${Math.round(selectedCourse.equipChance * 100)}%${selectedCourse.protectStoneChance > 0 ? ` / 保護石${Math.round(selectedCourse.protectStoneChance * 100)}%` : ""}）</div>
+        ${
+          expBonuses.timeCutPct > 0 || expBonuses.rewardBonusPct > 0
+            ? `<div class="mastery-shared-banner" style="margin:4px 0 6px;">🌐 共有熟練度補正：${[
+                expBonuses.timeCutPct > 0 ? `必要戦数 -${expBonuses.timeCutPct}%（踏破学）` : "",
+                expBonuses.rewardBonusPct > 0 ? `遠征G/素材 +${expBonuses.rewardBonusPct}%（交易術）` : ""
+              ]
+                .filter(Boolean)
+                .join(" / ")}</div>`
+            : ""
+        }
         <div class="reserve-section-label">隊員を選択（${expSelectedMemberIds.size} / ${PARTY_LIMITS.maxMembersPerExpedition}人）</div>
         ${memberChecklistHtml}
         <button type="button" class="btn btn-primary" id="btn-start-expedition" style="width:100%;margin-top:8px;" ${canSubmitExp ? "" : "disabled"}>
-          🧭 遠征へ出発する（${selectedCourse.requiredBattles}戦）
+          🧭 遠征へ出発する（${selectedCourseReqBattles}戦）
         </button>
       </div>
     `

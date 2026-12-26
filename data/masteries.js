@@ -1,6 +1,7 @@
 /**
- * 行動タグ連動熟練度（マスタリー：全54種）のマスターデータ
- * 戦闘23種・上位複合23種・冒険生活8種（ランク上限なし・基本1熟練度1ステータス原則）
+ * 行動タグ連動熟練度（マスタリー：全60種）のマスターデータ
+ * 戦闘26種・上位複合25種・冒険生活9種（ランク上限なし・基本1熟練度1ステータス原則）
+ * 冒険生活9種と冒険系上位複合3種はキャラバン共有（shared: true）
  */
 
 export const MASTERY_PASSIVE_META = {
@@ -36,8 +37,85 @@ export const MASTERY_PASSIVE_META = {
   ice_dmg_pct: { label: "氷与ダメ", unit: "%", sign: "+" },
   earth_dmg_pct: { label: "土与ダメ", unit: "%", sign: "+" },
   holy_dmg_pct: { label: "聖与ダメ", unit: "%", sign: "+" },
-  dark_dmg_pct: { label: "闇与ダメ", unit: "%", sign: "+" }
+  dark_dmg_pct: { label: "闇与ダメ", unit: "%", sign: "+" },
+  chain_counter_pct: { label: "連続反撃", unit: "%", sign: "+" },
+  cover_pct: { label: "かばう率", unit: "%", sign: "+" },
+  thorns_pct: { label: "棘反射", unit: "%", sign: "+" },
+  lifesteal_pct: { label: "吸血", unit: "%", sign: "+" },
+  lifesteal_cap_pct: { label: "吸血上限", unit: "%", sign: "+" },
+  crest_fusion_rate_pct: { label: "融合限定率", unit: "%", sign: "+" },
+  crest_double_op_pct: { label: "練成OP2枠", unit: "%", sign: "+" },
+  expedition_time_cut_pct: { label: "遠征短縮", unit: "%", sign: "-" },
+  expedition_reward_pct: { label: "遠征報酬", unit: "%", sign: "+" }
 };
+
+/**
+ * 共有熟練度からキャラ個人modsに重複加算せず、パーティ全体で1回だけ合算するパッシブキー集合
+ */
+export const SHARED_PARTY_PASSIVE_KEYS = new Set([
+  "drop_rate_pct",
+  "rarity_up_pct",
+  "rare_material_rate",
+  "gold_gain_pct"
+]);
+
+/**
+ * 熟練度IDまたは定義オブジェクトがキャラバン共有熟練度か判定する
+ * @param {string|object|null|undefined} masteryOrId
+ * @returns {boolean}
+ */
+export function isSharedMastery(masteryOrId) {
+  const def = typeof masteryOrId === "string" ? getMasteryById(masteryOrId) : masteryOrId;
+  return Boolean(def?.shared);
+}
+
+/**
+ * 共有／個人の別を意識せず熟練度の現在エントリ（{ rank, exp }）を取得する
+ * @param {object|null|undefined} state
+ * @param {object|null|undefined} character
+ * @param {string|object|null|undefined} masteryOrId
+ * @returns {{ rank: number, exp: number } | null}
+ */
+export function getMasteryEntry(state, character, masteryOrId) {
+  const def = typeof masteryOrId === "string" ? getMasteryById(masteryOrId) : masteryOrId;
+  if (!def) return null;
+  if (def.shared) {
+    return state?.sharedMasteries?.[def.id] || null;
+  }
+  return character?.masteries?.[def.id] || null;
+}
+
+/**
+ * 共有／個人の別を意識せず熟練度の現在ランクを取得する
+ * @param {object|null|undefined} state
+ * @param {object|null|undefined} character
+ * @param {string|object|null|undefined} masteryOrId
+ * @returns {number}
+ */
+export function getMasteryRank(state, character, masteryOrId) {
+  return getMasteryEntry(state, character, masteryOrId)?.rank || 0;
+}
+
+/**
+ * キャラバン共有熟練度（shared: true）のみから指定パッシブの合計値を返す
+ * @param {object|null|undefined} state
+ * @param {string} passiveKey
+ * @param {number} [totalCap=Infinity]
+ * @returns {number}
+ */
+export function getSharedMasteryPassiveTotal(state, passiveKey, totalCap = Infinity) {
+  if (!state?.sharedMasteries) return 0;
+  let total = 0;
+  for (const masteryDef of MASTERIES) {
+    if (!masteryDef.shared) continue;
+    if (!masteryDef.passive_bonus_per_rank?.[passiveKey]) continue;
+    const rank = state.sharedMasteries?.[masteryDef.id]?.rank || 0;
+    if (rank <= 0) continue;
+    total += computeMasteryPassiveValue(masteryDef, passiveKey, rank);
+  }
+  const clamped = Math.min(totalCap, total);
+  return Math.round(clamped * 10) / 10;
+}
 
 /**
  * 熟練度ランクに応じたパッシブ効果の現在値（上限あり）を算出する
@@ -66,14 +144,14 @@ export function computeMasteryPassiveValue(masteryDef, key, rank) {
  */
 export function getPartyMasteryPassiveTotal(state, passiveKey, totalCap = Infinity) {
   const party = state?.party || [];
-  if (party.length === 0) return 0;
   let total = 0;
   for (const masteryDef of MASTERIES) {
     if (!masteryDef.passive_bonus_per_rank?.[passiveKey]) continue;
-    const maxRank = Math.max(
-      0,
-      ...party.map((c) => c.masteries?.[masteryDef.id]?.rank || 0)
-    );
+    const maxRank = masteryDef.shared
+      ? state?.sharedMasteries?.[masteryDef.id]?.rank || 0
+      : party.length > 0
+        ? Math.max(0, ...party.map((c) => c.masteries?.[masteryDef.id]?.rank || 0))
+        : 0;
     if (maxRank <= 0) continue;
     total += computeMasteryPassiveValue(masteryDef, passiveKey, maxRank);
   }
@@ -82,7 +160,7 @@ export function getPartyMasteryPassiveTotal(state, passiveKey, totalCap = Infini
 }
 
 export const MASTERIES = [
-  // === 戦闘：23種（基本1熟練度＝1ステータス原則） ===
+  // === 戦闘：26種（基本1熟練度＝1ステータス原則・新ギミック系は控えめパッシブ特化） ===
   {
     id: "swordsmanship",
     name: "剣術",
@@ -108,10 +186,12 @@ export const MASTERIES = [
     name: "盾術",
     category: "combat",
     unlock_conditions: null,
-    trigger_tags_all: ["weapon:shield"],
-    trigger_tags_any: [],
+    trigger_tags_all: [],
+    trigger_tags_any: ["weapon:shield", "action:cover", "action:thorns"],
     stat_per_rank: { DEF: 1 },
-    description: "盾を装備した行動や盾技で成長。物理防御力を少しずつ永続強化する。"
+    passive_bonus_per_rank: { cover_pct: 0.2 },
+    passive_caps: { cover_pct: 4 },
+    description: "盾を装備した行動や盾技、かばう、棘反射で成長。物理防御力とかばう率（上限4%）を高める。"
   },
   {
     id: "dagger_arts",
@@ -251,11 +331,18 @@ export const MASTERIES = [
     category: "combat",
     unlock_conditions: null,
     trigger_tags_all: [],
-    trigger_tags_any: ["action:support", "action:guard", "action:damaged", "action:counter"],
+    trigger_tags_any: [
+      "action:support",
+      "action:guard",
+      "action:damaged",
+      "action:counter",
+      "action:chain_counter",
+      "action:assist_counter"
+    ],
     stat_per_rank: { DEF: 1 },
     passive_bonus_per_rank: { dmg_cut_pct: 0.6, status_resist_pct: 1.5, defend_mp_flat: 0.4 },
     passive_caps: { dmg_cut_pct: 15, status_resist_pct: 30, defend_mp_flat: 8 },
-    description: "防御や支援スキル、被弾、反撃で成長。物理防御力を伸ばしつつ、被ダメ軽減と異常耐性、防御MP回復を高める。"
+    description: "防御や支援スキル、被弾、反撃・連続反撃・援護反撃で成長。物理防御力を伸ばしつつ、被ダメ軽減と異常耐性、防御MP回復を高める。"
   },
   {
     id: "tactics_combo_arts",
@@ -329,8 +416,44 @@ export const MASTERIES = [
     passive_caps: { def_pen_pct: 12, boss_dmg_pct: 15 },
     description: "魔導銃とともに弾倉を装備した行動で成長。魔法攻撃力と防御貫通、ボス特効を高める。"
   },
+  {
+    id: "follow_combo_arts",
+    name: "連撃術",
+    category: "combat",
+    unlock_conditions: null,
+    trigger_tags_all: [],
+    trigger_tags_any: ["action:follow_up", "action:assist_follow"],
+    stat_per_rank: {},
+    passive_bonus_per_rank: { follow_up_pct: 0.4 },
+    passive_caps: { follow_up_pct: 8 },
+    description: "自己追撃や援護追撃の発動で成長。追撃発生率を少しずつ高める（上限8%）。"
+  },
+  {
+    id: "guardian_aegis_arts",
+    name: "守護術",
+    category: "combat",
+    unlock_conditions: null,
+    trigger_tags_all: [],
+    trigger_tags_any: ["action:cover", "action:thorns"],
+    stat_per_rank: {},
+    passive_bonus_per_rank: { cover_pct: 0.3, thorns_pct: 0.3 },
+    passive_caps: { cover_pct: 6, thorns_pct: 6 },
+    description: "味方をかばう、または棘反射の発動で成長。かばう率と棘反射を少しずつ高める（各上限6%）。"
+  },
+  {
+    id: "blood_drain_arts",
+    name: "吸命術",
+    category: "combat",
+    unlock_conditions: null,
+    trigger_tags_all: [],
+    trigger_tags_any: ["action:lifesteal"],
+    stat_per_rank: {},
+    passive_bonus_per_rank: { lifesteal_pct: 0.2, lifesteal_cap_pct: 0.3 },
+    passive_caps: { lifesteal_pct: 4, lifesteal_cap_pct: 6 },
+    description: "吸血によるHP吸収の発動で成長。吸血率（上限4%）と吸血上限（上限6%）を少しずつ高める。"
+  },
 
-  // === 上位複合：23種（自動派生・上限付きパッシブ特化・必要EXP1.4倍） ===
+  // === 上位複合：25種（自動派生・上限付きパッシブ特化・必要EXP1.4倍） ===
   {
     id: "magic_swordsmanship",
     name: "魔法剣術",
@@ -494,11 +617,11 @@ export const MASTERIES = [
     exp_curve_mult: 1.4,
     unlock_conditions: { masteries: { shield_arts: 6, holy_healing: 6 } },
     trigger_tags_all: [],
-    trigger_tags_any: ["weapon:shield", "element:holy", "action:heal"],
+    trigger_tags_any: ["weapon:shield", "element:holy", "action:heal", "action:cover", "action:thorns"],
     stat_per_rank: {},
     passive_bonus_per_rank: { dmg_cut_pct: 0.5, heal_power_pct: 1.2, counter_pct: 0.8 },
     passive_caps: { dmg_cut_pct: 10, heal_power_pct: 24, counter_pct: 16 },
-    description: "盾術と神聖魔法がRank6で解放。被ダメ軽減と回復力、反撃率を高める守護の道。"
+    description: "盾術と神聖魔法がRank6で解放。盾・聖属性・回復・かばう・棘反射で成長し、被ダメ軽減と回復力、反撃率を高める守護の道。"
   },
   {
     id: "astral_staff_arts",
@@ -585,11 +708,32 @@ export const MASTERIES = [
     exp_curve_mult: 1.4,
     unlock_conditions: { masteries: { martial_arts: 8, dagger_arts: 6 } },
     trigger_tags_all: [],
-    trigger_tags_any: ["action:martial", "weapon:dagger", "action:counter"],
+    trigger_tags_any: [
+      "action:martial",
+      "weapon:dagger",
+      "action:counter",
+      "action:chain_counter",
+      "action:assist_counter",
+      "action:follow_up",
+      "action:assist_follow"
+    ],
     stat_per_rank: {},
-    passive_bonus_per_rank: { follow_up_pct: 0.8, init_ct_pct: 1.2, counter_pct: 0.8 },
-    passive_caps: { follow_up_pct: 16, init_ct_pct: 24, counter_pct: 16 },
-    description: "体術がRank8と短剣術がRank6で解放。追撃率と開幕CT、反撃率を高める体術の極意。"
+    passive_bonus_per_rank: { follow_up_pct: 0.8, init_ct_pct: 1.2, counter_pct: 0.8, chain_counter_pct: 0.3 },
+    passive_caps: { follow_up_pct: 16, init_ct_pct: 24, counter_pct: 16, chain_counter_pct: 6 },
+    description: "体術がRank8と短剣術がRank6で解放。追撃・連続反撃・援護反撃でも成長し、追撃率・開幕CT・反撃率・連続反撃率を高める。"
+  },
+  {
+    id: "dual_counter_arts",
+    name: "双反極意",
+    category: "hybrid",
+    exp_curve_mult: 1.4,
+    unlock_conditions: { masteries: { guard_evasion_arts: 6, martial_arts: 6 } },
+    trigger_tags_all: [],
+    trigger_tags_any: ["action:counter", "action:chain_counter", "action:assist_counter"],
+    stat_per_rank: {},
+    passive_bonus_per_rank: { chain_counter_pct: 0.4, counter_pct: 0.4 },
+    passive_caps: { chain_counter_pct: 8, counter_pct: 8 },
+    description: "見切り術と体術がRank6で解放。反撃・連続反撃・援護反撃で成長し、連続反撃率と反撃率を高める（各上限8%）。"
   },
   {
     id: "archmage_arts",
@@ -610,6 +754,7 @@ export const MASTERIES = [
     id: "treasure_expedition_arts",
     name: "秘宝探索学",
     category: "hybrid",
+    shared: true,
     exp_curve_mult: 1.4,
     unlock_conditions: { masteries: { gathering_excavation: 7, appraisal_treasure: 7 } },
     trigger_tags_all: [],
@@ -617,12 +762,13 @@ export const MASTERIES = [
     stat_per_rank: {},
     passive_bonus_per_rank: { drop_rate_pct: 0.6, rarity_up_pct: 1.5, chain_continue_pct: 0.3 },
     passive_caps: { drop_rate_pct: 12, rarity_up_pct: 30, chain_continue_pct: 6 },
-    description: "採集学と鑑定学がRank7で解放。ドロップ率とレア度UP、連鎖継続率を高める。"
+    description: "【共有】採集学と鑑定学がRank7で解放。ドロップ率とレア度UP、連鎖継続率を高める。"
   },
   {
     id: "master_craft_arts",
     name: "大工房秘伝",
     category: "hybrid",
+    shared: true,
     exp_curve_mult: 1.4,
     unlock_conditions: { masteries: { smithing_alchemy: 7, trade_negotiation: 7 } },
     trigger_tags_all: [],
@@ -630,99 +776,145 @@ export const MASTERIES = [
     stat_per_rank: {},
     passive_bonus_per_rank: { smith_discount_pct: 0.6, overtune_break_cut_pct: 0.3, gold_gain_pct: 1.5 },
     passive_caps: { smith_discount_pct: 12, overtune_break_cut_pct: 6, gold_gain_pct: 30 },
-    description: "鍛冶学と交易術がRank7で解放。工房費用割引とOT破損軽減、獲得Gを高める。"
+    description: "【共有】鍛冶学と交易術がRank7で解放。工房・練成炉費用割引とOT破損軽減、獲得Gを高める。"
+  },
+  {
+    id: "crest_alchemy_arts",
+    name: "紋章練成学",
+    category: "hybrid",
+    shared: true,
+    exp_curve_mult: 1.4,
+    unlock_conditions: { masteries: { smithing_alchemy: 5, appraisal_treasure: 5 } },
+    trigger_tags_all: [],
+    trigger_tags_any: ["adventure:crest_alchemy"],
+    stat_per_rank: {},
+    passive_bonus_per_rank: { crest_double_op_pct: 0.6, crest_fusion_rate_pct: 0.3 },
+    passive_caps: { crest_double_op_pct: 12, crest_fusion_rate_pct: 6 },
+    description: "【共有】鍛冶学と鑑定学がRank5で解放。魔導クレスト練成炉の使用で成長し、OP2枠率と融合限定排出率を高める。"
   },
 
-  // === 冒険生活：8種（1ステまたはパッシブ特化） ===
+  // === 冒険生活：9種（すべてキャラバン共有） ===
   {
     id: "gathering_excavation",
     name: "採集学",
     category: "adventure",
+    shared: true,
     unlock_conditions: null,
     trigger_tags_all: ["adventure:gather"],
     trigger_tags_any: [],
     stat_per_rank: { TEC: 1 },
     passive_bonus_per_rank: { rare_material_rate: 1, hidden_spot_rate: 0.5 },
-    description: "探索や素材入手で成長。器用とレア素材率、隠し狩場の発見率を底上げする。"
+    description: "【共有】探索や素材入手で成長。全員の器用とレア素材率、隠し狩場の発見率を底上げする。"
   },
   {
     id: "appraisal_treasure",
     name: "鑑定学",
     category: "adventure",
+    shared: true,
     unlock_conditions: null,
     trigger_tags_all: ["adventure:appraise"],
     trigger_tags_any: [],
     stat_per_rank: { LUK: 1 },
     passive_bonus_per_rank: { drop_rate_pct: 0.5, rarity_up_pct: 2 },
-    description: "マジック以上の装備獲得や売却で成長。運とドロップ率、レア度UPを底上げする。"
+    description: "【共有】マジック以上の装備獲得や売却で成長。全員の運とドロップ率、レア度UP、練成炉補正を底上げする。"
   },
   {
     id: "lockpick_trap",
     name: "開錠術",
     category: "adventure",
+    shared: true,
     unlock_conditions: null,
     trigger_tags_all: ["adventure:lockpick"],
     trigger_tags_any: [],
     stat_per_rank: { SPD: 1 },
     passive_bonus_per_rank: { drop_rate_pct: 0.5 },
-    description: "ダンジョンの宝箱解除などで成長。行動速度とドロップ率を底上げする。"
+    description: "【共有】ダンジョンの宝箱解除などで成長。全員の行動速度とドロップ率を底上げする。"
   },
   {
     id: "alchemy_potion",
     name: "調合学",
     category: "adventure",
+    shared: true,
     unlock_conditions: null,
     trigger_tags_all: ["adventure:potion"],
     trigger_tags_any: [],
     stat_per_rank: { HP: 3 },
-    description: "ポーションや錬金回復スキルの使用で成長。最大HPを底上げする。"
+    description: "【共有】ポーションや錬金回復スキルの使用で成長。全員の最大HPを底上げする。"
   },
   {
     id: "trade_negotiation",
     name: "交易術",
     category: "adventure",
+    shared: true,
     unlock_conditions: null,
     trigger_tags_all: ["adventure:trade"],
     trigger_tags_any: [],
     stat_per_rank: { LUK: 1 },
-    passive_bonus_per_rank: { rare_material_rate: 0.5 },
-    description: "装備売却やギルド依頼達成で成長。運とレア素材獲得率を底上げする。"
+    passive_bonus_per_rank: { rare_material_rate: 0.5, expedition_reward_pct: 1.0 },
+    passive_caps: { expedition_reward_pct: 20 },
+    description: "【共有】装備売却やギルド依頼達成で成長。全員の運とレア素材率、遠征報酬（上限+20%）を底上げする。"
   },
   {
     id: "smithing_alchemy",
     name: "鍛冶学",
     category: "adventure",
+    shared: true,
     unlock_conditions: null,
     trigger_tags_all: [],
     trigger_tags_any: ["adventure:smith", "adventure:craft"],
     stat_per_rank: {},
     passive_bonus_per_rank: { smith_discount_pct: 1.0, overtune_break_cut_pct: 0.5 },
     passive_caps: { smith_discount_pct: 25, overtune_break_cut_pct: 15 },
-    description: "装備強化やオーバーチューン、リフォージ、欠片刻印、ご当地クラフトで成長。工房費用割引とOT破損率軽減を得る。"
+    description: "【共有】装備強化やOT、リフォージ、欠片刻印、クラフト、紋章練成で成長。工房・練成炉費用割引とOT破損率軽減を得る。"
   },
   {
     id: "expedition_lore",
     name: "踏破学",
     category: "adventure",
+    shared: true,
     unlock_conditions: null,
     trigger_tags_all: [],
     trigger_tags_any: ["adventure:explore", "adventure:dungeon"],
     stat_per_rank: {},
-    passive_bonus_per_rank: { hidden_spot_rate: 0.4, chain_continue_pct: 0.3, dungeon_potion_bonus: 0.25 },
-    passive_caps: { hidden_spot_rate: 10, chain_continue_pct: 6, dungeon_potion_bonus: 3 },
-    description: "道中探索やダンジョン踏破、泉や仕掛け扉で成長。隠し発見率と連鎖継続率、初期ポーション数を底上げする。"
+    passive_bonus_per_rank: {
+      hidden_spot_rate: 0.4,
+      chain_continue_pct: 0.3,
+      dungeon_potion_bonus: 0.25,
+      expedition_time_cut_pct: 0.8
+    },
+    passive_caps: {
+      hidden_spot_rate: 10,
+      chain_continue_pct: 6,
+      dungeon_potion_bonus: 3,
+      expedition_time_cut_pct: 15
+    },
+    description: "【共有】道中探索やダンジョン踏破で成長。隠し発見率・連鎖継続率・初期ポーション数・遠征短縮（上限-15%）を底上げする。"
   },
   {
     id: "indomitable_spirit",
     name: "逆境学",
     category: "adventure",
+    shared: true,
     unlock_conditions: null,
     trigger_tags_all: [],
     trigger_tags_any: ["action:defeat", "action:trap_hit", "action:low_hp"],
     stat_per_rank: {},
     passive_bonus_per_rank: { defeat_exp_pct: 4, low_hp_dmg_cut_pct: 1.0 },
     passive_caps: { defeat_exp_pct: 80, low_hp_dmg_cut_pct: 20 },
-    description: "敗北や罠被弾、瀕死時の行動で成長。敗戦EXPと瀕死時の被ダメージ軽減率を高める。"
+    description: "【共有】敗北や罠被弾、瀕死時の行動で成長。敗戦EXPと瀕死時の被ダメージ軽減率を高める。"
+  },
+  {
+    id: "trial_conquest_lore",
+    name: "試練踏破学",
+    category: "adventure",
+    shared: true,
+    unlock_conditions: null,
+    trigger_tags_all: [],
+    trigger_tags_any: ["adventure:babel", "adventure:secret_depth"],
+    stat_per_rank: {},
+    passive_bonus_per_rank: { boss_dmg_pct: 0.5, def_pen_pct: 0.3, rarity_up_pct: 0.8 },
+    passive_caps: { boss_dmg_pct: 10, def_pen_pct: 6, rarity_up_pct: 16 },
+    description: "【共有】バベルの塔の踏破や覚醒深度秘境の勝利で成長。全員のボス特効・防御貫通・レア度UPを高める。"
   }
 ];
 

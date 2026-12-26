@@ -199,19 +199,20 @@ function renderStatBreakdown(statKey, stats) {
     statKey === "LUK"
       ? `
       <div class="breakdown-subblock">
-        <div class="breakdown-subhead">運(LUK)によるトレハン補正（合計値）</div>
+        <div class="breakdown-subhead">運(LUK)によるトレハン補正（個人分）</div>
         <div class="breakdown-row">
           <span>装備ドロップ率</span>
-          <strong>+${info.totalDropRatePct}% <span class="hint-text">(運+${info.lukDropPct}% + 装備/熟練+${info.otherDropPct}%)</span></strong>
+          <strong>+${info.totalDropRatePct}% <span class="hint-text">(運+${info.lukDropPct}% + 装備+${info.otherDropPct}%)</span></strong>
         </div>
         <div class="breakdown-row">
           <span>レア度UP</span>
-          <strong>+${info.totalRarityUpPct}% <span class="hint-text">(運+${info.lukRarityUpPct}% + 装備/熟練+${info.otherRarityUpPct}%)</span></strong>
+          <strong>+${info.totalRarityUpPct}% <span class="hint-text">(運+${info.lukRarityUpPct}% + 装備+${info.otherRarityUpPct}%)</span></strong>
         </div>
         <div class="breakdown-row">
           <span>レア素材獲得率</span>
-          <strong>+${info.totalRareMaterialPct}% <span class="hint-text">(運+${info.lukRareMatPct}% + 熟練+${info.otherRareMatPct}%)</span></strong>
+          <strong>+${info.totalRareMaterialPct}% <span class="hint-text">(運+${info.lukRareMatPct}%)</span></strong>
         </div>
+        <div class="hint-text" style="margin:4px 0 0;">🌐 キャラバン共有熟練度はパーティ全体で1回だけ加算（ドロップ・レア度・レア素材・獲得Gの4倍化を防止）。</div>
       </div>
     `
       : statKey === "TEC"
@@ -662,6 +663,11 @@ export function renderPartyView(container, state, handlers = {}) {
           <strong style="font-size:11.5px;">🧬 種族【${raceDef.icon} ${raceDef.name}】の段階特性</strong>
           <span class="hint-text" style="margin:0;">Lv.5 / 25 / 50 / 75 解放</span>
         </div>
+        ${
+          raceDef.masteryAffinity?.label
+            ? `<div class="hint-text" style="margin:0 0 4px;">📘 得意熟練度：<span class="chip">${raceDef.masteryAffinity.label}</span></div>`
+            : ""
+        }
         <div class="race-skills-list">
           ${(raceDef.skills || [])
             .map((rs) => {

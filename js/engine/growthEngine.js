@@ -2,7 +2,13 @@
  * 成長エンジン：行動タグ連動熟練度EXP加算・上位熟練度自動解放・ジョブレベル成長・転職処理
  */
 
-import { MASTERIES, getMasteryById } from "../../data/masteries.js";
+import {
+  MASTERIES,
+  getMasteryById,
+  isSharedMastery,
+  getMasteryRank
+} from "../../data/masteries.js";
+import { getRaceMasteryExpBonusPct } from "../../data/races.js";
 import {
   JOBS,
   getJobById,
@@ -26,6 +32,7 @@ import {
   getCharacterMasterBoostRank,
   getCharacterBpSummary,
   getAchievementBonuses,
+  getActiveStateRef,
   saveState
 } from "../state.js";
 
@@ -229,19 +236,20 @@ export function setInheritedSkillSlot(state, character, slotIndex, skillId) {
 }
 
 /**
- * 指定キャラクターで熟練度が解放済みか判定する
+ * 指定キャラクター（およびキャラバン共有状態）で熟練度が解放済みか判定する
  * @param {object} character
  * @param {object} masteryDef
+ * @param {object|null} [state=getActiveStateRef()]
  * @returns {boolean}
  */
-export function isMasteryUnlocked(character, masteryDef) {
+export function isMasteryUnlocked(character, masteryDef, state = getActiveStateRef()) {
   if (!masteryDef) return false;
   if (!masteryDef.unlock_conditions) return true;
-  if (character.masteries?.[masteryDef.id]?.rank >= 1) return true;
+  if (getMasteryRank(state, character, masteryDef) >= 1) return true;
 
   const reqMasteries = masteryDef.unlock_conditions.masteries || {};
   for (const [reqId, reqRank] of Object.entries(reqMasteries)) {
-    const currentRank = character.masteries?.[reqId]?.rank || 0;
+    const currentRank = getMasteryRank(state, character, reqId);
     if (currentRank < reqRank) {
       return false;
     }
@@ -256,18 +264,26 @@ export function isMasteryUnlocked(character, masteryDef) {
  * @returns {Array<object>} 今回新たに解放された熟練度定義の配列
  */
 export function checkAndUnlockMasteries(state, character) {
-  if (!character.masteries) {
+  if (character && !character.masteries) {
     character.masteries = {};
+  }
+  if (state && !state.sharedMasteries) {
+    state.sharedMasteries = {};
   }
   const newlyUnlocked = [];
   for (const masteryDef of MASTERIES) {
-    if (character.masteries[masteryDef.id]?.rank >= 1) continue;
-    if (isMasteryUnlocked(character, masteryDef)) {
-      character.masteries[masteryDef.id] = { rank: 1, exp: 0 };
+    const isShared = Boolean(masteryDef.shared);
+    if (!isShared && !character) continue;
+    const store = isShared ? state?.sharedMasteries : character?.masteries;
+    if (!store || store[masteryDef.id]?.rank >= 1) continue;
+    if (isMasteryUnlocked(character, masteryDef, state)) {
+      store[masteryDef.id] = { rank: 1, exp: 0 };
       newlyUnlocked.push(masteryDef);
       appendBattleLog(
         state,
-        `★ ${character.name} の上位熟練度【${masteryDef.name}】が解放された！（Rank 1）`,
+        isShared
+          ? `★ キャラバン共有の上位熟練度【${masteryDef.name}】が解放された！（Rank 1）`
+          : `★ ${character.name} の上位熟練度【${masteryDef.name}】が解放された！（Rank 1）`,
         "levelup"
       );
     }
@@ -278,16 +294,20 @@ export function checkAndUnlockMasteries(state, character) {
 /**
  * 行動タグリストに一致する熟練度すべてに経験値を加算し、ランクアップ・上位派生を判定する
  * @param {object} state
- * @param {object} character
+ * @param {object|null} character
  * @param {Array<string>} tags
  * @param {number} [expGain=1]
- * @param {{ silentGainLog?: boolean }} [options={}]
- * @returns {Array<{ id: string, name: string, exp: number, rank: number, rankedUp: boolean }>}
+ * @param {{ silentGainLog?: boolean, skipShared?: boolean, onlyShared?: boolean }} [options={}]
+ * @returns {Array<{ id: string, name: string, exp: number, rank: number, rankedUp: boolean, shared?: boolean }>}
  */
 export function processActionTags(state, character, tags, expGain = 1, options = {}) {
-  if (!character || !Array.isArray(tags) || tags.length === 0) return [];
-  if (!character.masteries) {
+  if (!Array.isArray(tags) || tags.length === 0) return [];
+  if (!character && !options?.onlyShared) return [];
+  if (character && !character.masteries) {
     character.masteries = {};
+  }
+  if (state && !state.sharedMasteries) {
+    state.sharedMasteries = {};
   }
 
   const tagSet = new Set(tags);
@@ -295,21 +315,29 @@ export function processActionTags(state, character, tags, expGain = 1, options =
     state?.exploreBlessing?.remainingBattles > 0 && state.exploreBlessing.effects?.masteryExpMult
       ? state.exploreBlessing.effects.masteryExpMult
       : 1;
-  const masteryBonusPct =
-    getCharacterMasteryExpBonusPct(character) + (getAchievementBonuses(state).masteryExpBonusPct || 0);
-  const masteryExtra =
-    Math.floor(masteryBonusPct / 100) + (Math.random() * 100 < masteryBonusPct % 100 ? 1 : 0);
-  const effectiveExp = Math.max(1, Math.round(expGain * blessingMult)) + masteryExtra;
+  const baseBonusPct =
+    (character ? getCharacterMasteryExpBonusPct(character) : 0) +
+    (getAchievementBonuses(state).masteryExpBonusPct || 0);
   const gained = [];
+  const personalGained = [];
+  const sharedGained = [];
 
   for (const masteryDef of MASTERIES) {
+    const isShared = Boolean(masteryDef.shared);
+    if (options?.onlyShared && !isShared) continue;
+    if (options?.skipShared && isShared) continue;
+    if (!isShared && !character) continue;
+
+    const store = isShared ? state?.sharedMasteries : character?.masteries;
+    if (!store) continue;
+
     const isUnlocked =
-      character.masteries[masteryDef.id]?.rank >= 1 || isMasteryUnlocked(character, masteryDef);
+      store[masteryDef.id]?.rank >= 1 || isMasteryUnlocked(character, masteryDef, state);
     if (!isUnlocked) continue;
 
     // 初期未登録の解放済み熟練度は自動登録
-    if (!character.masteries[masteryDef.id]) {
-      character.masteries[masteryDef.id] = { rank: 1, exp: 0 };
+    if (!store[masteryDef.id]) {
+      store[masteryDef.id] = { rank: 1, exp: 0 };
     }
 
     const reqAll = masteryDef.trigger_tags_all || [];
@@ -320,7 +348,13 @@ export function processActionTags(state, character, tags, expGain = 1, options =
 
     if (!matchAll || !matchAny) continue;
 
-    const entry = character.masteries[masteryDef.id];
+    const raceBonusPct = character ? getRaceMasteryExpBonusPct(character, masteryDef.id) : 0;
+    const totalBonusPct = baseBonusPct + raceBonusPct;
+    const masteryExtra =
+      Math.floor(totalBonusPct / 100) + (Math.random() * 100 < totalBonusPct % 100 ? 1 : 0);
+    const effectiveExp = Math.max(1, Math.round(expGain * blessingMult)) + masteryExtra;
+
+    const entry = store[masteryDef.id];
     entry.exp += effectiveExp;
 
     let rankedUp = false;
@@ -335,61 +369,104 @@ export function processActionTags(state, character, tags, expGain = 1, options =
 
       appendBattleLog(
         state,
-        `★ ${character.name} の【${masteryDef.name}】が Rank ${entry.rank} に上がった！（${
-          bonusSummary || (masteryDef.passive_bonus_per_rank ? "パッシブ効果強化" : "熟練度上昇")
-        }）`,
+        isShared
+          ? `★ キャラバン【${masteryDef.name}】が Rank ${entry.rank} に上がった！（${
+              bonusSummary || (masteryDef.passive_bonus_per_rank ? "パッシブ効果強化" : "熟練度上昇")
+            }）`
+          : `★ ${character.name} の【${masteryDef.name}】が Rank ${entry.rank} に上がった！（${
+              bonusSummary || (masteryDef.passive_bonus_per_rank ? "パッシブ効果強化" : "熟練度上昇")
+            }）`,
         "levelup"
       );
     }
 
-    gained.push({
+    const item = {
       id: masteryDef.id,
       name: masteryDef.name,
       exp: effectiveExp,
       rank: entry.rank,
-      rankedUp
-    });
+      rankedUp,
+      shared: isShared
+    };
+    gained.push(item);
+    if (isShared) sharedGained.push(item);
+    else personalGained.push(item);
 
     if (rankedUp) {
       checkAndUnlockMasteries(state, character);
     }
   }
 
-  if (
-    gained.length > 0 &&
-    state?.settings?.showMasteryGainLog !== false &&
-    !options?.silentGainLog
-  ) {
-    const summary = gained.map((g) => `${g.name} +${g.exp}`).join(" / ");
-    appendBattleLog(state, `📘 熟練度：${character.name}［${summary}］`, "mastery");
+  if (state?.settings?.showMasteryGainLog !== false && !options?.silentGainLog) {
+    if (personalGained.length > 0 && character) {
+      const summary = personalGained.map((g) => `${g.name} +${g.exp}`).join(" / ");
+      appendBattleLog(state, `📘 熟練度：${character.name}［${summary}］`, "mastery");
+    }
+    if (sharedGained.length > 0) {
+      const summary = sharedGained.map((g) => `${g.name} +${g.exp}`).join(" / ");
+      appendBattleLog(state, `🌐 キャラバン熟練度［${summary}］`, "mastery");
+    }
   }
 
   return gained;
 }
 
 /**
- * 指定した熟練度IDへ直接EXPを加算し、ランクアップ・上位派生を判定する（師弟イベント等で利用）
+ * パーティ全員へ行動タグEXPを付与する（共有熟練度は1回のみ加算し、個人熟練度は全員へ加算）
  * @param {object} state
- * @param {object} character
+ * @param {Array<object>} members
+ * @param {Array<string>} tags
+ * @param {number} [expGain=1]
+ * @param {{ silentGainLog?: boolean }} [options={}]
+ * @returns {Array<{ id: string, name: string, exp: number, rank: number, rankedUp: boolean, shared?: boolean }>}
+ */
+export function processPartyActionTags(state, members, tags, expGain = 1, options = {}) {
+  const list = Array.isArray(members) ? members.filter(Boolean) : [];
+  if (list.length === 0) {
+    return processActionTags(state, null, tags, expGain, { ...options, onlyShared: true });
+  }
+  const all = [];
+  for (let i = 0; i < list.length; i++) {
+    const res = processActionTags(state, list[i], tags, expGain, {
+      ...options,
+      skipShared: i > 0
+    });
+    all.push(...res);
+  }
+  return all;
+}
+
+/**
+ * 指定した熟練度IDへ直接EXPを加算し、ランクアップ・上位派生を判定する（師弟イベント・種族ギミック等で利用）
+ * @param {object} state
+ * @param {object|null} character
  * @param {string} masteryId
  * @param {number} [expGain=1]
  * @param {{ silentGainLog?: boolean }} [options={}]
- * @returns {{ id: string, name: string, exp: number, rank: number, rankedUp: boolean } | null}
+ * @returns {{ id: string, name: string, exp: number, rank: number, rankedUp: boolean, shared?: boolean } | null}
  */
 export function grantMasteryExpById(state, character, masteryId, expGain = 1, options = {}) {
-  if (!character || !masteryId) return null;
+  if (!masteryId) return null;
   const masteryDef = getMasteryById(masteryId);
   if (!masteryDef) return null;
-  if (!character.masteries) {
+  const isShared = isSharedMastery(masteryDef);
+  if (!isShared && !character) return null;
+  if (character && !character.masteries) {
     character.masteries = {};
   }
+  if (state && !state.sharedMasteries) {
+    state.sharedMasteries = {};
+  }
+
+  const store = isShared ? state?.sharedMasteries : character?.masteries;
+  if (!store) return null;
 
   const isUnlocked =
-    character.masteries[masteryDef.id]?.rank >= 1 || isMasteryUnlocked(character, masteryDef);
+    store[masteryDef.id]?.rank >= 1 || isMasteryUnlocked(character, masteryDef, state);
   if (!isUnlocked) return null;
 
-  if (!character.masteries[masteryDef.id]) {
-    character.masteries[masteryDef.id] = { rank: 1, exp: 0 };
+  if (!store[masteryDef.id]) {
+    store[masteryDef.id] = { rank: 1, exp: 0 };
   }
 
   const blessingMult =
@@ -397,12 +474,14 @@ export function grantMasteryExpById(state, character, masteryId, expGain = 1, op
       ? state.exploreBlessing.effects.masteryExpMult
       : 1;
   const masteryBonusPct =
-    getCharacterMasteryExpBonusPct(character) + (getAchievementBonuses(state).masteryExpBonusPct || 0);
+    (character ? getCharacterMasteryExpBonusPct(character) : 0) +
+    (character ? getRaceMasteryExpBonusPct(character, masteryDef.id) : 0) +
+    (getAchievementBonuses(state).masteryExpBonusPct || 0);
   const masteryExtra =
     Math.floor(masteryBonusPct / 100) + (Math.random() * 100 < masteryBonusPct % 100 ? 1 : 0);
   const effectiveExp = Math.max(1, Math.round(expGain * blessingMult)) + masteryExtra;
 
-  const entry = character.masteries[masteryDef.id];
+  const entry = store[masteryDef.id];
   entry.exp += effectiveExp;
 
   let rankedUp = false;
@@ -417,9 +496,13 @@ export function grantMasteryExpById(state, character, masteryId, expGain = 1, op
 
     appendBattleLog(
       state,
-      `★ ${character.name} の【${masteryDef.name}】が Rank ${entry.rank} に上がった！（${
-        bonusSummary || (masteryDef.passive_bonus_per_rank ? "パッシブ効果強化" : "熟練度上昇")
-      }）`,
+      isShared
+        ? `★ キャラバン【${masteryDef.name}】が Rank ${entry.rank} に上がった！（${
+            bonusSummary || (masteryDef.passive_bonus_per_rank ? "パッシブ効果強化" : "熟練度上昇")
+          }）`
+        : `★ ${character.name} の【${masteryDef.name}】が Rank ${entry.rank} に上がった！（${
+            bonusSummary || (masteryDef.passive_bonus_per_rank ? "パッシブ効果強化" : "熟練度上昇")
+          }）`,
       "levelup"
     );
   }
@@ -429,7 +512,8 @@ export function grantMasteryExpById(state, character, masteryId, expGain = 1, op
     name: masteryDef.name,
     exp: effectiveExp,
     rank: entry.rank,
-    rankedUp
+    rankedUp,
+    shared: isShared
   };
 
   if (rankedUp) {
@@ -439,7 +523,9 @@ export function grantMasteryExpById(state, character, masteryId, expGain = 1, op
   if (state?.settings?.showMasteryGainLog !== false && !options?.silentGainLog) {
     appendBattleLog(
       state,
-      `📘 熟練度：${character.name}［${result.name} +${result.exp}］`,
+      isShared
+        ? `🌐 キャラバン熟練度［${result.name} +${result.exp}］`
+        : `📘 熟練度：${character.name}［${result.name} +${result.exp}］`,
       "mastery"
     );
   }

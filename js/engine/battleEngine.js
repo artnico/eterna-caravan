@@ -28,8 +28,10 @@ import {
 import {
   MASTERIES,
   getMasteryById,
+  getMasteryRank,
   computeMasteryPassiveValue,
-  getPartyMasteryPassiveTotal
+  getPartyMasteryPassiveTotal,
+  getSharedMasteryPassiveTotal
 } from "../../data/masteries.js";
 import {
   getSkillById,
@@ -83,6 +85,7 @@ import {
 } from "../state.js";
 import {
   processActionTags,
+  processPartyActionTags,
   grantMasteryExpById,
   grantJobExp,
   grantSkillExp
@@ -1090,9 +1093,9 @@ export class BattleEngine {
     if (this.exploreStep === 1) {
       const scenery = getRegionScenery(regionId);
       text = `${scenery.icon} ${scenery.text.replace("{spot}", spotName)}`;
-      for (const char of this.state.party || []) {
-        processActionTags(this.state, char, ["adventure:explore"], 1, { silentGainLog: true });
-      }
+      processPartyActionTags(this.state, this.state.party || [], ["adventure:explore"], 1, {
+        silentGainLog: true
+      });
       appendBattleLog(this.state, text, "explore");
     } else if (this.exploreStep === 2) {
       const partyLen = (this.state.party || []).length;
@@ -1160,12 +1163,9 @@ export class BattleEngine {
     const stepExp = Math.max(1, step.exp || 1);
     if (step.tags && step.tags.length > 0 && party.length > 0) {
       const targets = step.allParty ? party : leadChar ? [leadChar] : [];
-      for (const char of targets) {
-        const res = processActionTags(this.state, char, step.tags, stepExp, {
-          silentGainLog: true
-        });
-        gainedAll.push(...res);
-      }
+      gainedAll = processPartyActionTags(this.state, targets, step.tags, stepExp, {
+        silentGainLog: true
+      });
     }
 
     const baseText = step.text.replace("{name}", leadChar ? leadChar.name : "アレン");
@@ -1198,7 +1198,7 @@ export class BattleEngine {
     const hasNext = stepIndex + 1 < event.steps.length;
     const masteryId = step.continueMasteryId || event.continueMasteryId;
     const maxRank = masteryId
-      ? Math.max(0, ...party.map((c) => c.masteries?.[masteryId]?.rank || 0))
+      ? Math.max(0, ...party.map((c) => getMasteryRank(this.state, c, masteryId)))
       : 0;
     const perRankBonus = step.continueBonusPerRank ?? event.continueBonusPerRank ?? 0.008;
     const masteryBonus = Math.min(0.12, maxRank * perRankBonus);
@@ -1249,18 +1249,14 @@ export class BattleEngine {
 
     const isFriendly = Math.random() < (pattern.friendlyRate ?? 0.4);
     if (isFriendly) {
-      const gainedAll = [];
       const friendlyExp = Math.max(1, pattern.friendlyExp || 4);
-      for (const char of this.state.party || []) {
-        const res = processActionTags(
-          this.state,
-          char,
-          [pattern.friendlyTag || "adventure:appraise"],
-          friendlyExp,
-          { silentGainLog: true }
-        );
-        gainedAll.push(...res);
-      }
+      const gainedAll = processPartyActionTags(
+        this.state,
+        this.state.party || [],
+        [pattern.friendlyTag || "adventure:appraise"],
+        friendlyExp,
+        { silentGainLog: true }
+      );
       const notes = [];
       if (pattern.friendlyGoldMult) {
         const gold = Math.max(
@@ -1309,7 +1305,7 @@ export class BattleEngine {
       }
     }
 
-    const rank = char.masteries?.[ev.masteryId]?.rank || 0;
+    const rank = getMasteryRank(this.state, char, ev.masteryId);
     const tier = pickTierForRank(ev.tiers, rank);
     const gained = processActionTags(this.state, char, [ev.triggerTag], 1, {
       silentGainLog: true
@@ -1348,13 +1344,9 @@ export class BattleEngine {
       }
     }
 
-    const gainedAll = [];
-    for (const char of party) {
-      const res = processActionTags(this.state, char, ev.triggerTags || [], 1, {
-        silentGainLog: true
-      });
-      gainedAll.push(...res);
-    }
+    const gainedAll = processPartyActionTags(this.state, party, ev.triggerTags || [], 1, {
+      silentGainLog: true
+    });
 
     const lead = party[Math.floor(Math.random() * party.length)];
     const template = ev.texts[Math.floor(Math.random() * ev.texts.length)];
@@ -1383,13 +1375,9 @@ export class BattleEngine {
     const pool = REGION_PARTY_BANTER[regionId] || REGION_PARTY_BANTER.arcadia;
     const entry = pool[Math.floor(Math.random() * pool.length)];
 
-    const gainedAll = [];
-    for (const char of party) {
-      const res = processActionTags(this.state, char, entry.triggerTags || [], 1, {
-        silentGainLog: true
-      });
-      gainedAll.push(...res);
-    }
+    const gainedAll = processPartyActionTags(this.state, party, entry.triggerTags || [], 1, {
+      silentGainLog: true
+    });
 
     const spotName = spot?.name || region?.name || "街道";
     const body = entry.text
@@ -1449,7 +1437,7 @@ export class BattleEngine {
     const party = this.state.party || [];
     if (party.length < 2) return null;
 
-    const baseMasteries = MASTERIES.filter((m) => !m.unlock_conditions);
+    const baseMasteries = MASTERIES.filter((m) => !m.unlock_conditions && !m.shared);
     const candidates = [];
     for (const masteryDef of baseMasteries) {
       for (const mentor of party) {
@@ -2910,6 +2898,10 @@ export class BattleEngine {
         totalDealtDmg += pDealt;
         target.hp = Math.max(0, target.hp - pRes.damage);
         recordDamageDealt(this.state, pRes.damage, actor.name, "星光追討", target.name);
+        if (charModel) {
+          grantMasteryExpById(this.state, charModel, "follow_combo_arts", 1, { silentGainLog: true });
+          actor.stats = calculateCharacterStats(charModel);
+        }
         appendBattleLog(
           this.state,
           `✨【星光追討】${actor.name} の星の追討！ ${target.name} に ${pRes.damage} ダメージ！（残HP:${target.hp}）`,
@@ -2999,6 +2991,14 @@ export class BattleEngine {
           }
         }
         if (echoSum > 0) {
+          if (charModel) {
+            const echoMasteryId =
+              (charModel.masteries?.archmage_arts?.rank || 0) >= 1
+                ? "archmage_arts"
+                : "staff_wand_arts";
+            grantMasteryExpById(this.state, charModel, echoMasteryId, 1, { silentGainLog: true });
+            actor.stats = calculateCharacterStats(charModel);
+          }
           appendBattleLog(
             this.state,
             `🌿【精霊残響】${actor.name} の【${skill.name}】がもう一度木霊した！（計 ${echoSum} ダメージ）`,
@@ -3030,6 +3030,10 @@ export class BattleEngine {
         });
       }
       const followAff = this._formatAffinityLogTag(followRes);
+      if (charModel) {
+        processActionTags(this.state, charModel, ["action:follow_up"], 1, { silentGainLog: true });
+        actor.stats = calculateCharacterStats(charModel);
+      }
       appendBattleLog(
         this.state,
         `↳ ${actor.name} の追撃！ ${followAff}${followTarget.name} に ${followRes.damage} ダメージ！（残HP:${followTarget.hp}）`,
@@ -3055,6 +3059,10 @@ export class BattleEngine {
       const overflow = Math.max(0, cappedDrain - drain);
       if (drain > 0) {
         actor.hp += drain;
+        if (charModel) {
+          processActionTags(this.state, charModel, ["action:lifesteal"], 1, { silentGainLog: true });
+          actor.stats = calculateCharacterStats(charModel);
+        }
         const capNote = rawDrain > maxDrain ? `（上限${capPct}%）` : "";
         appendBattleLog(
           this.state,
@@ -3065,6 +3073,10 @@ export class BattleEngine {
       if (overflow > 0 && hasBloodBlade) {
         const maxCharge = Math.max(1, Math.round(actor.maxHp * 0.25));
         actor.bloodBladeCharge = Math.min(maxCharge, (actor.bloodBladeCharge || 0) + overflow);
+        if (charModel) {
+          grantMasteryExpById(this.state, charModel, "blood_drain_arts", 1, { silentGainLog: true });
+          actor.stats = calculateCharacterStats(charModel);
+        }
         appendBattleLog(
           this.state,
           `🩸【血刃チャージ】余剰吸血 ${overflow} を血刃へ蓄積！（蓄積:${actor.bloodBladeCharge}/${maxCharge}）`,
@@ -3160,6 +3172,10 @@ export class BattleEngine {
         }
       }
       if (boostedCount > 0) {
+        if (charModel) {
+          grantMasteryExpById(this.state, charModel, "tactics_combo_arts", 1, { silentGainLog: true });
+          actor.stats = calculateCharacterStats(charModel);
+        }
         appendBattleLog(
           this.state,
           `🎺【旅団の号令】${actor.name} の一撃に鼓舞され、仲間全員のCTが +12 加速した！`,
@@ -3314,6 +3330,10 @@ export class BattleEngine {
         recordDamageDealt(this.state, res.damage, ally.name, "援護追撃", target.name);
         target.hp = Math.max(0, target.hp - res.damage);
         this._updateAutomataLockOn(ally, target);
+        if (allyModel) {
+          processActionTags(this.state, allyModel, ["action:assist_follow"], 1, { silentGainLog: true });
+          ally.stats = calculateCharacterStats(allyModel);
+        }
 
         const affText = this._formatAffinityLogTag(res);
         const critText = res.isCrit ? "【会心!】" : "";
@@ -3342,6 +3362,10 @@ export class BattleEngine {
           const rawDrain = Math.max(1, Math.round((dealtDmg * lifestealPct) / 100));
           const drain = Math.min(ally.maxHp - ally.hp, Math.min(rawDrain, maxDrain));
           ally.hp += drain;
+          if (drain > 0 && allyModel) {
+            processActionTags(this.state, allyModel, ["action:lifesteal"], 1, { silentGainLog: true });
+            ally.stats = calculateCharacterStats(allyModel);
+          }
         }
 
         if (wasAlive && target.hp <= 0) {
@@ -3388,6 +3412,13 @@ export class BattleEngine {
     unit.shield = Math.min(maxShield, before + Math.max(1, Math.round(amount)));
     const gained = unit.shield - before;
     if (gained > 0) {
+      if (this._hasRaceGimmick(unit, "dwarf_shield")) {
+        const uModel = this.state.party.find((c) => c.id === unit.id);
+        if (uModel) {
+          grantMasteryExpById(this.state, uModel, "guardian_aegis_arts", 1, { silentGainLog: true });
+          unit.stats = calculateCharacterStats(uModel);
+        }
+      }
       appendBattleLog(
         this.state,
         `🛡️【城塞障壁】${unit.name} に吸収障壁 +${gained}（計:${unit.shield}）！`,
@@ -3428,6 +3459,11 @@ export class BattleEngine {
     );
     if (this._hasRaceGimmick(unit, "dragonkin_overkill")) {
       unit.ct = 100;
+      const uModel = this.state.party.find((c) => c.id === unit.id);
+      if (uModel) {
+        grantMasteryExpById(this.state, uModel, "indomitable_spirit", 1, { silentGainLog: true });
+        unit.stats = calculateCharacterStats(uModel);
+      }
       appendBattleLog(
         this.state,
         `🐉【逆鱗覚醒】${unit.name} の怒りが頂点に達し、即座に行動可能になった！（CT:100）`,
@@ -3446,6 +3482,13 @@ export class BattleEngine {
     if (actor.lockOnTargetId === target.id) {
       const prev = actor.lockOnStacks || 0;
       actor.lockOnStacks = Math.min(5, prev + 1);
+      if (actor.lockOnStacks > prev) {
+        const aModel = this.state.party.find((c) => c.id === actor.id);
+        if (aModel) {
+          grantMasteryExpById(this.state, aModel, "follow_combo_arts", 1, { silentGainLog: true });
+          actor.stats = calculateCharacterStats(aModel);
+        }
+      }
       if (prev < 5 && actor.lockOnStacks === 5) {
         appendBattleLog(
           this.state,
@@ -3477,6 +3520,11 @@ export class BattleEngine {
       const wasAlive = nextTarget.hp > 0;
       nextTarget.hp = Math.max(0, nextTarget.hp - splash);
       recordDamageDealt(this.state, splash, actor.name, "竜圧拡散", nextTarget.name);
+      const aModel = this.state.party.find((c) => c.id === actor.id);
+      if (aModel) {
+        grantMasteryExpById(this.state, aModel, "two_hand_arts", 1, { silentGainLog: true });
+        actor.stats = calculateCharacterStats(aModel);
+      }
       appendBattleLog(
         this.state,
         `🐉【竜圧拡散】撃破の余波が ${nextTarget.name} に ${splash} ダメージ！（残HP:${nextTarget.hp}）`,
@@ -3498,6 +3546,11 @@ export class BattleEngine {
           for (const oe of livingAfter) {
             this._applyStatusToUnit(oe, st.id, dur);
           }
+        }
+        const aModel = this.state.party.find((c) => c.id === actor.id);
+        if (aModel) {
+          grantMasteryExpById(this.state, aModel, "dark_curse", 1, { silentGainLog: true });
+          actor.stats = calculateCharacterStats(aModel);
         }
         appendBattleLog(
           this.state,
@@ -3521,8 +3574,10 @@ export class BattleEngine {
     if ((counterUnit.statuses || []).some((s) => s.id === "stun")) return false;
 
     const counterModel = this.state.party.find((c) => c.id === counterUnit.id);
-    if (counterModel && !isChain) {
-      processActionTags(this.state, counterModel, ["action:counter"], 1);
+    if (counterModel) {
+      const counterTags = [isChain ? "action:chain_counter" : "action:counter"];
+      if (isAssist) counterTags.push("action:assist_counter");
+      processActionTags(this.state, counterModel, counterTags, 1, { silentGainLog: true });
       counterUnit.stats = calculateCharacterStats(counterModel);
     }
 
@@ -3823,6 +3878,11 @@ export class BattleEngine {
             `🛡️【かばう】${guardian.name} が ${origTarget.name} をかばって攻撃を受け止めた！（被ダメ-${Math.round(coverMitigation * 100)}%）`,
             "special"
           );
+          const guardianModel = this.state.party.find((c) => c.id === guardian.id);
+          if (guardianModel) {
+            processActionTags(this.state, guardianModel, ["action:cover"], 1, { silentGainLog: true });
+            guardian.stats = calculateCharacterStats(guardianModel);
+          }
           if (this._hasRaceGimmick(guardian, "dwarf_shield")) {
             this._grantAllyShield(guardian, Math.round(guardian.maxHp * 0.12));
             if (origTarget.hp > 0) {
@@ -3982,6 +4042,10 @@ export class BattleEngine {
         const thornsDmg = Math.min(rawThorns, Math.max(100, Math.round(target.maxHp * 0.65)));
         actor.hp = Math.max(0, actor.hp - thornsDmg);
         recordDamageDealt(this.state, thornsDmg, target.name, "棘反射", actor.name);
+        if (targetModel) {
+          processActionTags(this.state, targetModel, ["action:thorns"], 1, { silentGainLog: true });
+          target.stats = calculateCharacterStats(targetModel);
+        }
         appendBattleLog(
           this.state,
           `🌵【棘反射】${target.name} の棘装甲が ${actor.name} に ${thornsDmg} ダメージを跳ね返した！（残HP:${actor.hp}）`,
@@ -4500,7 +4564,8 @@ export class BattleEngine {
     const blessing = this._getActiveBlessingEffects();
     const partyGoldGainPct = Math.min(
       100,
-      this.state.party.reduce((sum, c) => sum + (calculateCharacterStats(c).goldGainPct || 0), 0)
+      this.state.party.reduce((sum, c) => sum + (calculateCharacterStats(c).goldGainPct || 0), 0) +
+        getSharedMasteryPassiveTotal(this.state, "gold_gain_pct", 40)
     );
     gainedGold = Math.round(
       gainedGold *
@@ -4526,10 +4591,18 @@ export class BattleEngine {
     }
 
     let totalDropBonus =
-      (blessing.dropRatePct || 0) + townBonus.dropRatePct + (achBonus.dropRatePct || 0);
-    let totalRareMatBonus = blessing.rareMaterialPct || 0;
+      (blessing.dropRatePct || 0) +
+      townBonus.dropRatePct +
+      (achBonus.dropRatePct || 0) +
+      getSharedMasteryPassiveTotal(this.state, "drop_rate_pct", 30);
+    let totalRareMatBonus =
+      (blessing.rareMaterialPct || 0) +
+      getSharedMasteryPassiveTotal(this.state, "rare_material_rate", 40);
     let totalRarityUp =
-      (blessing.rarityUpPct || 0) + townBonus.rarityUpPct + (achBonus.rarityUpPct || 0);
+      (blessing.rarityUpPct || 0) +
+      townBonus.rarityUpPct +
+      (achBonus.rarityUpPct || 0) +
+      getSharedMasteryPassiveTotal(this.state, "rarity_up_pct", 80);
     let heroExp = gainedExp;
     for (let i = 0; i < this.state.party.length; i++) {
       const char = this.state.party[i];
@@ -4586,6 +4659,26 @@ export class BattleEngine {
     if (babelCtx?.scaling) {
       totalDropBonus += babelCtx.scaling.dropRatePctAdd || 0;
     }
+
+    // 高難度試練（バベルの塔／覚醒深度秘境）勝利で共有熟練度『試練踏破学』を成長
+    if (this.mode === "babel") {
+      processActionTags(
+        this.state,
+        this.state.party?.[0] || null,
+        ["adventure:babel"],
+        babelCtx?.isBoss ? 2 : 1,
+        { onlyShared: true }
+      );
+    }
+    if (activeSecretDepth > 0) {
+      processActionTags(
+        this.state,
+        this.state.party?.[0] || null,
+        ["adventure:secret_depth"],
+        activeSecretDepth,
+        { onlyShared: true }
+      );
+    }
     const lootRes = processBattleLoot(this.state, this.enemies, spot, {
       dropRatePct: totalDropBonus,
       rareMaterialPct: totalRareMatBonus,
@@ -4621,20 +4714,17 @@ export class BattleEngine {
       const regionId = this.state.currentRegionId || "arcadia";
       const region = getRegionById(regionId);
       const trialNotes = this._grantChainOrTrialReward(trialReward, region, spot);
-      const gainedTrialMasteries = [];
       const trialExp = Math.max(1, trialReward.masteryExp || 5);
-      if (Array.isArray(trialReward.masteryTags) && trialReward.masteryTags.length > 0) {
-        for (const char of this.state.party || []) {
-          const res = processActionTags(
-            this.state,
-            char,
-            trialReward.masteryTags,
-            trialExp,
-            { silentGainLog: true }
-          );
-          gainedTrialMasteries.push(...res);
-        }
-      }
+      const gainedTrialMasteries =
+        Array.isArray(trialReward.masteryTags) && trialReward.masteryTags.length > 0
+          ? processPartyActionTags(
+              this.state,
+              this.state.party || [],
+              trialReward.masteryTags,
+              trialExp,
+              { silentGainLog: true }
+            )
+          : [];
       const gainSuffix = this._formatMasteryGainSuffix(gainedTrialMasteries, {
         isPartyAll: (this.state.party?.length || 0) >= 2,
         isRareBonus: true
@@ -4679,17 +4769,13 @@ export class BattleEngine {
             );
           }
           if (rEnemy.templateId === "rare_mirage_phoenix") {
-            const phoenixGained = [];
-            for (const char of this.state.party || []) {
-              const res = processActionTags(
-                this.state,
-                char,
-                ["adventure:appraise", "adventure:gather"],
-                4,
-                { silentGainLog: true }
-              );
-              phoenixGained.push(...res);
-            }
+            const phoenixGained = processPartyActionTags(
+              this.state,
+              this.state.party || [],
+              ["adventure:appraise", "adventure:gather"],
+              4,
+              { silentGainLog: true }
+            );
             const gainSuffix = this._formatMasteryGainSuffix(phoenixGained, {
               isPartyAll: (this.state.party?.length || 0) >= 2,
               isRareBonus: true
@@ -4768,7 +4854,7 @@ export class BattleEngine {
       }
       const bonusMasteryId = drop.bonus_mastery;
       const maxRank = bonusMasteryId
-        ? Math.max(0, ...this.state.party.map((c) => c.masteries?.[bonusMasteryId]?.rank || 0))
+        ? Math.max(0, ...this.state.party.map((c) => getMasteryRank(this.state, c, bonusMasteryId)))
         : 0;
       const expLoreSpotBonus =
         getPartyMasteryPassiveTotal(this.state, "hidden_spot_rate", 15) / 100;
@@ -4852,9 +4938,7 @@ export class BattleEngine {
       }
     }
 
-    for (const char of this.state.party || []) {
-      processActionTags(this.state, char, ["action:defeat"], 1);
-    }
+    processPartyActionTags(this.state, this.state.party || [], ["action:defeat"], 1);
 
     if (this.mode === "dungeon") {
       this.running = false;

@@ -19,7 +19,8 @@ import {
   isRelicActive,
   saveState
 } from "../state.js";
-import { processActionTags } from "./growthEngine.js";
+import { getMasteryRank, isSharedMastery } from "../../data/masteries.js";
+import { processPartyActionTags } from "./growthEngine.js";
 
 /**
  * 街ランクアップに必要な地域貢献度EXP（緩やかやりこみカーブ）
@@ -149,7 +150,8 @@ export function getQuestProgress(state, quest) {
   } else if (cond.type === "mastery_rank") {
     current = Math.max(
       0,
-      ...(state.party || []).map((c) => c.masteries?.[cond.masteryId]?.rank || 0)
+      getMasteryRank(state, null, cond.masteryId),
+      ...(state.party || []).map((c) => getMasteryRank(state, c, cond.masteryId))
     );
   } else if (cond.type === "party_level") {
     current = Math.max(1, ...(state.party || []).map((c) => c.level || 1));
@@ -171,7 +173,7 @@ export function getQuestProgress(state, quest) {
  * @param {number} targetLevel
  * @returns {object}
  */
-function createCompanionMember(compDef, targetLevel) {
+function createCompanionMember(compDef, targetLevel, state = null) {
   const job = getJobById(compDef.jobId);
   const levelGrowth = {
     HP: 0,
@@ -208,6 +210,23 @@ function createCompanionMember(compDef, targetLevel) {
     equipment[slotId] = buildStarterEquipInstance(itemId);
   }
 
+  const personalMasteries = {};
+  for (const [mId, raw] of Object.entries(compDef.masteries || {})) {
+    const rank = Math.max(0, Math.floor(Number(raw?.rank) || 0));
+    const exp = Math.max(0, Math.floor(Number(raw?.exp) || 0));
+    if (isSharedMastery(mId)) {
+      if (state) {
+        if (!state.sharedMasteries) state.sharedMasteries = {};
+        const cur = state.sharedMasteries[mId];
+        if (!cur || rank > cur.rank || (rank === cur.rank && exp > cur.exp)) {
+          state.sharedMasteries[mId] = { rank, exp };
+        }
+      }
+      continue;
+    }
+    personalMasteries[mId] = { rank, exp };
+  }
+
   return {
     id: compDef.id,
     name: compDef.name,
@@ -230,7 +249,7 @@ function createCompanionMember(compDef, targetLevel) {
     masterBoosts: {},
     baseStats: { ...compDef.baseStats },
     levelGrowth,
-    masteries: JSON.parse(JSON.stringify(compDef.masteries || {})),
+    masteries: personalMasteries,
     equipment
   };
 }
@@ -319,7 +338,7 @@ export function claimQuestReward(state, questId) {
     const compDef = getCompanionById(rewards.companionId);
     if (!alreadyOwned && compDef) {
       const heroLv = state.party[0]?.level || 1;
-      const newMember = createCompanionMember(compDef, heroLv);
+      const newMember = createCompanionMember(compDef, heroLv, state);
       if (!Array.isArray(state.reserveParty)) {
         state.reserveParty = [];
       }
@@ -342,9 +361,7 @@ export function claimQuestReward(state, questId) {
 
   const extraStr = bonusNotes.length > 0 ? ` / ${bonusNotes.join(" / ")}` : "";
   const summary = `ギルド依頼『${quest.title}』を達成！ +${rewards.gold || 0} G${extraStr}`;
-  for (const char of state.party) {
-    processActionTags(state, char, ["adventure:trade"], 1);
-  }
+  processPartyActionTags(state, state.party || [], ["adventure:trade"], 1);
   appendBattleLog(state, summary, "win");
   saveState(state);
 
@@ -478,9 +495,7 @@ export function claimRepeatableQuestReward(state, questId) {
     bonusNotes.push(`💠${af.name}の欠片×${rewards.shardCount}`);
   }
 
-  for (const char of state.party || []) {
-    processActionTags(state, char, ["adventure:trade"], 1);
-  }
+  processPartyActionTags(state, state.party || [], ["adventure:trade"], 1);
 
   const contribText = gainedContrib > 0 ? ` / 貢献度+${gainedContrib}` : "";
   const extraText = bonusNotes.length > 0 ? ` / ${bonusNotes.join(" / ")}` : "";

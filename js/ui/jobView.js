@@ -14,7 +14,10 @@ import {
   MASTERIES,
   MASTERY_PASSIVE_META,
   computeMasteryPassiveValue,
-  getMasteryById
+  getMasteryById,
+  getMasteryEntry,
+  getMasteryRank,
+  isSharedMastery
 } from "../../data/masteries.js";
 import { getSkillById, REACTIONS, SKILL_GROWTH_CONFIG } from "../../data/skills.js";
 import { resolveInnatePassive } from "../../data/companions.js";
@@ -330,6 +333,9 @@ export function renderJobView(container, state, handlers = {}) {
   const raceDef = getRaceById(selectedChar.raceId);
   const raceCapEntry = (raceDef?.skills || []).find((s) => Boolean(s.race_gimmick || s.cap_bonuses));
   const raceUnlocked = Boolean(raceCapEntry && (selectedChar.level || 1) >= raceCapEntry.unlockLevel);
+  const raceAffinityHtml = raceDef?.masteryAffinity?.label
+    ? `<div class="hint-text" style="margin:4px 0 2px;">📘 種族適性（${raceDef.icon} ${raceDef.name}）：<span class="chip">${raceDef.masteryAffinity.label}</span></div>`
+    : "";
   const raceSkillHtml = raceDef && raceCapEntry
     ? raceUnlocked
       ? `
@@ -344,13 +350,15 @@ export function renderJobView(container, state, handlers = {}) {
             </span>
           </div>
           <p class="skill-desc">${raceCapEntry.description}</p>
+          ${raceAffinityHtml}
         </div>
       </div>
     `
       : `
       <div class="hint-text" style="margin:6px 0 2px;">🧬 種族極致【${raceDef.icon} ${raceDef.name}：${raceCapEntry.name}】は Lv.${raceCapEntry.unlockLevel} で解放されます。</div>
+      ${raceAffinityHtml}
     `
-    : "";
+    : raceAffinityHtml;
 
   const uniqueSkillHtml =
     equippedUniqueIds.length > 0 || innateSkillHtml || raceSkillHtml
@@ -473,15 +481,15 @@ export function renderJobView(container, state, handlers = {}) {
       `;
 
   const isCharMasteryUnlocked = (m) =>
-    selectedChar.masteries?.[m.id]?.rank >= 1 || isMasteryUnlocked(selectedChar, m);
+    getMasteryRank(state, selectedChar, m) >= 1 || isMasteryUnlocked(selectedChar, m, state);
 
-  // 熟練度全体の合計永続補正サマリー算出（A機能）
+  // 熟練度全体の合計永続補正サマリー算出（A機能・個人＋キャラバン共有）
   const totalStatTotals = {};
   const totalPassiveTotals = {};
   let totalMasteryRanks = 0;
   let totalUnlockedMasteries = 0;
   for (const m of MASTERIES) {
-    const rank = selectedChar.masteries?.[m.id]?.rank || 0;
+    const rank = getMasteryRank(state, selectedChar, m);
     if (isCharMasteryUnlocked(m)) totalUnlockedMasteries += 1;
     if (rank <= 0) continue;
     totalMasteryRanks += rank;
@@ -535,7 +543,7 @@ export function renderJobView(container, state, handlers = {}) {
   const masteryItems = MASTERIES.filter((m) => m.category === currentMasteryCategory)
     .map((m) => {
       const unlocked = isCharMasteryUnlocked(m);
-      const progress = selectedChar.masteries?.[m.id] || { rank: 0, exp: 0 };
+      const progress = getMasteryEntry(state, selectedChar, m) || { rank: 0, exp: 0 };
       const reqExp = getRequiredMasteryExp(Math.max(1, progress.rank), m);
       const expPct = unlocked ? Math.min(100, Math.floor((progress.exp / reqExp) * 100)) : 0;
 
@@ -557,7 +565,7 @@ export function renderJobView(container, state, handlers = {}) {
         const condChips = Object.entries(m.unlock_conditions.masteries)
           .map(([reqId, reqRank]) => {
             const reqDef = getMasteryById(reqId);
-            const cur = selectedChar.masteries?.[reqId]?.rank || 0;
+            const cur = getMasteryRank(state, selectedChar, reqId);
             return `<span class="req-chip ${cur >= reqRank ? "req-met" : ""}">${
               reqDef ? reqDef.name : reqId
             } Rank ${cur}/${reqRank}</span>`;
@@ -585,7 +593,10 @@ export function renderJobView(container, state, handlers = {}) {
   const renderMasteryDetailCard = (entry, closable = false) => `
     <div class="mastery-row ${entry.unlocked ? "" : "job-tree-locked"} ${closable ? "mastery-detail-focus" : ""}">
       <div class="mastery-top">
-        <strong>${entry.m.name}</strong>
+        <span class="collapsible-header-meta">
+          <strong>${entry.m.name}</strong>
+          ${isSharedMastery(entry.m) ? `<span class="badge badge-shared">🌐 共有</span>` : ""}
+        </span>
         <span class="collapsible-header-meta">
           <span class="badge ${entry.unlocked ? "" : "badge-subtle"}">${
             entry.unlocked ? `Rank ${entry.progress.rank}` : "未解放"
@@ -631,7 +642,7 @@ export function renderJobView(container, state, handlers = {}) {
                 data-mastery-id="${entry.m.id}"
               >
                 <div class="mastery-tile-top">
-                  <span class="mastery-tile-name">${entry.m.name}</span>
+                  <span class="mastery-tile-name">${isSharedMastery(entry.m) ? "🌐 " : ""}${entry.m.name}</span>
                   <span class="mastery-tile-rank">${entry.unlocked ? `R.${entry.progress.rank}` : "🔒"}</span>
                 </div>
                 <div class="bar-track bar-track-xs"><div class="bar-fill bar-exp" style="width:${entry.expPct}%"></div></div>
@@ -655,7 +666,7 @@ export function renderJobView(container, state, handlers = {}) {
                 class="mastery-slim-row btn-mastery-select ${entry.unlocked ? "" : "job-tree-locked"} ${isSel ? "selected" : ""}"
                 data-mastery-id="${entry.m.id}"
               >
-                <span class="mastery-slim-name">${entry.m.name}</span>
+                <span class="mastery-slim-name">${isSharedMastery(entry.m) ? "🌐 " : ""}${entry.m.name}</span>
                 <span class="mastery-slim-mid">
                   <span class="mastery-slim-bonus">${entry.shortBonusText}</span>
                   <span class="bar-track bar-track-xs"><div class="bar-fill bar-exp" style="width:${entry.expPct}%"></div></span>
@@ -849,6 +860,11 @@ export function renderJobView(container, state, handlers = {}) {
         <h2>行動タグ連動熟練度（${selectedChar.name}）</h2>
         ${masterySummaryHtml}
         <div class="subtabs">${subTabButtons}</div>
+        ${
+          currentMasteryCategory === "adventure"
+            ? `<div class="mastery-shared-banner">🌐 <strong>冒険生活タブの全熟練度</strong>（＋上位複合の秘宝探索学・大工房秘伝・紋章練成学）は<strong>キャラバン共有</strong>です。全メンバー・控えメンバーでランクと恩恵を共有します。</div>`
+            : ""
+        }
         ${masteryToolbarHtml}
         ${masteryBodyHtml}
       </section>

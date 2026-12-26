@@ -43,10 +43,11 @@ import {
 } from "../state.js";
 import {
   getMasteryById,
+  getMasteryRank,
   computeMasteryPassiveValue,
   getPartyMasteryPassiveTotal
 } from "../../data/masteries.js";
-import { processActionTags } from "./growthEngine.js";
+import { processPartyActionTags } from "./growthEngine.js";
 import { addRegionContrib, getTownRankBonuses } from "./questEngine.js";
 import {
   createEquipmentInstance,
@@ -118,7 +119,7 @@ export function getPartySmithingBonuses(state) {
   if (!state?.party) {
     return { rank: 0, discountPct: townDiscount, breakCutPct: 0 };
   }
-  const rank = Math.max(0, ...state.party.map((c) => c.masteries?.smithing_alchemy?.rank || 0));
+  const rank = getMasteryRank(state, null, "smithing_alchemy");
   const masteryDiscount = getPartyMasteryPassiveTotal(state, "smith_discount_pct", 35);
   const discountPct = Math.min(35, masteryDiscount + townDiscount);
   const breakCutPct = getPartyMasteryPassiveTotal(state, "overtune_break_cut_pct", 20);
@@ -365,9 +366,7 @@ export function enhanceEquipment(state, uid, steps, regionId, options = {}) {
   if (plan.isOvertune && Math.random() * 100 < plan.breakRatePct) {
     if (useProtectStone && ownedProtect >= 1) {
       state.inventory.materials[protectMatId] = Math.max(0, ownedProtect - 1);
-      for (const char of state.party || []) {
-        processActionTags(state, char, ["adventure:smith"], 1);
-      }
+      processPartyActionTags(state, state.party || [], ["adventure:smith"], 1);
       addRegionContrib(state, regionId, 1);
       const msg = `🛡 オーバーチューン失敗…しかし【星護の保護石】が砕けて『${formatEquipmentName(item)}』の破損を防いだ！（強化値維持）`;
       appendBattleLog(state, msg, "system");
@@ -411,9 +410,7 @@ export function enhanceEquipment(state, uid, steps, regionId, options = {}) {
       gainText = `${matDef ? matDef.name : fallbackMatId}×${fallbackCount}`;
     }
 
-    for (const char of state.party || []) {
-      processActionTags(state, char, ["adventure:smith"], 1);
-    }
+    processPartyActionTags(state, state.party || [], ["adventure:smith"], 1);
     addRegionContrib(state, regionId, 2);
 
     const msg = `💥 オーバーチューン失敗！『${origName}』は砕け散り、${gainText} を入手した！`;
@@ -434,9 +431,7 @@ export function enhanceEquipment(state, uid, steps, regionId, options = {}) {
     recordStatIncrement(state, "totalOvertuneSuccess", 1);
   }
 
-  for (const char of state.party || []) {
-    processActionTags(state, char, ["adventure:smith"], plan.actualSteps);
-  }
+  processPartyActionTags(state, state.party || [], ["adventure:smith"], plan.actualSteps);
   addRegionContrib(state, regionId, plan.actualSteps);
 
   const msg = plan.isOvertune
@@ -679,9 +674,7 @@ export function rollReforgePreview(state, uid, mode, regionId) {
     };
   }
 
-  for (const char of state.party || []) {
-    processActionTags(state, char, ["adventure:smith"], 1);
-  }
+  processPartyActionTags(state, state.party || [], ["adventure:smith"], 1);
   addRegionContrib(state, regionId, 2);
   saveState(state);
 
@@ -948,9 +941,7 @@ export function imprintAffixShard(state, uid, affixId) {
   item.sellPrice = computeEnhancedSellPrice(baseDef, item.rarity, item.enhanceLevel);
 
   const regionId = state.currentRegionId || "arcadia";
-  for (const char of state.party || []) {
-    processActionTags(state, char, ["adventure:smith"], 1);
-  }
+  processPartyActionTags(state, state.party || [], ["adventure:smith"], 1);
   addRegionContrib(state, regionId, 3);
 
   const msg = `💠 欠片刻印完了！『${formatEquipmentName(item)}』へ「${info.affix.name}」を継承した！`;
@@ -1018,7 +1009,7 @@ export function craftRecipe(state, recipeId) {
     };
   }
 
-  state.gold -= recipe.goldCost || 0;
+  state.gold -= status.effectiveGoldCost ?? (recipe.goldCost || 0);
   if (!state.inventory) {
     state.inventory = { equipment: [], materials: {}, keyItems: [] };
   }
@@ -1032,9 +1023,7 @@ export function craftRecipe(state, recipeId) {
   if (recipe.outputType === "keyItem" && recipe.keyItem) {
     state.inventory.keyItems.push({ ...recipe.keyItem });
     recordStatIncrement(state, "totalCrafts", 1);
-    for (const char of state.party || []) {
-      processActionTags(state, char, ["adventure:craft", "adventure:trade"], 1);
-    }
+    processPartyActionTags(state, state.party || [], ["adventure:craft", "adventure:trade"], 1);
     addRegionContrib(state, recipe.regionId, 8);
     const msg = `🗝 秘宝『${recipe.keyItem.name}』をクラフトした！`;
     appendBattleLog(state, msg, "loot");
@@ -1048,9 +1037,7 @@ export function craftRecipe(state, recipeId) {
       (state.inventory.materials[recipe.materialId] || 0) + qty;
     recordStatIncrement(state, "totalCrafts", 1);
     const mat = getMaterialById(recipe.materialId);
-    for (const char of state.party || []) {
-      processActionTags(state, char, ["adventure:craft", "adventure:trade"], 1);
-    }
+    processPartyActionTags(state, state.party || [], ["adventure:craft", "adventure:trade"], 1);
     addRegionContrib(state, recipe.regionId, 4);
     const msg = `🛡 【${mat ? mat.name : recipe.materialId}】×${qty} を精製した！`;
     appendBattleLog(state, msg, "loot");
@@ -1079,9 +1066,7 @@ export function craftRecipe(state, recipeId) {
   recordItemDiscovered(state, created.baseId);
   recordStatIncrement(state, "totalCrafts", 1);
   state.unreadLootCount = (state.unreadLootCount || 0) + 1;
-  for (const char of state.party || []) {
-    processActionTags(state, char, ["adventure:craft", "adventure:trade"], 1);
-  }
+  processPartyActionTags(state, state.party || [], ["adventure:craft", "adventure:trade"], 1);
   addRegionContrib(state, recipe.regionId, 5);
 
   const rLabel = RARITY_META[created.rarity]?.label || created.rarity;
@@ -1167,10 +1152,7 @@ export function getMaterialMarketInfo(state, materialId, regionId) {
   const trendMult = getMarketTrendMultiplier(cycle, regionId, materialId);
   const isBoom = trendMult >= 1.15;
 
-  const maxTradeRank = Math.max(
-    0,
-    ...(state.party || []).map((c) => c.masteries?.trade_negotiation?.rank || 0)
-  );
+  const maxTradeRank = getMasteryRank(state, null, "trade_negotiation");
   const skillMult = 1 + Math.min(0.3, maxTradeRank * 0.015);
   const townRank = state.regionContrib?.[regionId]?.rank || 1;
   const townMult = 1 + (townRank - 1) * 0.03;
@@ -1230,9 +1212,7 @@ export function sellMaterialAtMarket(state, materialId, quantity, regionId) {
   state.gold += earnedGold;
   recordStatIncrement(state, "totalGoldEarned", earnedGold);
 
-  for (const char of state.party || []) {
-    processActionTags(state, char, ["adventure:trade"], 1);
-  }
+  processPartyActionTags(state, state.party || [], ["adventure:trade"], 1);
   addRegionContrib(state, regionId, Math.min(5, Math.max(1, Math.ceil(sellQty / 2))));
 
   const msg = `⚖️ 【${market.material.name}】×${sellQty} を ${earnedGold.toLocaleString()} G で売却した（×${market.totalMult}）！`;
@@ -1356,9 +1336,7 @@ export function buyTownShopItem(state, shopItemId, regionId) {
     msg = `🛒 ${rLabel}『${created.name}』を購入した！`;
   }
 
-  for (const char of state.party || []) {
-    processActionTags(state, char, ["adventure:trade"], 1);
-  }
+  processPartyActionTags(state, state.party || [], ["adventure:trade"], 1);
   addRegionContrib(state, regionId, 2);
   appendBattleLog(state, msg, "loot");
   saveState(state);
@@ -1503,7 +1481,17 @@ export function previewCrestGachaRates(state, crestUids, catalystMaterialId) {
 
   const count = selectedCrests.length;
   const validCount = count === 2 || count === 3;
-  const goldCost = CREST_GACHA_CONFIG.goldCostByCrestCount[validCount ? count : 2] || 600;
+  const baseGoldCost = CREST_GACHA_CONFIG.goldCostByCrestCount[validCount ? count : 2] || 600;
+  const goldDiscountPct = Math.min(25, getPartyMasteryPassiveTotal(state, "smith_discount_pct", 35));
+  const goldCost = Math.max(100, Math.round(baseGoldCost * (1 - goldDiscountPct / 100)));
+  const alchemyRank = getMasteryRank(state, null, "crest_alchemy_arts");
+  const appraiseRank = getMasteryRank(state, null, "appraisal_treasure");
+  const alchemyFusionPct = getPartyMasteryPassiveTotal(state, "crest_fusion_rate_pct", 6);
+  const appraiseFusionPct = Math.min(2, Math.floor((appraiseRank || 0) * 0.15));
+  const masteryFusionBonusPct = Math.round((alchemyFusionPct + appraiseFusionPct) * 10) / 10;
+  const alchemyDoubleOpPct = getPartyMasteryPassiveTotal(state, "crest_double_op_pct", 12);
+  const appraiseDoubleOpPct = Math.min(4, Math.floor((appraiseRank || 0) * 0.2));
+  const masteryDoubleOpBonusPct = Math.round((alchemyDoubleOpPct + appraiseDoubleOpPct) * 10) / 10;
   const catalystInfo = getCatalystMaterialInfo(catalystMaterialId);
   const catalystOwned = catalystInfo
     ? state.inventory?.materials?.[catalystInfo.materialId] || 0
@@ -1572,43 +1560,67 @@ export function previewCrestGachaRates(state, crestUids, catalystMaterialId) {
     }
   }
 
-  if (catalystInfo && catalystInfo.fusionBonusPct > 0) {
+  const applyFusionBonus = (bonusRaw) => {
+    if (!(bonusRaw > 0)) return;
     let add = Math.min(
-      catalystInfo.fusionBonusPct,
+      bonusRaw,
       Math.max(0, (CREST_GACHA_CONFIG.maxFusionPct || 85) - fusionPct)
     );
-    fusionPct += add;
+    fusionPct = Math.round((fusionPct + add) * 10) / 10;
     for (const [k, setter] of [
-      ["rare", (v) => (rarePct -= v)],
-      ["epic", (v) => (epicPct -= v)],
-      ["legendary", (v) => (legendaryPct -= v)]
+      ["rare", (v) => (rarePct = Math.round((rarePct - v) * 10) / 10)],
+      ["epic", (v) => (epicPct = Math.round((epicPct - v) * 10) / 10)],
+      ["legendary", (v) => (legendaryPct = Math.round((legendaryPct - v) * 10) / 10)]
     ]) {
       if (add <= 0) break;
       const cur = k === "rare" ? rarePct : k === "epic" ? epicPct : legendaryPct;
       const take = Math.min(cur, add);
       setter(take);
-      add -= take;
+      add = Math.round((add - take) * 10) / 10;
     }
+  };
+
+  if (catalystInfo && catalystInfo.fusionBonusPct > 0) {
+    applyFusionBonus(catalystInfo.fusionBonusPct);
+  }
+  if (masteryFusionBonusPct > 0 && (fusionPct > 0 || scoreSum >= 4)) {
+    applyFusionBonus(masteryFusionBonusPct);
   }
 
   const baseDoubleOp = count === 3 ? 45 : 20;
   const highScoreBonus = scoreSum >= 8 ? 15 : 0;
   const doubleOpPct = catalystInfo?.guaranteeDoubleOp
     ? 100
-    : Math.min(100, baseDoubleOp + highScoreBonus + (catalystInfo?.doubleOpBonusPct || 0));
+    : Math.min(
+        100,
+        Math.round(
+          (baseDoubleOp +
+            highScoreBonus +
+            (catalystInfo?.doubleOpBonusPct || 0) +
+            masteryDoubleOpBonusPct) *
+            10
+        ) / 10
+      );
 
   return {
     canRun: validCount && uniqueUids.length === count && missing.length === 0,
     missing,
     selectedCount: count,
     scoreSum,
+    baseGoldCost,
     goldCost,
     catalystInfo,
     catalystRequired: catalystInfo?.requiredCount || 0,
     catalystOwned,
     rates: { rarePct, epicPct, legendaryPct, fusionPct },
     doubleOpPct,
-    biasRegionName: catalystInfo?.regionName || null
+    biasRegionName: catalystInfo?.regionName || null,
+    masteryBonus: {
+      goldDiscountPct,
+      fusionBonusPct: masteryFusionBonusPct,
+      doubleOpBonusPct: masteryDoubleOpBonusPct,
+      alchemyRank
+    }
   };
 }
 
@@ -1701,9 +1713,7 @@ export function executeCrestGacha(state, crestUids, catalystMaterialId) {
   state.inventory.equipment.push(created);
   recordItemDiscovered(state, created.baseId);
   recordStatIncrement(state, "totalCrafts", 1);
-  for (const char of state.party || []) {
-    processActionTags(state, char, ["adventure:craft"], 1);
-  }
+  processPartyActionTags(state, state.party || [], ["adventure:craft", "adventure:crest_alchemy"], 1);
   const fusionTag = picked.fusion_only ? "✨融合限定！" : "";
   const msg = `⚗️【紋章ガチャ】${fusionTag}『${created.name}』（錬成OP×${extraOpCount}）を生み出した！`;
   appendBattleLog(state, msg, "loot");
@@ -1742,8 +1752,12 @@ export function getCrestFusionRecipeStatus(state, recipe) {
     }
   }
 
-  if ((state.gold || 0) < (recipe.goldCost || 0)) {
-    missing.push(`${(recipe.goldCost - (state.gold || 0)).toLocaleString()} G`);
+  const goldDiscountPct = Math.min(25, getPartyMasteryPassiveTotal(state, "smith_discount_pct", 35));
+  const baseGoldCost = recipe.goldCost || 0;
+  const effectiveGoldCost =
+    baseGoldCost > 0 ? Math.max(100, Math.round(baseGoldCost * (1 - goldDiscountPct / 100))) : 0;
+  if ((state.gold || 0) < effectiveGoldCost) {
+    missing.push(`${(effectiveGoldCost - (state.gold || 0)).toLocaleString()} G`);
   }
   for (const matReq of recipe.materials || []) {
     const owned = state.inventory?.materials?.[matReq.materialId] || 0;
@@ -1757,7 +1771,9 @@ export function getCrestFusionRecipeStatus(state, recipe) {
     canFuse: missing.length === 0 && matchedUids.length === (recipe.requiredCrestIds || []).length,
     missing,
     matchedUids,
-    crestChecks
+    crestChecks,
+    effectiveGoldCost,
+    goldDiscountPct
   };
 }
 
@@ -1787,7 +1803,7 @@ export function executeCrestFusion(state, recipeId) {
     }
   }
 
-  state.gold -= recipe.goldCost || 0;
+  state.gold -= status.effectiveGoldCost ?? (recipe.goldCost || 0);
   for (const matReq of recipe.materials || []) {
     state.inventory.materials[matReq.materialId] = Math.max(
       0,
@@ -1808,9 +1824,7 @@ export function executeCrestFusion(state, recipeId) {
   state.inventory.equipment.push(created);
   recordItemDiscovered(state, created.baseId);
   recordStatIncrement(state, "totalCrafts", 1);
-  for (const char of state.party || []) {
-    processActionTags(state, char, ["adventure:craft"], 1);
-  }
+  processPartyActionTags(state, state.party || [], ["adventure:craft", "adventure:crest_alchemy"], 2);
   const msg = `✨【確定融合】至高の紋章『${created.name}』（錬成OP×2）を練成した！`;
   appendBattleLog(state, msg, "loot");
   saveState(state);

@@ -11,7 +11,26 @@ import {
   getJobMasterBp,
   getJobMasterBoostById
 } from "../data/jobs.js";
-import { getMasteryById, computeMasteryPassiveValue } from "../data/masteries.js";
+import {
+  MASTERIES,
+  SHARED_PARTY_PASSIVE_KEYS,
+  getMasteryById,
+  computeMasteryPassiveValue,
+  isSharedMastery
+} from "../data/masteries.js";
+
+/**
+ * 現在のアクティブなゲーム状態への参照（calculateCharacterStats等で共有熟練度を参照する用）
+ */
+let activeStateRef = null;
+
+export function getActiveStateRef() {
+  return activeStateRef;
+}
+
+export function setActiveStateRef(state) {
+  activeStateRef = state || null;
+}
 import { getSkillById, SKILL_GROWTH_CONFIG } from "../data/skills.js";
 import {
   AFFIXES,
@@ -146,9 +165,13 @@ export function createInitialRecords() {
 }
 
 export function createInitialState() {
-  return {
-    version: 14,
+  const initial = {
+    version: 15,
     currentRegionId: "arcadia",
+    sharedMasteries: {
+      gathering_excavation: { rank: 1, exp: 0 },
+      appraisal_treasure: { rank: 1, exp: 0 }
+    },
     currentSpotId: "arcadia_highway_1",
     gold: 0,
     totalKills: 0,
@@ -244,8 +267,7 @@ export function createInitialState() {
           LUK: 0
         },
         masteries: {
-          swordsmanship: { rank: 1, exp: 0 },
-          gathering_excavation: { rank: 1, exp: 0 }
+          swordsmanship: { rank: 1, exp: 0 }
         },
         equipment: {
           main_weapon: buildStarterEquipInstance("sword_apprentice"),
@@ -265,6 +287,8 @@ export function createInitialState() {
     records: createInitialRecords(),
     battleLogs: []
   };
+  activeStateRef = initial;
+  return initial;
 }
 
 /**
@@ -304,7 +328,18 @@ function migrateState(state) {
   const merged = {
     ...base,
     ...state,
-    version: 14,
+    version: 15,
+    sharedMasteries: (() => {
+      const out = {};
+      for (const [mId, raw] of Object.entries(state.sharedMasteries || {})) {
+        if (!isSharedMastery(mId) || !raw) continue;
+        out[mId] = {
+          rank: Math.max(0, Math.floor(Number(raw.rank) || 0)),
+          exp: Math.max(0, Math.floor(Number(raw.exp) || 0))
+        };
+      }
+      return out;
+    })(),
     unreadLootCount: state.unreadLootCount || 0,
     exploreBlessing:
       state.exploreBlessing && state.exploreBlessing.remainingBattles > 0
@@ -501,6 +536,37 @@ function migrateState(state) {
   merged.reserveParty = Array.isArray(state.reserveParty)
     ? state.reserveParty.map(normalizeCharacter)
     : [];
+
+  // 旧セーブの個人masteriesから共有熟練度をキャラバン共有（sharedMasteries）へ最高ランク優先で移行
+  for (const char of [...merged.party, ...merged.reserveParty]) {
+    if (!char.masteries || typeof char.masteries !== "object") continue;
+    for (const [mId, raw] of Object.entries(char.masteries)) {
+      if (!isSharedMastery(mId)) continue;
+      const candRank = Math.max(0, Math.floor(Number(raw?.rank) || 0));
+      const candExp = Math.max(0, Math.floor(Number(raw?.exp) || 0));
+      const cur = merged.sharedMasteries[mId];
+      if (!cur || candRank > cur.rank || (candRank === cur.rank && candExp > cur.exp)) {
+        merged.sharedMasteries[mId] = { rank: candRank, exp: candExp };
+      }
+      delete char.masteries[mId];
+    }
+  }
+  for (const baseSharedId of ["gathering_excavation", "appraisal_treasure"]) {
+    if (!merged.sharedMasteries[baseSharedId]) {
+      merged.sharedMasteries[baseSharedId] = { rank: 1, exp: 0 };
+    }
+  }
+  for (const mDef of MASTERIES) {
+    if (!mDef.shared || !mDef.unlock_conditions?.masteries) continue;
+    if ((merged.sharedMasteries[mDef.id]?.rank || 0) >= 1) continue;
+    const reqs = mDef.unlock_conditions.masteries;
+    const ok = Object.entries(reqs).every(
+      ([reqId, reqRank]) => (merged.sharedMasteries[reqId]?.rank || 0) >= reqRank
+    );
+    if (ok) {
+      merged.sharedMasteries[mDef.id] = { rank: 1, exp: 0 };
+    }
+  }
   merged.expeditions = Array.isArray(state.expeditions)
     ? state.expeditions
         .filter((exp) => exp && Array.isArray(exp.memberIds) && exp.memberIds.length > 0)
@@ -597,6 +663,7 @@ export function loadState() {
     migrated.battleLogs = Array.isArray(parsed.battleLogs)
       ? parsed.battleLogs.slice(-MAX_BATTLE_LOGS)
       : [];
+    activeStateRef = migrated;
     return migrated;
   } catch (error) {
     console.warn("セーブデータの読み込みに失敗したため初期化します:", error);
@@ -609,6 +676,7 @@ export function loadState() {
  * @param {object} state
  */
 export function saveState(state) {
+  activeStateRef = state || activeStateRef;
   try {
     localStorage.setItem(SAVE_KEY, JSON.stringify(state));
   } catch (error) {
@@ -628,6 +696,7 @@ export function resetState() {
     console.warn("セーブデータの削除に失敗しました:", error);
   }
   saveState(initial);
+  activeStateRef = initial;
   return initial;
 }
 
@@ -1066,7 +1135,7 @@ export function getEffectiveMpCost(actor, skill) {
  * @param {object} character
  * @returns {object}
  */
-export function calculateCharacterStats(character) {
+export function calculateCharacterStats(character, state = activeStateRef) {
   const job = getJobById(character.jobId);
   const jobMult = job ? job.stat_multipliers : {};
 
@@ -1133,9 +1202,10 @@ export function calculateCharacterStats(character) {
   };
   const masteryPassives = {};
 
+  // 個人熟練度（combat / 戦闘系hybrid）
   for (const [masteryId, entry] of Object.entries(character.masteries || {})) {
     const masteryDef = getMasteryById(masteryId);
-    if (!masteryDef) continue;
+    if (!masteryDef || masteryDef.shared) continue;
     const rank = entry?.rank || 0;
     if (rank <= 0) continue;
 
@@ -1149,6 +1219,34 @@ export function calculateCharacterStats(character) {
       }
     }
     for (const pKey of Object.keys(masteryDef.passive_bonus_per_rank || {})) {
+      const pVal = computeMasteryPassiveValue(masteryDef, pKey, rank);
+      if (pVal <= 0) continue;
+      masteryPassives[pKey] = (masteryPassives[pKey] || 0) + pVal;
+      if (mods[pKey] !== undefined) {
+        mods[pKey] += pVal;
+      }
+    }
+  }
+
+  // キャラバン共有熟練度（adventure / 冒険系hybrid）
+  // 基礎ステは全員へ加算。drop/rarity/rareMat/gold系は4倍化防止のためmodsへ入れずパーティ全体で1回だけ合算する
+  for (const [masteryId, entry] of Object.entries(state?.sharedMasteries || {})) {
+    const masteryDef = getMasteryById(masteryId);
+    if (!masteryDef || !masteryDef.shared) continue;
+    const rank = entry?.rank || 0;
+    if (rank <= 0) continue;
+
+    for (const [statKey, perRank] of Object.entries(masteryDef.stat_per_rank || {})) {
+      if (masteryBonus[statKey] !== undefined) {
+        const gain = perRank * rank;
+        masteryBonus[statKey] += gain;
+        if (gain > 0) {
+          masterySources[statKey].push({ name: `${masteryDef.name}(共有)`, rank, value: gain });
+        }
+      }
+    }
+    for (const pKey of Object.keys(masteryDef.passive_bonus_per_rank || {})) {
+      if (SHARED_PARTY_PASSIVE_KEYS.has(pKey)) continue;
       const pVal = computeMasteryPassiveValue(masteryDef, pKey, rank);
       if (pVal <= 0) continue;
       masteryPassives[pKey] = (masteryPassives[pKey] || 0) + pVal;

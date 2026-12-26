@@ -12,6 +12,7 @@ export const RACES = [
     icon: "🧑",
     summary: "バランスと順応力に優れ、連携・連続反撃と経験効率でパーティを牽引する種族。",
     defaultRegionIds: ["arcadia"],
+    masteryAffinity: { bonusPct: 10, allMasteries: true, label: "全熟練度 EXP+10%" },
     skills: [
       {
         unlockLevel: 5,
@@ -60,6 +61,22 @@ export const RACES = [
     icon: "🌿",
     summary: "精霊との感応力に長け、MP循環・属性魔導・属性援護追撃を得意とする種族。",
     defaultRegionIds: ["beluga"],
+    masteryAffinity: {
+      bonusPct: 15,
+      masteryIds: [
+        "fire_magic",
+        "thunder_magic",
+        "water_ice_magic",
+        "wind_magic",
+        "earth_magic",
+        "holy_healing",
+        "dark_curse",
+        "staff_wand_arts",
+        "grimoire_arts",
+        "archmage_arts"
+      ],
+      label: "魔法・魔導具系熟練度 EXP+15%"
+    },
     skills: [
       {
         unlockLevel: 5,
@@ -95,6 +112,19 @@ export const RACES = [
     icon: "⛏️",
     summary: "強靭な肉体と不屈の守護精神を持ち、かばう・棘反射・援護反撃で味方を守る種族。",
     defaultRegionIds: ["nornheim"],
+    masteryAffinity: {
+      bonusPct: 15,
+      masteryIds: [
+        "shield_arts",
+        "axe_arts",
+        "guardian_aegis_arts",
+        "guard_evasion_arts",
+        "paladin_holy_arts",
+        "smithing_alchemy",
+        "master_craft_arts"
+      ],
+      label: "盾・斧・守護・鍛冶系熟練度 EXP+15%"
+    },
     skills: [
       {
         unlockLevel: 5,
@@ -130,6 +160,19 @@ export const RACES = [
     icon: "⚙️",
     summary: "精密演算回路と高速駆動を備え、防御貫通・追撃・物理援護追撃に秀でた種族。",
     defaultRegionIds: ["gearheim"],
+    masteryAffinity: {
+      bonusPct: 15,
+      masteryIds: [
+        "ranged_gun_arts",
+        "magazine_arts",
+        "follow_combo_arts",
+        "railgun_thunder_arts",
+        "flare_gun_arts",
+        "heavy_artillery_arts",
+        "appraisal_treasure"
+      ],
+      label: "魔導銃・弾倉・連撃・鑑定系熟練度 EXP+15%"
+    },
     skills: [
       {
         unlockLevel: 5,
@@ -166,6 +209,19 @@ export const RACES = [
     icon: "🐺",
     summary: "研ぎ澄まされた野性と俊敏さで、高速会心・吸血・連続反撃を繰り出す種族。",
     defaultRegionIds: ["zahar"],
+    masteryAffinity: {
+      bonusPct: 15,
+      masteryIds: [
+        "martial_arts",
+        "dagger_arts",
+        "offhand_dagger_arts",
+        "blood_drain_arts",
+        "dual_counter_arts",
+        "flash_martial_arts",
+        "gathering_excavation"
+      ],
+      label: "体術・短剣・吸命・反撃系熟練度 EXP+15%"
+    },
     skills: [
       {
         unlockLevel: 5,
@@ -202,6 +258,19 @@ export const RACES = [
     icon: "🐉",
     summary: "古竜の血を継ぎ、高い基礎能力・ボス特効・背水＆不屈を併せ持つ豪傑種族。",
     defaultRegionIds: [],
+    masteryAffinity: {
+      bonusPct: 15,
+      masteryIds: [
+        "two_hand_arts",
+        "swordsmanship",
+        "spear_arts",
+        "axe_arts",
+        "indomitable_spirit",
+        "sword_master_arts",
+        "trial_conquest_lore"
+      ],
+      label: "両手・剣槍斧・逆境・試練系熟練度 EXP+15%"
+    },
     skills: [
       {
         unlockLevel: 5,
@@ -238,6 +307,20 @@ export const RACES = [
     icon: "✨",
     summary: "星環の加護を宿し、幸運・トレハン補正・異常特効と援護追撃拡張を持つ希少種族。",
     defaultRegionIds: ["aeterna"],
+    masteryAffinity: {
+      bonusPct: 15,
+      masteryIds: [
+        "tactics_combo_arts",
+        "astral_staff_arts",
+        "abyss_staff_arts",
+        "dark_curse",
+        "holy_healing",
+        "follow_combo_arts",
+        "crest_alchemy_arts",
+        "treasure_expedition_arts"
+      ],
+      label: "戦術・聖闇・星光・秘宝練成系熟練度 EXP+15%"
+    },
     skills: [
       {
         unlockLevel: 5,
@@ -353,4 +436,22 @@ export function getRaceCapBonuses(character) {
     }
   }
   return bonuses;
+}
+
+/**
+ * キャラクターの種族に応じた指定熟練度への獲得EXPボーナス(%)を返す
+ * @param {object|null|undefined} character
+ * @param {string|null|undefined} masteryId
+ * @returns {number}
+ */
+export function getRaceMasteryExpBonusPct(character, masteryId) {
+  if (!character || !masteryId) return 0;
+  const race = getRaceById(character.raceId);
+  const aff = race?.masteryAffinity;
+  if (!aff || !aff.bonusPct) return 0;
+  if (aff.allMasteries) return aff.bonusPct;
+  if (Array.isArray(aff.masteryIds) && aff.masteryIds.includes(masteryId)) {
+    return aff.bonusPct;
+  }
+  return 0;
 }

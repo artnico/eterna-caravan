@@ -11,7 +11,11 @@ import {
 } from "../../data/regions.js";
 import { getEnemyById } from "../../data/enemies.js";
 import { AFFIXES, RARITY_META, getMaterialById } from "../../data/items.js";
-import { getMasteryById, computeMasteryPassiveValue } from "../../data/masteries.js";
+import {
+  getMasteryById,
+  getMasteryRank,
+  computeMasteryPassiveValue
+} from "../../data/masteries.js";
 import {
   DUNGEON_GIMMICK_CHALLENGES,
   getDungeonRareGatherEntry,
@@ -27,7 +31,7 @@ import {
   recordMaterialDiscovered,
   recordStatIncrement
 } from "../state.js";
-import { processActionTags } from "./growthEngine.js";
+import { processActionTags, processPartyActionTags } from "./growthEngine.js";
 import { createEquipmentInstance, rollEquipmentDrop } from "./lootEngine.js";
 import { addRegionContrib } from "./questEngine.js";
 
@@ -122,10 +126,7 @@ export class DungeonEngine {
     this.currentStep = 1;
     this.totalSteps = spot.steps || 5;
     const expLoreDef = getMasteryById("expedition_lore");
-    const maxExpLoreRank = Math.max(
-      0,
-      ...(this.state.party || []).map((c) => c.masteries?.expedition_lore?.rank || 0)
-    );
+    const maxExpLoreRank = getMasteryRank(this.state, null, "expedition_lore");
     const extraPotions = expLoreDef
       ? computeMasteryPassiveValue(expLoreDef, "dungeon_potion_bonus", maxExpLoreRank)
       : 0;
@@ -172,9 +173,11 @@ export class DungeonEngine {
     const party = this.state.party || [];
     if (party.length === 0 || !Array.isArray(masteryIds) || masteryIds.length === 0) return 0;
     let best = 0;
-    for (const c of party) {
-      for (const mId of masteryIds) {
-        const rank = c.masteries?.[mId]?.rank || 0;
+    for (const mId of masteryIds) {
+      const sharedRank = getMasteryRank(this.state, null, mId);
+      if (sharedRank > best) best = sharedRank;
+      for (const c of party) {
+        const rank = getMasteryRank(this.state, c, mId);
         if (rank > best) best = rank;
       }
     }
@@ -394,8 +397,8 @@ export class DungeonEngine {
         if (!res) continue;
         res.hp = Math.min(res.maxHp, res.hp + Math.round(res.maxHp * 0.5));
         res.mp = Math.min(res.maxMp, res.mp + Math.round(res.maxMp * 0.5));
-        processActionTags(this.state, char, ["adventure:explore"], 1);
       }
+      processPartyActionTags(this.state, this.state.party || [], ["adventure:explore"], 1);
       this.lastEventText = "💧 休息の泉で喉を潤し、全員のHP/MPが50%回復した！";
       appendBattleLog(this.state, this.lastEventText, "heal");
     } else if (node.type === "gather") {
@@ -427,9 +430,7 @@ export class DungeonEngine {
         }
       }
 
-      for (const char of this.state.party) {
-        processActionTags(this.state, char, ["adventure:gather"], 2);
-      }
+      processPartyActionTags(this.state, this.state.party || [], ["adventure:gather"], 2);
       this.lastEventText = `⛏️ 採掘ポイントから【${foundParts.join(" / ")}】を採取した！`;
       appendBattleLog(this.state, this.lastEventText, "loot");
     } else if (node.type === "treasure") {
@@ -467,9 +468,12 @@ export class DungeonEngine {
             this._recordBonusNote(`宝箱ボーナス：${note}`);
           }
         }
-        for (const char of this.state.party) {
-          processActionTags(this.state, char, ["adventure:lockpick", "adventure:appraise"], 2);
-        }
+        processPartyActionTags(
+          this.state,
+          this.state.party || [],
+          ["adventure:lockpick", "adventure:appraise"],
+          2
+        );
         const extraStr = extras.length > 0 ? `＋${extras.join("・")}` : "";
         this.lastEventText = `🧰 宝箱の罠を解除！ ${goldFound} G と${
           dropped ? `『${dropped.name}』` : "お宝"
@@ -481,8 +485,13 @@ export class DungeonEngine {
           if (res) {
             res.hp = Math.max(1, res.hp - Math.round(res.maxHp * 0.12));
           }
-          processActionTags(this.state, char, ["adventure:lockpick", "action:trap_hit"], 2);
         }
+        processPartyActionTags(
+          this.state,
+          this.state.party || [],
+          ["adventure:lockpick", "action:trap_hit"],
+          2
+        );
         this.lastEventText = `🧰 宝箱の毒針に少し掠めたが（HP-12%）、${goldFound} G と${
           dropped ? `『${dropped.name}』` : "お宝"
         }を回収した！`;
@@ -532,12 +541,10 @@ export class DungeonEngine {
       }
 
       this._recordBonusNote(`秘宝庫：${notes.join(" / ")}`);
-      for (const char of this.state.party) {
-        const tags = trapHit
-          ? ["adventure:lockpick", "adventure:appraise", "action:trap_hit"]
-          : ["adventure:lockpick", "adventure:appraise"];
-        processActionTags(this.state, char, tags, 2);
-      }
+      const tags = trapHit
+        ? ["adventure:lockpick", "adventure:appraise", "action:trap_hit"]
+        : ["adventure:lockpick", "adventure:appraise"];
+      processPartyActionTags(this.state, this.state.party || [], tags, 2);
       this.lastEventText = `👑 鍵付き秘宝庫を開放！${
         trapHit ? "（罠被弾HP-15%）" : ""
       } ${notes.join(" / ")} を獲得した！`;
@@ -572,9 +579,7 @@ export class DungeonEngine {
           this._recordBonusNote(`旅商人の贈物：${bonusNote}`);
         }
       }
-      for (const char of this.state.party) {
-        processActionTags(this.state, char, ["adventure:trade"], 2);
-      }
+      processPartyActionTags(this.state, this.state.party || [], ["adventure:trade"], 2);
       this.lastEventText = `🐪 迷宮の旅商人から支援を受けた！（${gifts.join(" / ")}）`;
       appendBattleLog(this.state, this.lastEventText, "loot");
     } else if (node.type === "gimmick") {
@@ -614,14 +619,12 @@ export class DungeonEngine {
         if (this.region?.id) {
           addRegionContrib(this.state, this.region.id, 3);
         }
-        for (const char of this.state.party) {
-          processActionTags(
-            this.state,
-            char,
-            gimmick.rewardTags || ["adventure:explore"],
-            2
-          );
-        }
+        processPartyActionTags(
+          this.state,
+          this.state.party || [],
+          gimmick.rewardTags || ["adventure:explore"],
+          2
+        );
         this.lastEventText = `${gimmick.icon} ${gimmick.successText}（${notes.join(" / ")}）`;
         appendBattleLog(this.state, this.lastEventText, "loot");
       } else {
@@ -630,8 +633,13 @@ export class DungeonEngine {
           if (res) {
             res.hp = Math.max(1, res.hp - Math.round(res.maxHp * 0.1));
           }
-          processActionTags(this.state, char, ["adventure:explore", "action:trap_hit"], 2);
         }
+        processPartyActionTags(
+          this.state,
+          this.state.party || [],
+          ["adventure:explore", "action:trap_hit"],
+          2
+        );
         this.lastEventText = `${gimmick.icon} ${gimmick.failText}`;
         appendBattleLog(this.state, this.lastEventText, "system");
       }
@@ -811,8 +819,20 @@ export class DungeonEngine {
     const spot = this.spot;
     const recLv = spot?.recommended_lv || 6;
     const isHidden = spot?.type === "hidden_dungeon";
-    for (const char of this.state.party || []) {
-      processActionTags(this.state, char, ["adventure:dungeon", "adventure:explore"], 3);
+    processPartyActionTags(
+      this.state,
+      this.state.party || [],
+      ["adventure:dungeon", "adventure:explore"],
+      3
+    );
+    if (this.secretDepth > 0) {
+      processActionTags(
+        this.state,
+        this.state.party?.[0] || null,
+        ["adventure:secret_depth"],
+        this.secretDepth * 2,
+        { onlyShared: true }
+      );
     }
     const firstTime = !(this.state.clearedDungeons || []).includes(spot.id);
     const contribGain = firstTime ? (isHidden ? 55 : 40) : isHidden ? 30 : 20;
