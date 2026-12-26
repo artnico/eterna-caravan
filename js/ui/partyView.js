@@ -576,6 +576,7 @@ export function renderPartyView(container, state, handlers = {}) {
             ${handOrRuleLabel ? `<span class="badge badge-subtle">${handOrRuleLabel}</span>` : ""}
             ${item ? formatEquipElementBadge(item) : ""}
             ${item?.grant_skill_id ? `<span class="badge badge-eq-skill">⚡固有技</span>` : ""}
+            ${item?.isAlchemized ? `<span class="badge badge-alchemy">⚗️錬成</span>` : ""}
             ${item?.isUniqueDrop ? `<span class="badge badge-unique">★固有</span>` : ""}
             ${
               item
@@ -1320,6 +1321,7 @@ function renderInventorySection(state, selectedChar, isOnExpedition = false) {
                       ${handOrRuleLabel ? `<span class="badge badge-subtle">${handOrRuleLabel}</span>` : ""}
                       ${formatEquipElementBadge(item)}
                       ${item.grant_skill_id ? `<span class="badge badge-eq-skill">⚡固有技</span>` : ""}
+                      ${item.isAlchemized ? `<span class="badge badge-alchemy">⚗️錬成</span>` : ""}
                       ${item.isUniqueDrop ? `<span class="badge badge-unique">★固有</span>` : ""}
                       <span class="badge badge-subtle">${item.sub_category || "その他"}</span>
                     </span>

@@ -2960,6 +2960,146 @@ export const CRESTS = [
       description: "かばう時の追加軽減+10%・棘反射と守護ビルドを極める鉄壁紋章",
       uniqueEffects: { coverMitigationBonusPct: 10 }
     }
+  },
+  // === 魔導クレスト練成炉：融合限定レジェンダリー紋章（全8種） ===
+  {
+    id: "crest_fusion_crimson_frost",
+    name: "紅氷双極の紋章",
+    slot: "crest",
+    sub_category: "紋章",
+    rarity: "legendary",
+    region_origin: "zahar",
+    fusion_only: true,
+    base_price: 1200,
+    base_stats: { HP: 115, MATK: 48, SPD: 22, TEC: 28 },
+    modifiers: { fire_dmg_pct: [22, 32], ice_dmg_pct: [22, 32], reaction_dmg_pct: [22, 34], mp_cost_cut_pct: [10, 16] },
+    grant_skill_id: "skill_crest_crimson_frost",
+    unique_effect: {
+      id: "fusion_crimson_frost",
+      description: "属性援護追撃(追撃率×45%)・連携時CT+12・固有奥義『紅氷双極ノヴァ』付与",
+      uniqueEffects: { assistMagicScalePct: 45, onReactionCtBonus: 12 }
+    }
+  },
+  {
+    id: "crest_fusion_tempest_storm",
+    name: "雷嵐鳴動の紋章",
+    slot: "crest",
+    sub_category: "紋章",
+    rarity: "legendary",
+    region_origin: "gearheim",
+    fusion_only: true,
+    base_price: 1200,
+    base_stats: { ATK: 34, MATK: 34, SPD: 34, TEC: 28 },
+    modifiers: { thunder_dmg_pct: [20, 30], wind_dmg_pct: [20, 30], init_ct_pct: [25, 40], follow_up_pct: [14, 22] },
+    grant_skill_id: "skill_crest_tempest_storm",
+    unique_effect: {
+      id: "fusion_tempest_storm",
+      description: "会心時CT+12加速・固有奥義『雷嵐星穿連撃』付与",
+      uniqueEffects: { onCritCtBonus: 12 }
+    }
+  },
+  {
+    id: "crest_fusion_star_concert",
+    name: "星環攻防の紋章",
+    slot: "crest",
+    sub_category: "紋章",
+    rarity: "legendary",
+    region_origin: "aeterna",
+    fusion_only: true,
+    base_price: 1300,
+    base_stats: { HP: 135, ATK: 34, DEF: 32, SPD: 24, TEC: 26 },
+    modifiers: { follow_up_pct: [14, 22], counter_pct: [16, 24], chain_counter_pct: [20, 34], assist_extra_hits: 1 },
+    unique_effect: {
+      id: "fusion_star_concert",
+      description: "物理援護追撃(×45%)＆援護反撃(×45%)を同時解放し、援護追撃回数+1回",
+      uniqueEffects: { assistPhysicalScalePct: 45, assistCounterScalePct: 45 }
+    }
+  },
+  {
+    id: "crest_fusion_iron_bastion",
+    name: "絶対要塞の紋章",
+    slot: "crest",
+    sub_category: "紋章",
+    rarity: "legendary",
+    region_origin: "nornheim",
+    fusion_only: true,
+    base_price: 1300,
+    base_stats: { HP: 185, DEF: 48, MDEF: 40 },
+    modifiers: { cover_pct: [20, 30], thorns_pct: [20, 30], dmg_cut_pct: [10, 15], status_resist_pct: [16, 26] },
+    unique_effect: {
+      id: "fusion_iron_bastion",
+      description: "かばう軽減+15%・不屈(1戦1回HP25%以上からHP1生存)を付与",
+      uniqueEffects: { coverMitigationBonusPct: 15, gutsOnce: 1 }
+    }
+  },
+  {
+    id: "crest_fusion_blood_eclipse",
+    name: "紅月蝕の紋章",
+    slot: "crest",
+    sub_category: "紋章",
+    rarity: "legendary",
+    region_origin: "zahar",
+    fusion_only: true,
+    base_price: 1300,
+    base_stats: { HP: 120, ATK: 44, MATK: 38, TEC: 22 },
+    modifiers: { lifesteal_pct: [10, 15], lifesteal_cap_pct: [10, 16], dark_dmg_pct: [20, 30], boss_dmg_pct: [16, 24] },
+    grant_skill_id: "skill_crest_blood_eclipse",
+    unique_effect: {
+      id: "fusion_blood_eclipse",
+      description: "低HP時与ダメ+24%・吸血上限大幅突破・固有奥義『紅月蝕・血染めの円環』付与",
+      uniqueEffects: { lowHpAtkBonusPct: 24 }
+    }
+  },
+  {
+    id: "crest_fusion_golden_caravan",
+    name: "黄金キャラバンの紋章",
+    slot: "crest",
+    sub_category: "紋章",
+    rarity: "legendary",
+    region_origin: "beluga",
+    fusion_only: true,
+    base_price: 1250,
+    base_stats: { HP: 100, SPD: 24, TEC: 24, LUK: 46 },
+    modifiers: { drop_rate_pct: [18, 28], rarity_up_pct: [26, 40], exp_gain_pct: [20, 32], gold_gain_pct: [20, 32] },
+    unique_effect: {
+      id: "fusion_golden_caravan",
+      description: "PT全員の獲得EXP+8%・トレハン＆育成効率を極限まで引き上げる至宝紋章",
+      uniqueEffects: { partyExpBonusPct: 8 }
+    }
+  },
+  {
+    id: "crest_fusion_abyss_sage",
+    name: "深淵聖賢の紋章",
+    slot: "crest",
+    sub_category: "紋章",
+    rarity: "legendary",
+    region_origin: "arcadia",
+    fusion_only: true,
+    base_price: 1250,
+    base_stats: { HP: 120, MP: 65, MATK: 42, MDEF: 42 },
+    modifiers: { heal_power_pct: [24, 36], mp_regen_flat: [4, 7], mp_cost_cut_pct: [14, 22], holy_dmg_pct: [18, 28] },
+    unique_effect: {
+      id: "fusion_abyss_sage",
+      description: "回復対象CT+14＆異常1件浄化・圧倒的な魔力循環をもたらす聖賢紋章",
+      uniqueEffects: { healTargetCtBonus: 14, healCleanseCount: 1 }
+    }
+  },
+  {
+    id: "crest_fusion_eternal_genesis",
+    name: "星環創世の紋章",
+    slot: "crest",
+    sub_category: "紋章",
+    rarity: "legendary",
+    region_origin: "aeterna",
+    fusion_only: true,
+    base_price: 1500,
+    base_stats: { HP: 150, ATK: 42, DEF: 34, MATK: 42, MDEF: 34, SPD: 28, TEC: 30, LUK: 28 },
+    modifiers: { crit_rate_pct: [10, 16], crit_dmg_pct: [24, 38], def_pen_pct: [14, 22], boss_dmg_pct: [18, 28] },
+    unique_effect: {
+      id: "fusion_eternal_genesis",
+      description: "敵の異常1種ごとに与ダメ+14%・会心時防御貫通+16%・全能の創世紋章",
+      uniqueEffects: { perStatusDmgPct: 14, critDefPenPct: 16 }
+    }
   }
 ];
 

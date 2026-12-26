@@ -46,6 +46,7 @@ import {
   TOWN_INVEST_GOLD_TIERS,
   ENHANCE_CONFIG,
   SHARD_IMPRINT_CONFIG,
+  CREST_FUSION_RECIPES,
   getCraftRecipesByRegion,
   getTownShopByRegion
 } from "../../data/town.js";
@@ -62,6 +63,9 @@ import {
   getReforgeCost,
   getShardImprintInfo,
   getCraftRecipeStatus,
+  getCatalystMaterialInfo,
+  previewCrestGachaRates,
+  getCrestFusionRecipeStatus,
   getTradeCycle,
   getTradeCycleSize,
   getMaterialMarketInfo,
@@ -88,6 +92,10 @@ import { renderEquipStatsBlock, formatEquipElementBadge } from "./partyView.js";
 let rumorOffset = 0;
 let lastTownFeedback = "";
 let activeTownSubTab = "guild"; // guild | forge | craft | market | tavern
+let activeCraftMode = "local"; // local | gacha | fusion
+let selectedGachaCrestUids = [];
+let selectedCatalystMatId = null;
+let lastAlchemyResult = null;
 let forgeSourceFilter = "equipped"; // equipped | inventory
 let selectedForgeUid = null;
 let pendingReforge = null; // { before: object, preview: object }
@@ -769,7 +777,214 @@ function renderForgeSubTab(state, region) {
  * @param {object} region
  * @returns {string}
  */
+function renderAlchemyResultCard() {
+  if (!lastAlchemyResult?.item) return "";
+  const it = lastAlchemyResult.item;
+  const rMeta = RARITY_META[it.rarity] || RARITY_META.legendary;
+  return `
+    <div class="alchemy-result-card">
+      <div class="section-header-row">
+        <div>
+          <strong class="rarity-${it.rarity}">[${rMeta.label}] ${formatEquipmentName(it)}</strong>
+          <span class="badge badge-alchemy">⚗️錬成</span>
+          ${lastAlchemyResult.isFusion ? `<span class="badge badge-master">✨融合限定</span>` : ""}
+        </div>
+        <button type="button" class="btn btn-mini" id="btn-clear-alchemy-result">閉じる</button>
+      </div>
+      ${renderEquipStatsBlock(it, true)}
+    </div>
+  `;
+}
+
+function formatCrestPreviewLine(baseDef) {
+  if (!baseDef) return "";
+  const modKeys = Object.keys(baseDef.modifiers || {})
+    .map((k) => {
+      const val = baseDef.modifiers[k];
+      const unit = k === "mp_regen_flat" ? "" : k === "assist_extra_hits" ? "回" : "%";
+      return Array.isArray(val)
+        ? `${formatModifierLabelValue(k, val[0]).replace(/\+\d+(%|回)?/, "")} +${val[0]}〜${val[1]}${unit}`
+        : formatModifierLabelValue(k, val);
+    })
+    .join(" / ");
+  return `${formatStatsLine(baseDef.base_stats)}${modKeys ? ` ｜ ${modKeys}` : ""}`;
+}
+
+function renderCrestGachaPanel(state) {
+  const ownedCrests = (state.inventory?.equipment || []).filter(
+    (it) => it.slot === "crest" && !it.locked
+  );
+  const validUidSet = new Set(ownedCrests.map((it) => it.uid));
+  selectedGachaCrestUids = selectedGachaCrestUids.filter((uid) => validUidSet.has(uid));
+
+  const tierOrder = { dungeon: 0, specialty: 1, normal: 2 };
+  const catalystCandidates = Object.entries(state.inventory?.materials || {})
+    .filter(([, count]) => count > 0)
+    .map(([matId, owned]) => ({ info: getCatalystMaterialInfo(matId), owned }))
+    .filter((x) => Boolean(x.info))
+    .sort((a, b) => {
+      const td = (tierOrder[a.info.tierKey] ?? 9) - (tierOrder[b.info.tierKey] ?? 9);
+      if (td !== 0) return td;
+      return b.owned - a.owned;
+    });
+
+  if (
+    !selectedCatalystMatId ||
+    !catalystCandidates.some((c) => c.info.materialId === selectedCatalystMatId)
+  ) {
+    selectedCatalystMatId = catalystCandidates[0]?.info.materialId || null;
+  }
+
+  const preview = previewCrestGachaRates(state, selectedGachaCrestUids, selectedCatalystMatId);
+
+  const crestGridHtml =
+    ownedCrests.length > 0
+      ? ownedCrests
+          .map((it) => {
+            const isSel = selectedGachaCrestUids.includes(it.uid);
+            const rMeta = RARITY_META[it.rarity] || RARITY_META.rare;
+            return `
+              <button type="button" class="alchemy-crest-card ${isSel ? "selected" : ""}" data-gacha-crest-uid="${it.uid}">
+                <strong class="rarity-${it.rarity}">${isSel ? "✓ " : ""}${it.name}</strong>
+                <span class="hint-text" style="margin:0;">${rMeta.label}${it.isAlchemized ? " ・⚗️錬成" : ""}</span>
+              </button>
+            `;
+          })
+          .join("")
+      : `<p class="hint-text">未装備・未保護の紋章がありません。探索やドロップで集めてください。</p>`;
+
+  const catalystOptionsHtml =
+    catalystCandidates.length > 0
+      ? catalystCandidates
+          .map(({ info, owned }) => {
+            const sel = info.materialId === selectedCatalystMatId ? "selected" : "";
+            const bonusParts = [];
+            if (info.fusionBonusPct > 0) bonusParts.push(`融合+${info.fusionBonusPct}%`);
+            if (info.guaranteeDoubleOp) bonusParts.push("OP2枠確定");
+            else if (info.doubleOpBonusPct > 0) bonusParts.push(`2枠+${info.doubleOpBonusPct}%`);
+            if (info.regionName) bonusParts.push(`${info.regionName}↑`);
+            const bonusStr = bonusParts.length > 0 ? ` / ${bonusParts.join("・")}` : "";
+            return `<option value="${info.materialId}" ${sel}>${info.name}（所持${owned} / 必要${info.requiredCount}・${info.tierLabel}${bonusStr}）</option>`;
+          })
+          .join("")
+      : `<option value="">使用できる触媒素材がありません</option>`;
+
+  return `
+    ${renderAlchemyResultCard()}
+    <section class="card">
+      <div class="section-header-row">
+        <h2>🎲 魔導クレスト練成炉（融合ガチャ）</h2>
+        <button type="button" class="btn btn-mini" id="btn-clear-gacha-crests" ${selectedGachaCrestUids.length > 0 ? "" : "disabled"}>選択解除</button>
+      </div>
+      <p class="hint-text" style="margin:2px 0 6px;">未装備・未保護の紋章 <strong>2〜3個</strong> と触媒素材で新紋章を練成。合成産は<strong>ランダムOP 1〜2枠</strong>が付与されます！</p>
+
+      <div class="alchemy-rate-strip">
+        <span class="chip ${preview.rates.fusionPct > 0 ? "chip-ok" : ""}">✨融合限定 ${preview.rates.fusionPct}%</span>
+        <span class="chip">橙 ${preview.rates.legendaryPct}%</span>
+        <span class="chip">紫 ${preview.rates.epicPct}%</span>
+        ${preview.rates.rarePct > 0 ? `<span class="chip">黄 ${preview.rates.rarePct}%</span>` : ""}
+        <span class="chip">OP2枠 ${preview.doubleOpPct}%</span>
+        ${preview.biasRegionName ? `<span class="chip">${preview.biasRegionName}系 ×2.5</span>` : ""}
+      </div>
+
+      <div style="margin:8px 0;">
+        <label class="hint-text" for="select-gacha-catalyst" style="display:block;margin-bottom:3px;">触媒素材（通常10個 / 特産8個 / 迷宮素材2個）：</label>
+        <select id="select-gacha-catalyst" class="select-input" style="width:100%;">
+          ${catalystOptionsHtml}
+        </select>
+      </div>
+
+      <div class="section-header-row" style="margin-top:8px;">
+        <span class="hint-text" style="margin:0;">素材紋章を選択（${selectedGachaCrestUids.length} / 3）</span>
+        <button type="button" class="btn btn-small btn-primary" id="btn-run-crest-gacha" ${preview.canRun ? "" : "disabled"}>⚗️ 練成する（${preview.goldCost.toLocaleString()} G）</button>
+      </div>
+      ${
+        !preview.canRun && preview.missing.length > 0
+          ? `<div class="hint-text" style="color:#ffaa99;margin:4px 0 0;">※ ${preview.missing.join(" / ")}</div>`
+          : ""
+      }
+      <div class="alchemy-crest-grid">${crestGridHtml}</div>
+    </section>
+  `;
+}
+
+function renderCrestFusionPanel(state) {
+  const cardsHtml = CREST_FUSION_RECIPES.map((recipe) => {
+    const status = getCrestFusionRecipeStatus(state, recipe);
+    const outDef = getItemById(recipe.outputCrestId);
+    const previewText = formatCrestPreviewLine(outDef);
+    const crestTags = status.crestChecks
+      .map(
+        (cc) =>
+          `<span class="chip ${cc.ok ? "chip-ok" : "chip-ng"}">✦${cc.name}${cc.ok ? " ✓" : ""}</span>`
+      )
+      .join("");
+    const matTags = (recipe.materials || [])
+      .map((mReq) => {
+        const mat = getMaterialById(mReq.materialId);
+        const owned = state.inventory?.materials?.[mReq.materialId] || 0;
+        const enough = owned >= mReq.count;
+        return `<span class="chip ${enough ? "chip-ok" : "chip-ng"}">${mat ? mat.name : mReq.materialId} ${owned}/${mReq.count}</span>`;
+      })
+      .join("");
+
+    return `
+      <div class="craft-card">
+        <div class="section-header-row">
+          <div>
+            <strong class="rarity-legendary">${recipe.name}</strong>
+            <span class="badge badge-alchemy">OP2枠確定</span>
+          </div>
+          <button type="button" class="btn btn-small btn-primary btn-run-crest-fusion" data-fusion-id="${recipe.id}" ${status.canFuse ? "" : "disabled"}>✨ 融合</button>
+        </div>
+        <p class="skill-desc">${recipe.description}</p>
+        ${previewText ? `<div class="equip-item-stats" style="margin-top:3px;">基礎性能：${previewText}</div>` : ""}
+        ${outDef?.unique_effect?.description ? `<div class="hint-text" style="margin:2px 0 0;">✦ ${outDef.unique_effect.description}</div>` : ""}
+        <div class="breakdown-chips" style="margin-top:5px;">
+          ${crestTags}
+          <span class="chip ${(state.gold || 0) >= recipe.goldCost ? "chip-ok" : "chip-ng"}">${recipe.goldCost.toLocaleString()} G</span>
+          ${matTags}
+        </div>
+      </div>
+    `;
+  }).join("");
+
+  return `
+    ${renderAlchemyResultCard()}
+    <section class="card">
+      <div class="section-header-row">
+        <h2>✨ 魔導クレスト練成炉（確定融合）</h2>
+        <span class="hint-text">全${CREST_FUSION_RECIPES.length}種</span>
+      </div>
+      <p class="hint-text" style="margin:2px 0 8px;">指定された未装備・未保護の紋章2種と大量の素材を融合し、<strong>融合限定レジェンダリー紋章（錬成OP2枠確定）</strong>を確定生成します。</p>
+      <div class="mastery-list">${cardsHtml}</div>
+    </section>
+  `;
+}
+
 function renderCraftSubTab(state, region) {
+  const modeTabsHtml = [
+    { id: "local", label: "⚒️ ご当地製作" },
+    { id: "gacha", label: "🎲 紋章ガチャ" },
+    { id: "fusion", label: "✨ 紋章融合" }
+  ]
+    .map(
+      (m) =>
+        `<button type="button" class="subtab-btn btn-craft-mode ${
+          activeCraftMode === m.id ? "active" : ""
+        }" data-craft-mode="${m.id}">${m.label}</button>`
+    )
+    .join("");
+
+  const headerTabs = `<div class="alchemy-mode-tabs">${modeTabsHtml}</div>`;
+
+  if (activeCraftMode === "gacha") {
+    return `${headerTabs}${renderCrestGachaPanel(state)}`;
+  }
+  if (activeCraftMode === "fusion") {
+    return `${headerTabs}${renderCrestFusionPanel(state)}`;
+  }
+
   const recipes = getCraftRecipesByRegion(region.id);
   const cardsHtml =
     recipes.length > 0
@@ -834,6 +1049,7 @@ function renderCraftSubTab(state, region) {
       : `<p class="hint-text">この街にはご当地レシピがありません。</p>`;
 
   return `
+    ${headerTabs}
     <section class="card">
       <div class="section-header-row">
         <h2>${region.town_name}のご当地クラフト</h2>
@@ -1212,7 +1428,73 @@ export function renderTownView(container, state, handlers = {}) {
     });
   }
 
-  // ご当地クラフト
+  // ご当地クラフト＆魔導クレスト練成炉
+  for (const btn of container.querySelectorAll(".btn-craft-mode")) {
+    btn.addEventListener("click", () => {
+      activeCraftMode = btn.dataset.craftMode;
+      lastTownFeedback = "";
+      renderTownView(container, state, handlers);
+    });
+  }
+  const clearAlchemyBtn = container.querySelector("#btn-clear-alchemy-result");
+  if (clearAlchemyBtn) {
+    clearAlchemyBtn.addEventListener("click", () => {
+      lastAlchemyResult = null;
+      renderTownView(container, state, handlers);
+    });
+  }
+  for (const btn of container.querySelectorAll(".alchemy-crest-card")) {
+    btn.addEventListener("click", () => {
+      const uid = btn.dataset.gachaCrestUid;
+      if (!uid) return;
+      if (selectedGachaCrestUids.includes(uid)) {
+        selectedGachaCrestUids = selectedGachaCrestUids.filter((u) => u !== uid);
+      } else if (selectedGachaCrestUids.length < 3) {
+        selectedGachaCrestUids.push(uid);
+      }
+      renderTownView(container, state, handlers);
+    });
+  }
+  const clearGachaCrestsBtn = container.querySelector("#btn-clear-gacha-crests");
+  if (clearGachaCrestsBtn) {
+    clearGachaCrestsBtn.addEventListener("click", () => {
+      selectedGachaCrestUids = [];
+      renderTownView(container, state, handlers);
+    });
+  }
+  const catalystSelect = container.querySelector("#select-gacha-catalyst");
+  if (catalystSelect) {
+    catalystSelect.addEventListener("change", () => {
+      selectedCatalystMatId = catalystSelect.value || null;
+      renderTownView(container, state, handlers);
+    });
+  }
+  const runGachaBtn = container.querySelector("#btn-run-crest-gacha");
+  if (runGachaBtn) {
+    runGachaBtn.addEventListener("click", () => {
+      if (handlers.onCrestGacha) {
+        const res = handlers.onCrestGacha(selectedGachaCrestUids, selectedCatalystMatId);
+        lastTownFeedback = res?.message || "";
+        if (res?.ok && res.item) {
+          selectedGachaCrestUids = [];
+          lastAlchemyResult = { item: res.item, isFusion: Boolean(res.isFusion) };
+        }
+        renderTownView(container, state, handlers);
+      }
+    });
+  }
+  for (const btn of container.querySelectorAll(".btn-run-crest-fusion")) {
+    btn.addEventListener("click", () => {
+      if (handlers.onCrestFusion) {
+        const res = handlers.onCrestFusion(btn.dataset.fusionId);
+        lastTownFeedback = res?.message || "";
+        if (res?.ok && res.item) {
+          lastAlchemyResult = { item: res.item, isFusion: true };
+        }
+        renderTownView(container, state, handlers);
+      }
+    });
+  }
   for (const btn of container.querySelectorAll(".btn-craft-recipe")) {
     btn.addEventListener("click", () => {
       if (handlers.onCraft) {

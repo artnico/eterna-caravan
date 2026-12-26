@@ -144,8 +144,8 @@ export const CRAFT_RECIPES = [
     rarity: "rare",
     goldCost: 140,
     materials: [
-      { materialId: "mat_slime_gel", count: 3 },
-      { materialId: "mat_ancient_shard", count: 2 }
+      { materialId: "mat_slime_gel", count: 5 },
+      { materialId: "mat_ancient_shard", count: 4 }
     ]
   },
   {
@@ -159,8 +159,8 @@ export const CRAFT_RECIPES = [
     rarity: "rare",
     goldCost: 220,
     materials: [
-      { materialId: "mat_wind_feather", count: 3 },
-      { materialId: "mat_ancient_shard", count: 2 }
+      { materialId: "mat_wind_feather", count: 5 },
+      { materialId: "mat_ancient_shard", count: 4 }
     ]
   },
   {
@@ -174,8 +174,8 @@ export const CRAFT_RECIPES = [
     rarity: "rare",
     goldCost: 420,
     materials: [
-      { materialId: "mat_wind_feather", count: 5 },
-      { materialId: "mat_ancient_shard", count: 4 }
+      { materialId: "mat_wind_feather", count: 9 },
+      { materialId: "mat_ancient_shard", count: 7 }
     ]
   },
 
@@ -191,8 +191,8 @@ export const CRAFT_RECIPES = [
     rarity: "rare",
     goldCost: 340,
     materials: [
-      { materialId: "mat_beluga_scale", count: 3 },
-      { materialId: "mat_beluga_pearl", count: 2 }
+      { materialId: "mat_beluga_scale", count: 5 },
+      { materialId: "mat_beluga_pearl", count: 4 }
     ]
   },
   {
@@ -206,8 +206,8 @@ export const CRAFT_RECIPES = [
     rarity: "epic",
     goldCost: 560,
     materials: [
-      { materialId: "mat_beluga_pearl", count: 4 },
-      { materialId: "mat_wind_feather", count: 3 }
+      { materialId: "mat_beluga_pearl", count: 7 },
+      { materialId: "mat_wind_feather", count: 5 }
     ]
   },
   {
@@ -221,8 +221,8 @@ export const CRAFT_RECIPES = [
     rarity: "rare",
     goldCost: 680,
     materials: [
-      { materialId: "mat_beluga_scale", count: 5 },
-      { materialId: "mat_beluga_pearl", count: 4 }
+      { materialId: "mat_beluga_scale", count: 9 },
+      { materialId: "mat_beluga_pearl", count: 7 }
     ]
   },
 
@@ -238,8 +238,8 @@ export const CRAFT_RECIPES = [
     rarity: "rare",
     goldCost: 620,
     materials: [
-      { materialId: "mat_precision_gear", count: 3 },
-      { materialId: "mat_steam_core", count: 2 }
+      { materialId: "mat_precision_gear", count: 5 },
+      { materialId: "mat_steam_core", count: 4 }
     ]
   },
   {
@@ -253,8 +253,8 @@ export const CRAFT_RECIPES = [
     rarity: "epic",
     goldCost: 920,
     materials: [
-      { materialId: "mat_precision_gear", count: 4 },
-      { materialId: "mat_steam_core", count: 3 }
+      { materialId: "mat_precision_gear", count: 7 },
+      { materialId: "mat_steam_core", count: 5 }
     ]
   },
   {
@@ -268,8 +268,8 @@ export const CRAFT_RECIPES = [
     rarity: "epic",
     goldCost: 1400,
     materials: [
-      { materialId: "mat_precision_gear", count: 5 },
-      { materialId: "mat_steam_core", count: 5 }
+      { materialId: "mat_precision_gear", count: 9 },
+      { materialId: "mat_steam_core", count: 9 }
     ]
   },
 
@@ -285,8 +285,8 @@ export const CRAFT_RECIPES = [
     rarity: "epic",
     goldCost: 1100,
     materials: [
-      { materialId: "mat_sun_amber", count: 3 },
-      { materialId: "mat_desert_spice", count: 2 }
+      { materialId: "mat_sun_amber", count: 5 },
+      { materialId: "mat_desert_spice", count: 4 }
     ]
   },
   {
@@ -300,8 +300,8 @@ export const CRAFT_RECIPES = [
     rarity: "epic",
     goldCost: 1350,
     materials: [
-      { materialId: "mat_desert_spice", count: 4 },
-      { materialId: "mat_sun_amber", count: 3 }
+      { materialId: "mat_desert_spice", count: 7 },
+      { materialId: "mat_sun_amber", count: 5 }
     ]
   },
   {
@@ -315,8 +315,8 @@ export const CRAFT_RECIPES = [
     rarity: "legendary",
     goldCost: 2200,
     materials: [
-      { materialId: "mat_sun_amber", count: 5 },
-      { materialId: "mat_desert_spice", count: 4 }
+      { materialId: "mat_sun_amber", count: 9 },
+      { materialId: "mat_desert_spice", count: 7 }
     ]
   },
 
@@ -332,8 +332,8 @@ export const CRAFT_RECIPES = [
     rarity: "epic",
     goldCost: 1650,
     materials: [
-      { materialId: "mat_dragon_scale", count: 4 },
-      { materialId: "mat_eternal_ice", count: 2 }
+      { materialId: "mat_dragon_scale", count: 7 },
+      { materialId: "mat_eternal_ice", count: 4 }
     ]
   },
   {
@@ -347,8 +347,8 @@ export const CRAFT_RECIPES = [
     rarity: "epic",
     goldCost: 1950,
     materials: [
-      { materialId: "mat_eternal_ice", count: 4 },
-      { materialId: "mat_dragon_scale", count: 3 }
+      { materialId: "mat_eternal_ice", count: 7 },
+      { materialId: "mat_dragon_scale", count: 5 }
     ]
   },
   {
@@ -362,8 +362,8 @@ export const CRAFT_RECIPES = [
     rarity: "epic",
     goldCost: 2400,
     materials: [
-      { materialId: "mat_eternal_ice", count: 5 },
-      { materialId: "mat_dragon_scale", count: 5 }
+      { materialId: "mat_eternal_ice", count: 9 },
+      { materialId: "mat_dragon_scale", count: 9 }
     ]
   },
   {
@@ -379,9 +379,9 @@ export const CRAFT_RECIPES = [
     },
     goldCost: 2800,
     materials: [
-      { materialId: "mat_eternal_ice", count: 3 },
-      { materialId: "mat_precision_gear", count: 3 },
-      { materialId: "mat_steam_core", count: 2 }
+      { materialId: "mat_eternal_ice", count: 5 },
+      { materialId: "mat_precision_gear", count: 5 },
+      { materialId: "mat_steam_core", count: 4 }
     ]
   },
   {
@@ -395,8 +395,8 @@ export const CRAFT_RECIPES = [
     quantity: 1,
     goldCost: 900,
     materials: [
-      { materialId: "mat_eternal_ice", count: 2 },
-      { materialId: "mat_steam_core", count: 2 }
+      { materialId: "mat_eternal_ice", count: 4 },
+      { materialId: "mat_steam_core", count: 4 }
     ]
   },
 
@@ -412,8 +412,8 @@ export const CRAFT_RECIPES = [
     rarity: "legendary",
     goldCost: 3400,
     materials: [
-      { materialId: "mat_astral_crystal", count: 4 },
-      { materialId: "mat_sun_amber", count: 3 }
+      { materialId: "mat_astral_crystal", count: 7 },
+      { materialId: "mat_sun_amber", count: 5 }
     ]
   },
   {
@@ -427,8 +427,8 @@ export const CRAFT_RECIPES = [
     rarity: "legendary",
     goldCost: 3800,
     materials: [
-      { materialId: "mat_astral_crystal", count: 5 },
-      { materialId: "mat_dragon_scale", count: 4 }
+      { materialId: "mat_astral_crystal", count: 9 },
+      { materialId: "mat_dragon_scale", count: 7 }
     ]
   },
   {
@@ -442,9 +442,9 @@ export const CRAFT_RECIPES = [
     rarity: "legendary",
     goldCost: 4200,
     materials: [
-      { materialId: "mat_astral_crystal", count: 6 },
-      { materialId: "mat_dragon_scale", count: 4 },
-      { materialId: "mat_steam_core", count: 3 }
+      { materialId: "mat_astral_crystal", count: 10 },
+      { materialId: "mat_dragon_scale", count: 7 },
+      { materialId: "mat_steam_core", count: 5 }
     ]
   },
 
@@ -461,7 +461,7 @@ export const CRAFT_RECIPES = [
     goldCost: 320,
     materials: [
       { materialId: "mat_dg_arcadia_mithril", count: 2 },
-      { materialId: "mat_ancient_shard", count: 2 }
+      { materialId: "mat_ancient_shard", count: 4 }
     ]
   },
   {
@@ -476,7 +476,7 @@ export const CRAFT_RECIPES = [
     goldCost: 620,
     materials: [
       { materialId: "mat_dg_beluga_coral", count: 2 },
-      { materialId: "mat_beluga_pearl", count: 2 }
+      { materialId: "mat_beluga_pearl", count: 4 }
     ]
   },
   {
@@ -491,7 +491,7 @@ export const CRAFT_RECIPES = [
     goldCost: 700,
     materials: [
       { materialId: "mat_dg_gearheim_alloy", count: 1 },
-      { materialId: "mat_steam_core", count: 2 }
+      { materialId: "mat_steam_core", count: 4 }
     ]
   },
   {
@@ -506,7 +506,7 @@ export const CRAFT_RECIPES = [
     goldCost: 1500,
     materials: [
       { materialId: "mat_dg_zahar_gold_sand", count: 2 },
-      { materialId: "mat_sun_amber", count: 2 }
+      { materialId: "mat_sun_amber", count: 4 }
     ]
   },
   {
@@ -521,7 +521,7 @@ export const CRAFT_RECIPES = [
     goldCost: 2200,
     materials: [
       { materialId: "mat_dg_nornheim_heart", count: 2 },
-      { materialId: "mat_dragon_scale", count: 2 }
+      { materialId: "mat_dragon_scale", count: 4 }
     ]
   },
   {
@@ -536,7 +536,7 @@ export const CRAFT_RECIPES = [
     goldCost: 1800,
     materials: [
       { materialId: "mat_dg_aeterna_ether", count: 1 },
-      { materialId: "mat_astral_crystal", count: 2 }
+      { materialId: "mat_astral_crystal", count: 4 }
     ]
   }
 ];
@@ -1020,4 +1020,148 @@ export function getTownShopByRegion(regionId) {
  */
 export function getTownShopItemById(shopItemId) {
   return TOWN_SHOP_STOCK.find((item) => item.id === shopItemId);
+}
+
+/**
+ * 魔導クレスト練成炉（融合ガチャ）の設定
+ */
+export const CREST_GACHA_CONFIG = {
+  goldCostByCrestCount: { 2: 600, 3: 1200 },
+  regionBiasMult: 2.5,
+  aeternaFusionBonusPct: 6,
+  maxFusionPct: 85,
+  catalystTiers: {
+    normal: {
+      label: "通常素材",
+      requiredCount: 10,
+      fusionBonusPct: 0,
+      doubleOpBonusPct: 0,
+      guaranteeDoubleOp: false
+    },
+    specialty: {
+      label: "特産品",
+      requiredCount: 8,
+      fusionBonusPct: 6,
+      doubleOpBonusPct: 15,
+      guaranteeDoubleOp: false
+    },
+    dungeon: {
+      label: "迷宮限定素材",
+      requiredCount: 2,
+      fusionBonusPct: 14,
+      doubleOpBonusPct: 100,
+      guaranteeDoubleOp: true
+    }
+  }
+};
+
+/**
+ * 魔導クレスト練成炉：確定融合レシピ（全8種・ランダムOP2枠確定）
+ */
+export const CREST_FUSION_RECIPES = [
+  {
+    id: "fusion_crimson_frost",
+    name: "紅氷双極の紋章",
+    description: "炎上と凍結の双極を宿す融合紋章（錬成OP2枠確定）。",
+    requiredCrestIds: ["crest_mirage_flame", "crest_frost_dragon"],
+    outputCrestId: "crest_fusion_crimson_frost",
+    goldCost: 3000,
+    materials: [
+      { materialId: "mat_sun_amber", count: 14 },
+      { materialId: "mat_eternal_ice", count: 14 }
+    ]
+  },
+  {
+    id: "fusion_tempest_storm",
+    name: "雷嵐鳴動の紋章",
+    description: "雷と風を融合し確定会心4連撃を宿す高速紋章（錬成OP2枠確定）。",
+    requiredCrestIds: ["crest_thunder_emperor", "crest_green_wind"],
+    outputCrestId: "crest_fusion_tempest_storm",
+    goldCost: 2800,
+    materials: [
+      { materialId: "mat_steam_core", count: 14 },
+      { materialId: "mat_wind_feather", count: 16 }
+    ]
+  },
+  {
+    id: "fusion_star_concert",
+    name: "星環攻防の紋章",
+    description: "物理援護追撃と援護反撃を同時に解放する至高の連撃紋章（錬成OP2枠確定）。",
+    requiredCrestIds: ["crest_concert_star", "crest_dual_aegis"],
+    outputCrestId: "crest_fusion_star_concert",
+    goldCost: 3600,
+    materials: [
+      { materialId: "mat_astral_crystal", count: 14 },
+      { materialId: "mat_dragon_scale", count: 14 }
+    ]
+  },
+  {
+    id: "fusion_iron_bastion",
+    name: "絶対要塞の紋章",
+    description: "かばう・棘反射・不屈を併せ持つ絶対防御紋章（錬成OP2枠確定）。",
+    requiredCrestIds: ["crest_thorn_bastion", "crest_ancient_knight"],
+    outputCrestId: "crest_fusion_iron_bastion",
+    goldCost: 3200,
+    materials: [
+      { materialId: "mat_precision_gear", count: 14 },
+      { materialId: "mat_ancient_shard", count: 16 }
+    ]
+  },
+  {
+    id: "fusion_blood_eclipse",
+    name: "紅月蝕の紋章",
+    description: "吸血上限大幅突破・背水与ダメ・全体吸血奥義を宿す闇紋章（錬成OP2枠確定）。",
+    requiredCrestIds: ["crest_cursed_king", "crest_void_star"],
+    outputCrestId: "crest_fusion_blood_eclipse",
+    goldCost: 3500,
+    materials: [
+      { materialId: "mat_sun_amber", count: 14 },
+      { materialId: "mat_astral_crystal", count: 14 }
+    ]
+  },
+  {
+    id: "fusion_golden_caravan",
+    name: "黄金キャラバンの紋章",
+    description: "PT全員EXP+8%と最高峰トレハン補正を宿す財宝紋章（錬成OP2枠確定）。",
+    requiredCrestIds: ["crest_beluga_storm", "craft_dg_sand_crest"],
+    outputCrestId: "crest_fusion_golden_caravan",
+    goldCost: 3200,
+    materials: [
+      { materialId: "mat_beluga_pearl", count: 14 },
+      { materialId: "mat_desert_spice", count: 14 }
+    ]
+  },
+  {
+    id: "fusion_abyss_sage",
+    name: "深淵聖賢の紋章",
+    description: "圧倒的なMP循環と回復対象CT加速＆浄化をもたらす聖賢紋章（錬成OP2枠確定）。",
+    requiredCrestIds: ["crest_aqua_drop", "crest_astral_ring"],
+    outputCrestId: "crest_fusion_abyss_sage",
+    goldCost: 3000,
+    materials: [
+      { materialId: "mat_beluga_scale", count: 16 },
+      { materialId: "mat_astral_crystal", count: 14 }
+    ]
+  },
+  {
+    id: "fusion_eternal_genesis",
+    name: "星環創世の紋章",
+    description: "全ステ＆異常比例特効＆会心貫通を極める全能の創世紋章（錬成OP2枠確定）。",
+    requiredCrestIds: ["crest_sea_dragon", "crest_sun_king"],
+    outputCrestId: "crest_fusion_eternal_genesis",
+    goldCost: 4200,
+    materials: [
+      { materialId: "mat_dragon_scale", count: 16 },
+      { materialId: "mat_astral_crystal", count: 16 }
+    ]
+  }
+];
+
+/**
+ * 融合レシピIDから確定融合レシピを取得する
+ * @param {string} recipeId
+ * @returns {object|undefined}
+ */
+export function getCrestFusionRecipeById(recipeId) {
+  return CREST_FUSION_RECIPES.find((r) => r.id === recipeId);
 }

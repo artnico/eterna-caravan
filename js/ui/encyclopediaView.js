@@ -376,7 +376,9 @@ function renderItemsTab(state) {
               .join(" / ")}</div>`
           : activeItemSub === "craft"
             ? `<div class="hint-text" style="margin:3px 0 0;">入手先：ご当地クラフト限定</div>`
-            : `<div class="hint-text" style="margin:3px 0 0;">入手先：レジェンダリー排出・各地ボス/隠し宝箱など</div>`;
+            : item.fusion_only
+              ? `<div class="hint-text" style="margin:3px 0 0;">入手先：魔導クレスト練成炉（融合ガチャ／確定融合）</div>`
+              : `<div class="hint-text" style="margin:3px 0 0;">入手先：レジェンダリー排出・各地ボス/隠し宝箱など</div>`;
 
       return `
         <div class="enc-monster-card ${got ? "" : "enc-locked"}">
@@ -385,6 +387,7 @@ function renderItemsTab(state) {
               got ? `✓ ${item.name}` : "🔒 ？？？"
             }</strong>
             <span class="collapsible-header-meta">
+              ${item.fusion_only ? `<span class="badge badge-alchemy">⚗️融合限定</span>` : ""}
               ${got && skill ? `<span class="badge badge-eq-skill">⚡${skill.name}</span>` : ""}
               <span class="badge badge-subtle">${got ? (item.sub_category || rMeta.label) : "未取得"}</span>
             </span>

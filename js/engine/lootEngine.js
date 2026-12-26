@@ -206,21 +206,22 @@ export function createEquipmentInstance(baseId, options = {}) {
         modifiers: sMods
       };
     }
+  }
 
-    // エピックは1〜2枠、レジェンダリーは2〜3枠の追加ランダムOPを付与
-    const extraOpCount =
-      options.extraOpCount ??
+  // エピックは1〜2枠、レジェンダリーは2〜3枠の追加ランダムOPを付与（クレストは錬成炉で明示指定時のみ付与）
+  const extraOpCount = isCrest
+    ? Math.max(0, Number(options.extraOpCount) || 0)
+    : options.extraOpCount ??
       (options.extraBonus ? (rarity === "legendary" ? randInt(2, 3) : randInt(1, 2)) : 0);
-    for (let i = 0; i < extraOpCount; i++) {
-      const pick = pickWeightedExtraOp();
-      if (!pick) continue;
-      const val = rollRangeOrVariance(pick.range, noVariance);
-      extraOps.push({ type: pick.type, key: pick.key, value: val });
-      if (pick.type === "stat") {
-        stats[pick.key] = (stats[pick.key] || 0) + val;
-      } else {
-        modifiers[pick.key] = (modifiers[pick.key] || 0) + val;
-      }
+  for (let i = 0; i < extraOpCount; i++) {
+    const pick = pickWeightedExtraOp();
+    if (!pick) continue;
+    const val = rollRangeOrVariance(pick.range, noVariance);
+    extraOps.push({ type: pick.type, key: pick.key, value: val });
+    if (pick.type === "stat") {
+      stats[pick.key] = (stats[pick.key] || 0) + val;
+    } else {
+      modifiers[pick.key] = (modifiers[pick.key] || 0) + val;
     }
   }
 
@@ -256,6 +257,7 @@ export function createEquipmentInstance(baseId, options = {}) {
     modifiers,
     tags: [...(base.tags || [])],
     isUniqueDrop: Boolean(base.unique_drop || options.isUniqueDrop),
+    isAlchemized: Boolean(options.isAlchemized),
     grant_skill_id: base.grant_skill_id || null,
     unique_effect: base.unique_effect || null,
     sellPrice
@@ -354,7 +356,7 @@ export function rollEquipmentDrop(regionId, enemyLevel, options = 0) {
 
   // レジェンダリー（25%）またはレア/エピック（8%）でクレストを抽選（残り75%は武器・防具を排出）
   const regionCrests = CRESTS.filter(
-    (c) => !c.craft_only && (!c.region_origin || c.region_origin === regionId)
+    (c) => !c.craft_only && !c.fusion_only && (!c.region_origin || c.region_origin === regionId)
   );
   if (
     !slotFilter &&
@@ -477,9 +479,9 @@ export function processBattleLoot(state, defeatedEnemies, spot, partyBonus) {
   let droppedCount = 0;
 
   for (const enemy of defeatedEnemies) {
-    // 1. 素材ドロップ判定
+    // 1. 素材ドロップ判定（過剰蓄積を抑えるため基礎率×0.65＋レア素材率×0.35・上限65%）
     for (const matDrop of enemy.material_drops || []) {
-      const chance = Math.min(0.95, matDrop.chance * dropRateMult + rareMatBonus);
+      const chance = Math.min(0.65, matDrop.chance * 0.65 * dropRateMult + rareMatBonus * 0.35);
       if (Math.random() < chance) {
         const matDef = getMaterialById(matDrop.material_id);
         state.inventory.materials[matDrop.material_id] =

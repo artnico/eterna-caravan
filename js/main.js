@@ -49,6 +49,8 @@ import {
   applyReforgePreview,
   imprintAffixShard,
   craftRecipe,
+  executeCrestGacha,
+  executeCrestFusion,
   sellMaterialAtMarket,
   buyTownShopItem,
   investTownGold,
@@ -437,6 +439,16 @@ const townHandlers = {
   },
   onCraft: (recipeId) => {
     const res = craftRecipe(state, recipeId);
+    renderCurrentTab(battleEngine.getSnapshot());
+    return res;
+  },
+  onCrestGacha: (crestUids, catalystMaterialId) => {
+    const res = executeCrestGacha(state, crestUids, catalystMaterialId);
+    renderCurrentTab(battleEngine.getSnapshot());
+    return res;
+  },
+  onCrestFusion: (recipeId) => {
+    const res = executeCrestFusion(state, recipeId);
     renderCurrentTab(battleEngine.getSnapshot());
     return res;
   },

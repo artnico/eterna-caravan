@@ -6,6 +6,7 @@
 import { REGIONS, getRegionById } from "../../data/regions.js";
 import {
   AFFIXES,
+  CRESTS,
   EXTRA_OP_POOL,
   RARITY_META,
   NON_ELEMENTAL_WEAPON_CONFIG,
@@ -23,7 +24,10 @@ import {
   ENHANCE_CONFIG,
   REFORGE_CONFIG,
   SHARD_IMPRINT_CONFIG,
+  CREST_GACHA_CONFIG,
+  CREST_FUSION_RECIPES,
   getCraftRecipeById,
+  getCrestFusionRecipeById,
   getTownShopItemById
 } from "../../data/town.js";
 import {
@@ -1449,4 +1453,366 @@ export function donateMaterialToTown(state, regionId, materialId, quantity = 1) 
   appendBattleLog(state, msg, "system");
   saveState(state);
   return { ok: true, message: msg, gainedContrib: gained };
+}
+
+/**
+ * 魔導クレスト練成炉の触媒素材ボーナス情報を返す
+ * @param {string} materialId
+ * @returns {object|null}
+ */
+export function getCatalystMaterialInfo(materialId) {
+  const matDef = getMaterialById(materialId);
+  if (!matDef || matDef.is_protect_item || materialId === "mat_protect_stone") {
+    return null;
+  }
+  const tierKey = matDef.is_dungeon_exclusive
+    ? "dungeon"
+    : matDef.is_specialty
+      ? "specialty"
+      : "normal";
+  const tierCfg = CREST_GACHA_CONFIG.catalystTiers[tierKey];
+  const aeternaBonus =
+    matDef.origin_region === "aeterna" ? CREST_GACHA_CONFIG.aeternaFusionBonusPct || 0 : 0;
+  return {
+    materialId,
+    name: matDef.name,
+    tierKey,
+    tierLabel: tierCfg.label,
+    requiredCount: tierCfg.requiredCount,
+    fusionBonusPct: tierCfg.fusionBonusPct + aeternaBonus,
+    doubleOpBonusPct: tierCfg.doubleOpBonusPct,
+    guaranteeDoubleOp: Boolean(tierCfg.guaranteeDoubleOp),
+    regionId: matDef.origin_region || null,
+    regionName: getRegionById(matDef.origin_region)?.name || null
+  };
+}
+
+/**
+ * 融合ガチャの予想確率・コスト・可否を算出する
+ * @param {object} state
+ * @param {Array<string>} crestUids
+ * @param {string} catalystMaterialId
+ * @returns {object}
+ */
+export function previewCrestGachaRates(state, crestUids, catalystMaterialId) {
+  const uniqueUids = Array.from(new Set(Array.isArray(crestUids) ? crestUids : [])).filter(Boolean);
+  const invEquip = state.inventory?.equipment || [];
+  const selectedCrests = uniqueUids
+    .map((uid) => invEquip.find((it) => it.uid === uid && it.slot === "crest" && !it.locked))
+    .filter(Boolean);
+
+  const count = selectedCrests.length;
+  const validCount = count === 2 || count === 3;
+  const goldCost = CREST_GACHA_CONFIG.goldCostByCrestCount[validCount ? count : 2] || 600;
+  const catalystInfo = getCatalystMaterialInfo(catalystMaterialId);
+  const catalystOwned = catalystInfo
+    ? state.inventory?.materials?.[catalystInfo.materialId] || 0
+    : 0;
+
+  const missing = [];
+  if (count < 2) missing.push("未装備・未ロックの紋章を2〜3個選択");
+  if (count > 3) missing.push("選択できる紋章は最大3個");
+  if (uniqueUids.length !== count && uniqueUids.length > 0) {
+    missing.push("無効または保護中の紋章が含まれています");
+  }
+  if ((state.gold || 0) < goldCost) {
+    missing.push(`ゴールド不足（必要${goldCost.toLocaleString()}G）`);
+  }
+  if (!catalystInfo) {
+    missing.push("触媒素材を選択");
+  } else if (catalystOwned < catalystInfo.requiredCount) {
+    missing.push(`${catalystInfo.name}×${catalystInfo.requiredCount - catalystOwned}不足`);
+  }
+
+  const scoreMap = { common: 1, magic: 1, rare: 2, epic: 3, legendary: 4 };
+  const scoreSum = selectedCrests.reduce((acc, c) => acc + (scoreMap[c.rarity] || 1), 0);
+
+  let rarePct = 0;
+  let epicPct = 0;
+  let legendaryPct = 0;
+  let fusionPct = 0;
+
+  if (count === 3) {
+    if (scoreSum <= 5) {
+      epicPct = 65;
+      legendaryPct = 30;
+      fusionPct = 5;
+    } else if (scoreSum <= 8) {
+      epicPct = 35;
+      legendaryPct = 50;
+      fusionPct = 15;
+    } else if (scoreSum <= 10) {
+      legendaryPct = 75;
+      fusionPct = 25;
+    } else if (scoreSum === 11) {
+      legendaryPct = 58;
+      fusionPct = 42;
+    } else {
+      legendaryPct = 42;
+      fusionPct = 58;
+    }
+  } else {
+    if (scoreSum <= 3) {
+      rarePct = 50;
+      epicPct = 40;
+      legendaryPct = 10;
+      fusionPct = 0;
+    } else if (scoreSum <= 5) {
+      rarePct = 15;
+      epicPct = 55;
+      legendaryPct = 25;
+      fusionPct = 5;
+    } else if (scoreSum <= 7) {
+      epicPct = 30;
+      legendaryPct = 55;
+      fusionPct = 15;
+    } else {
+      legendaryPct = 72;
+      fusionPct = 28;
+    }
+  }
+
+  if (catalystInfo && catalystInfo.fusionBonusPct > 0) {
+    let add = Math.min(
+      catalystInfo.fusionBonusPct,
+      Math.max(0, (CREST_GACHA_CONFIG.maxFusionPct || 85) - fusionPct)
+    );
+    fusionPct += add;
+    for (const [k, setter] of [
+      ["rare", (v) => (rarePct -= v)],
+      ["epic", (v) => (epicPct -= v)],
+      ["legendary", (v) => (legendaryPct -= v)]
+    ]) {
+      if (add <= 0) break;
+      const cur = k === "rare" ? rarePct : k === "epic" ? epicPct : legendaryPct;
+      const take = Math.min(cur, add);
+      setter(take);
+      add -= take;
+    }
+  }
+
+  const baseDoubleOp = count === 3 ? 45 : 20;
+  const highScoreBonus = scoreSum >= 8 ? 15 : 0;
+  const doubleOpPct = catalystInfo?.guaranteeDoubleOp
+    ? 100
+    : Math.min(100, baseDoubleOp + highScoreBonus + (catalystInfo?.doubleOpBonusPct || 0));
+
+  return {
+    canRun: validCount && uniqueUids.length === count && missing.length === 0,
+    missing,
+    selectedCount: count,
+    scoreSum,
+    goldCost,
+    catalystInfo,
+    catalystRequired: catalystInfo?.requiredCount || 0,
+    catalystOwned,
+    rates: { rarePct, epicPct, legendaryPct, fusionPct },
+    doubleOpPct,
+    biasRegionName: catalystInfo?.regionName || null
+  };
+}
+
+/**
+ * 魔導クレスト練成炉：融合ガチャを実行する
+ * @param {object} state
+ * @param {Array<string>} crestUids
+ * @param {string} catalystMaterialId
+ * @returns {{ ok: boolean, message: string, item?: object, isFusion?: boolean }}
+ */
+export function executeCrestGacha(state, crestUids, catalystMaterialId) {
+  const uniqueUids = Array.from(new Set(Array.isArray(crestUids) ? crestUids : [])).filter(Boolean);
+  const preview = previewCrestGachaRates(state, uniqueUids, catalystMaterialId);
+  if (!preview.canRun || !preview.catalystInfo) {
+    return {
+      ok: false,
+      message: `練成条件を満たしていません（${preview.missing.join(" / ")}）。`
+    };
+  }
+
+  const invEquip = state.inventory.equipment;
+  const removeSet = new Set(uniqueUids);
+  for (const uid of uniqueUids) {
+    const found = invEquip.find((it) => it.uid === uid);
+    if (!found || found.slot !== "crest" || found.locked) {
+      return { ok: false, message: "保護中または無効な紋章が含まれています。" };
+    }
+  }
+
+  // 消費実行
+  state.gold -= preview.goldCost;
+  state.inventory.materials[catalystMaterialId] = Math.max(
+    0,
+    (state.inventory.materials[catalystMaterialId] || 0) - preview.catalystRequired
+  );
+  state.inventory.equipment = invEquip.filter((it) => !removeSet.has(it.uid));
+
+  // レアリティカテゴリ抽選
+  const roll = Math.random() * 100;
+  let pickedBucket = "rare";
+  const { fusionPct, legendaryPct, epicPct } = preview.rates;
+  if (roll < fusionPct) {
+    pickedBucket = "fusion";
+  } else if (roll < fusionPct + legendaryPct) {
+    pickedBucket = "legendary";
+  } else if (roll < fusionPct + legendaryPct + epicPct) {
+    pickedBucket = "epic";
+  }
+
+  const normalCrests = CRESTS.filter((c) => !c.craft_only && !c.fusion_only);
+  let pool = [];
+  if (pickedBucket === "fusion") {
+    pool = CRESTS.filter((c) => c.fusion_only);
+  } else if (pickedBucket === "legendary") {
+    pool = normalCrests.filter((c) => c.rarity === "legendary");
+  } else if (pickedBucket === "epic") {
+    pool = normalCrests.filter((c) => c.rarity === "epic");
+  } else {
+    pool = normalCrests.filter((c) => c.rarity === "rare" || c.rarity === "magic");
+  }
+  if (pool.length === 0) pool = normalCrests;
+
+  const biasRegionId = preview.catalystInfo.regionId;
+  const biasMult = CREST_GACHA_CONFIG.regionBiasMult || 2.5;
+  const weighted = pool.map((c) => ({
+    crest: c,
+    weight: biasRegionId && c.region_origin === biasRegionId ? biasMult : 1.0
+  }));
+  const totalWeight = weighted.reduce((acc, w) => acc + w.weight, 0);
+  let wRoll = Math.random() * totalWeight;
+  let picked = weighted[weighted.length - 1].crest;
+  for (const w of weighted) {
+    wRoll -= w.weight;
+    if (wRoll <= 0) {
+      picked = w.crest;
+      break;
+    }
+  }
+
+  const extraOpCount = Math.random() * 100 < preview.doubleOpPct ? 2 : 1;
+  const created = createEquipmentInstance(picked.id, {
+    rarity: picked.rarity,
+    extraOpCount,
+    isAlchemized: true
+  });
+  if (!created) {
+    return { ok: false, message: "紋章の生成に失敗しました。" };
+  }
+
+  state.inventory.equipment.push(created);
+  recordItemDiscovered(state, created.baseId);
+  recordStatIncrement(state, "totalCrafts", 1);
+  for (const char of state.party || []) {
+    processActionTags(state, char, ["adventure:craft"], 1);
+  }
+  const fusionTag = picked.fusion_only ? "✨融合限定！" : "";
+  const msg = `⚗️【紋章ガチャ】${fusionTag}『${created.name}』（錬成OP×${extraOpCount}）を生み出した！`;
+  appendBattleLog(state, msg, "loot");
+  saveState(state);
+  return { ok: true, message: msg, item: created, isFusion: Boolean(picked.fusion_only) };
+}
+
+/**
+ * 確定融合レシピの達成状況と使用UID候補を返す
+ * @param {object} state
+ * @param {object} recipe
+ * @returns {object}
+ */
+export function getCrestFusionRecipeStatus(state, recipe) {
+  if (!recipe) {
+    return { canFuse: false, missing: ["レシピ不明"], matchedUids: [], crestChecks: [] };
+  }
+  const invEquip = state.inventory?.equipment || [];
+  const usedUids = new Set();
+  const matchedUids = [];
+  const crestChecks = [];
+  const missing = [];
+
+  for (const reqId of recipe.requiredCrestIds || []) {
+    const def = getItemById(reqId);
+    const match = invEquip.find(
+      (it) => it.slot === "crest" && !it.locked && it.baseId === reqId && !usedUids.has(it.uid)
+    );
+    if (match) {
+      usedUids.add(match.uid);
+      matchedUids.push(match.uid);
+      crestChecks.push({ id: reqId, name: def?.name || reqId, ok: true });
+    } else {
+      crestChecks.push({ id: reqId, name: def?.name || reqId, ok: false });
+      missing.push(`${def ? def.name : reqId}（未装備・未保護）`);
+    }
+  }
+
+  if ((state.gold || 0) < (recipe.goldCost || 0)) {
+    missing.push(`${(recipe.goldCost - (state.gold || 0)).toLocaleString()} G`);
+  }
+  for (const matReq of recipe.materials || []) {
+    const owned = state.inventory?.materials?.[matReq.materialId] || 0;
+    if (owned < matReq.count) {
+      const mat = getMaterialById(matReq.materialId);
+      missing.push(`${mat ? mat.name : matReq.materialId}×${matReq.count - owned}`);
+    }
+  }
+
+  return {
+    canFuse: missing.length === 0 && matchedUids.length === (recipe.requiredCrestIds || []).length,
+    missing,
+    matchedUids,
+    crestChecks
+  };
+}
+
+/**
+ * 魔導クレスト練成炉：確定融合レシピを実行する（錬成OP2枠確定）
+ * @param {object} state
+ * @param {string} recipeId
+ * @returns {{ ok: boolean, message: string, item?: object }}
+ */
+export function executeCrestFusion(state, recipeId) {
+  const recipe = getCrestFusionRecipeById(recipeId);
+  if (!recipe) return { ok: false, message: "融合レシピが見つかりません。" };
+
+  const status = getCrestFusionRecipeStatus(state, recipe);
+  if (!status.canFuse) {
+    return {
+      ok: false,
+      message: `融合条件を満たしていません（${status.missing.join(" / ")}）。`
+    };
+  }
+
+  const removeSet = new Set(status.matchedUids);
+  for (const uid of status.matchedUids) {
+    const found = state.inventory.equipment.find((it) => it.uid === uid);
+    if (!found || found.slot !== "crest" || found.locked) {
+      return { ok: false, message: "保護中または無効な紋章が含まれています。" };
+    }
+  }
+
+  state.gold -= recipe.goldCost || 0;
+  for (const matReq of recipe.materials || []) {
+    state.inventory.materials[matReq.materialId] = Math.max(
+      0,
+      (state.inventory.materials[matReq.materialId] || 0) - matReq.count
+    );
+  }
+  state.inventory.equipment = state.inventory.equipment.filter((it) => !removeSet.has(it.uid));
+
+  const created = createEquipmentInstance(recipe.outputCrestId, {
+    rarity: "legendary",
+    extraOpCount: 2,
+    isAlchemized: true
+  });
+  if (!created) {
+    return { ok: false, message: "融合紋章の生成に失敗しました。" };
+  }
+
+  state.inventory.equipment.push(created);
+  recordItemDiscovered(state, created.baseId);
+  recordStatIncrement(state, "totalCrafts", 1);
+  for (const char of state.party || []) {
+    processActionTags(state, char, ["adventure:craft"], 1);
+  }
+  const msg = `✨【確定融合】至高の紋章『${created.name}』（錬成OP×2）を練成した！`;
+  appendBattleLog(state, msg, "loot");
+  saveState(state);
+  return { ok: true, message: msg, item: created };
 }
