@@ -1082,6 +1082,8 @@ export function calculateCharacterStats(character) {
     mp_regen_flat: 0,
     counter_pct: 0,
     chain_counter_pct: 0,
+    cover_pct: 0,
+    thorns_pct: 0,
     boss_dmg_pct: 0,
     heal_power_pct: 0,
     exp_gain_pct: 0,
@@ -1340,14 +1342,17 @@ export function calculateCharacterStats(character) {
     80,
     Math.round((mods.chain_counter_pct || 0) + (uniqueEffects.chainCounterChancePct || 0))
   );
+  finalStats.coverPct = Math.min(60, Math.round(mods.cover_pct || 0));
+  finalStats.thornsPct = Math.min(50, Math.round(mods.thorns_pct || 0));
 
-  // 追撃・反撃拡張系ユニーク効果の最終クランプ
+  // 追撃・反撃・守護拡張系ユニーク効果の最終クランプ
   uniqueEffects.assistPhysicalScalePct = Math.min(75, Math.round(uniqueEffects.assistPhysicalScalePct || 0));
   uniqueEffects.assistMagicScalePct = Math.min(75, Math.round(uniqueEffects.assistMagicScalePct || 0));
   uniqueEffects.assistStatusScalePct = Math.min(75, Math.round(uniqueEffects.assistStatusScalePct || 0));
   uniqueEffects.assistExtraHits = finalStats.assistExtraHits;
   uniqueEffects.chainCounterChancePct = finalStats.chainCounterPct;
   uniqueEffects.assistCounterScalePct = Math.min(60, Math.round(uniqueEffects.assistCounterScalePct || 0));
+  uniqueEffects.coverMitigationBonusPct = Math.min(20, Math.round(uniqueEffects.coverMitigationBonusPct || 0));
   finalStats.bossDmgPct = Math.round(mods.boss_dmg_pct || 0);
   finalStats.healPowerPct = Math.round(mods.heal_power_pct || 0);
   finalStats.expGainPct = Math.min(150, Math.round(mods.exp_gain_pct || 0));
@@ -1412,6 +1417,8 @@ export function calculateCharacterStats(character) {
     mpRegenFlat: finalStats.mpRegenFlat,
     counterPct: finalStats.counterPct,
     chainCounterPct: finalStats.chainCounterPct,
+    coverPct: finalStats.coverPct,
+    thornsPct: finalStats.thornsPct,
     bossDmgPct: finalStats.bossDmgPct,
     healPowerPct: finalStats.healPowerPct,
     expGainPct: finalStats.expGainPct,

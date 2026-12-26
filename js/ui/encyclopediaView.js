@@ -7,7 +7,7 @@
  */
 
 import { REGIONS, getRegionById } from "../../data/regions.js";
-import { ENEMIES } from "../../data/enemies.js";
+import { ENEMIES, ENEMY_TRAIT_META } from "../../data/enemies.js";
 import { BASE_ITEMS, CRESTS, RARITY_META, getItemById, getMaterialById } from "../../data/items.js";
 import { getSkillById, ELEMENT_LABELS } from "../../data/skills.js";
 import { RELICS } from "../../data/relics.js";
@@ -249,10 +249,17 @@ function renderMonstersTab(state) {
       const chargeSkillName = enemy.charge_skill_id
         ? getSkillById(enemy.charge_skill_id)?.name || enemy.charge_skill_id
         : null;
+      const traitList = Object.entries(enemy.traits || {})
+        .filter(([, val]) => val > 0)
+        .map(([k, val]) => {
+          const meta = ENEMY_TRAIT_META[k] || { icon: "✦", label: k };
+          return `${meta.icon}${meta.label}(${val}%)`;
+        });
       const skillsHtml = showSkills
         ? `
           <div class="enc-skill-box">
             <div><strong>使用技：</strong>${skillsList.join(" / ") || "通常攻撃のみ"}</div>
+            ${traitList.length > 0 ? `<div><strong>固有特性：</strong>${traitList.join(" / ")}</div>` : ""}
             ${chargeSkillName ? `<div><strong>予兆大技：</strong>⚠ ${chargeSkillName}</div>` : ""}
           </div>
         `

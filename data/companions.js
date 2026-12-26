@@ -65,16 +65,16 @@ export const NAMED_INNATE_PASSIVES = [
   {
     id: "innate_gald_gentle_prayer",
     name: "慈愛の祈り",
-    description: "メイス・盾ステ+25% / 回復+12% / 回復対象のCT+8加速・援護反撃(反撃率×25%)",
+    description: "メイス・盾ステ+25% / 回復+12% / 回復対象のCT+8加速・かばう+12%・援護反撃(反撃率×25%)",
     stat_pct_bonus: { MDEF: 0.06 },
-    modifiers: { heal_power_pct: 12, status_resist_pct: 10 },
+    modifiers: { heal_power_pct: 12, status_resist_pct: 10, cover_pct: 12 },
     weaponAffinity: { types: ["mace", "shield"], bonusPct: 25, label: "メイス・盾" },
     uniqueEffects: { healTargetCtBonus: 8, healCleanseCount: 0, assistCounterScalePct: 25 },
     awakened: {
       name: "慈愛の聖祈・真",
-      description: "メイス・盾ステ+35% / 回復+22% / 回復対象CT+16＆異常1浄化・援護反撃(反撃率×40%) / 固有技『サンクチュアリ・グレース』",
+      description: "メイス・盾ステ+35% / 回復+22% / 回復対象CT+16＆異常1浄化・かばう+22%・棘反射+12%・援護反撃(反撃率×40%) / 固有技『サンクチュアリ・グレース』",
       stat_pct_bonus: { MDEF: 0.12, DEF: 0.08 },
-      modifiers: { heal_power_pct: 22, status_resist_pct: 18 },
+      modifiers: { heal_power_pct: 22, status_resist_pct: 18, cover_pct: 22, thorns_pct: 12 },
       weaponAffinity: { types: ["mace", "shield"], bonusPct: 35, label: "メイス・盾" },
       uniqueEffects: { healTargetCtBonus: 16, healCleanseCount: 1, assistCounterScalePct: 40 },
       grant_skill_id: "skill_innate_gald_sanctuary"

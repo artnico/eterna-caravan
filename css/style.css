@@ -1728,6 +1728,27 @@ body {
   box-shadow: 0 0 0 1px rgba(240, 98, 107, 0.45);
 }
 
+.enemy-traits-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 3px;
+  margin-bottom: 4px;
+}
+
+.enemy-trait-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 1px;
+  padding: 1px 5px;
+  border-radius: 999px;
+  font-size: 9.5px;
+  font-weight: 700;
+  line-height: 1.3;
+  background-color: rgba(255, 200, 102, 0.14);
+  border: 1px solid rgba(255, 200, 102, 0.42);
+  color: #ffe0a3;
+}
+
 .boss-charge-alert {
   background-color: rgba(240, 98, 107, 0.2);
   border: 1px solid rgba(240, 98, 107, 0.55);

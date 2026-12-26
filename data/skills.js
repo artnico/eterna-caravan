@@ -823,8 +823,9 @@ export const SKILLS = [
     name: "守護者の誓い",
     type: "passive",
     stat_pct_bonus: { HP: 0.1, DEF: 0.12 },
+    modifiers: { cover_pct: 20 },
     tags: [],
-    description: "パッシブ：最大HP+10%、物理防御力+12%。"
+    description: "パッシブ：最大HP+10%、物理防御力+12%、かばう率+20%。"
   },
   {
     id: "passive_bloodlust",
@@ -896,8 +897,9 @@ export const SKILLS = [
     name: "重装機神コア",
     type: "passive",
     stat_pct_bonus: { HP: 0.12, DEF: 0.14, ATK: 0.1 },
+    modifiers: { thorns_pct: 18, cover_pct: 14 },
     tags: [],
-    description: "パッシブ：最大HP+12%、物理防御力+14%、物理攻撃力+10%。"
+    description: "パッシブ：最大HP+12%、物理防御力+14%、物理攻撃力+10%、棘反射+18%、かばう率+14%。"
   },
 
   // --- クレスト固有スキル ---
@@ -1193,9 +1195,9 @@ export const SKILLS = [
     id: "passive_war_counter",
     name: "反撃の構え",
     type: "passive",
-    modifiers: { counter_pct: 10, dmg_cut_pct: 4 },
+    modifiers: { counter_pct: 10, dmg_cut_pct: 4, thorns_pct: 8 },
     tags: [],
-    description: "パッシブ：反撃率+10%、被ダメージ軽減+4%。"
+    description: "パッシブ：反撃率+10%、被ダメージ軽減+4%、棘反射+8%。"
   },
   {
     id: "skill_war_earth_shatter",
@@ -1879,10 +1881,10 @@ export const SKILLS = [
     name: "不落の城壁",
     type: "passive",
     stat_pct_bonus: { DEF: 0.12, MDEF: 0.10 },
-    modifiers: { dmg_cut_pct: 8, status_resist_pct: 12 },
+    modifiers: { dmg_cut_pct: 8, status_resist_pct: 12, cover_pct: 12, thorns_pct: 10 },
     unique_effects: { assistCounterScalePct: 30 },
     tags: [],
-    description: "パッシブ：DEF+12%、MDEF+10%、被ダメ軽減+8%、状態異常耐性+12%。味方被弾時に援護反撃（反撃率×30%）。"
+    description: "パッシブ：DEF+12%、MDEF+10%、被ダメ軽減+8%、状態異常耐性+12%、かばう率+12%、棘反射+10%。味方被弾時に援護反撃（反撃率×30%）。"
   },
   {
     id: "skill_pal_judgment_aegis",
@@ -2475,10 +2477,10 @@ export const SKILLS = [
     name: "巨神装甲機構",
     type: "passive",
     stat_pct_bonus: { HP: 0.16, DEF: 0.16 },
-    modifiers: { dmg_cut_pct: 12, counter_pct: 18, status_resist_pct: 15 },
+    modifiers: { dmg_cut_pct: 12, counter_pct: 18, status_resist_pct: 15, thorns_pct: 12 },
     unique_effects: { assistCounterScalePct: 40, chainCounterChancePct: 25 },
     tags: [],
-    description: "パッシブ：HP/DEF+16%、被ダメ軽減+12%、反撃率+18%、異常耐性+15%。援護反撃（反撃率×40%）＆連続反撃+25%。"
+    description: "パッシブ：HP/DEF+16%、被ダメ軽減+12%、反撃率+18%、異常耐性+15%、棘反射+12%。援護反撃（反撃率×40%）＆連続反撃+25%。"
   },
   {
     id: "skill_aeg_orbital_buster",
@@ -3611,10 +3613,10 @@ export const SKILLS = [
     name: "帝竜の逆鱗鱗",
     type: "passive",
     stat_pct_bonus: { DEF: 0.16, MDEF: 0.16, HP: 0.12 },
-    modifiers: { dmg_cut_pct: 12, ice_dmg_pct: 18 },
+    modifiers: { dmg_cut_pct: 12, ice_dmg_pct: 18, thorns_pct: 16 },
     unique_effects: { gutsOnce: 1 },
     tags: [],
-    description: "パッシブ：DEF/MDEF+16%、HP+12%、被ダメ-12%、氷与ダメ+18%。不屈：1戦1回HP25%以上からHP1で生存。"
+    description: "パッシブ：DEF/MDEF+16%、HP+12%、被ダメ-12%、氷与ダメ+18%、棘反射+16%。不屈：1戦1回HP25%以上からHP1で生存。"
   },
   {
     id: "skill_t4_drg_valkyrie_spear",
@@ -3907,10 +3909,10 @@ export const SKILLS = [
     name: "機神装甲炉心",
     type: "passive",
     stat_pct_bonus: { DEF: 0.24, HP: 0.16 },
-    modifiers: { dmg_cut_pct: 14 },
+    modifiers: { dmg_cut_pct: 14, cover_pct: 22, thorns_pct: 20 },
     unique_effects: { defToAtkPct: 35 },
     tags: [],
-    description: "パッシブ：DEF+24%、HP+16%、被ダメ-14%。常に自身のDEFの35%を攻撃力に加算する。"
+    description: "パッシブ：DEF+24%、HP+16%、被ダメ-14%、かばう率+22%、棘反射+20%。常に自身のDEFの35%を攻撃力に加算する。"
   },
   {
     id: "skill_t4_dmx_orbital_rail",

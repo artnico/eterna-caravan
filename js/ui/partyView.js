@@ -75,6 +75,8 @@ const SPECIAL_DERIVED_DEFS = [
   { prop: "mpRegenFlat", modKey: "mp_regen_flat" },
   { prop: "counterPct", modKey: "counter_pct", cap: 60 },
   { prop: "chainCounterPct", modKey: "chain_counter_pct", cap: 80 },
+  { prop: "coverPct", modKey: "cover_pct", cap: 60 },
+  { prop: "thornsPct", modKey: "thorns_pct", cap: 50 },
   { prop: "bossDmgPct", modKey: "boss_dmg_pct" },
   { prop: "healPowerPct", modKey: "heal_power_pct" },
   { prop: "expGainPct", modKey: "exp_gain_pct", cap: 100 },

@@ -100,6 +100,8 @@ export const MODIFIER_LABELS = {
   rarity_up_pct: "レア度UP",
   follow_up_pct: "追撃発生率",
   assist_extra_hits: "援護追撃回数",
+  cover_pct: "かばう率",
+  thorns_pct: "棘反射",
   on_kill_heal_pct: "討伐時回復",
   reaction_dmg_pct: "連携ダメ強化",
   def_pen_pct: "防御貫通",
@@ -193,6 +195,8 @@ export const EXTRA_OP_POOL = [
   { type: "mod", key: "mp_regen_flat", range: [1, 3], weight: 0.7 },
   { type: "mod", key: "counter_pct", range: [6, 15], weight: 0.8 },
   { type: "mod", key: "chain_counter_pct", range: [12, 24], weight: 0.6 },
+  { type: "mod", key: "cover_pct", range: [8, 16], weight: 0.7 },
+  { type: "mod", key: "thorns_pct", range: [8, 16], weight: 0.7 },
   { type: "mod", key: "boss_dmg_pct", range: [6, 16], weight: 0.9 },
   { type: "mod", key: "heal_power_pct", range: [6, 16], weight: 0.8 },
   { type: "mod", key: "exp_gain_pct", range: [6, 15], weight: 0.9 },
@@ -1517,10 +1521,10 @@ export const BASE_ITEMS = [
     drop_only: true,
     unique_drop: true,
     base_stats: { DEF: 11, HP: 28, MDEF: 4 },
-    modifiers: { dmg_cut_pct: [5, 9], counter_pct: [8, 14] },
+    modifiers: { dmg_cut_pct: [5, 9], counter_pct: [8, 14], thorns_pct: [10, 16] },
     grant_skill_id: "skill_eq_stone_bash",
     tags: ["weapon:shield"],
-    description: "古代遺跡の石像兵から削り出された重盾。受けた一撃を反撃で返す。"
+    description: "古代遺跡の石像兵から削り出された重盾。受けた一撃を反撃と棘装甲で返す。"
   },
   {
     id: "uniq_skeleton_blade",
@@ -1565,9 +1569,9 @@ export const BASE_ITEMS = [
     drop_only: true,
     unique_drop: true,
     base_stats: { HP: 45, DEF: 16, MDEF: 8 },
-    modifiers: { dmg_cut_pct: [6, 10], hp_regen_pct: [2, 4] },
+    modifiers: { dmg_cut_pct: [6, 10], hp_regen_pct: [2, 4], cover_pct: [10, 16] },
     tags: [],
-    description: "国境関所を守る機甲隊長バルドが愛用した分厚い特製重鎧。"
+    description: "国境関所を守る機甲隊長バルドが愛用した分厚い特製重鎧。仲間をかばって受け止める。"
   },
   {
     id: "uniq_crab_coral_gauntlet",
@@ -2209,10 +2213,10 @@ export const BASE_ITEMS = [
     drop_only: true,
     unique_drop: true,
     base_stats: { DEF: 54, MDEF: 46, HP: 145 },
-    modifiers: { dmg_cut_pct: [10, 16], holy_dmg_pct: [12, 20] },
+    modifiers: { dmg_cut_pct: [10, 16], holy_dmg_pct: [12, 20], cover_pct: [14, 22], thorns_pct: [12, 18] },
     grant_skill_id: "skill_eq_aegis_radiance",
     tags: ["weapon:shield"],
-    description: "星辰回廊を守るガーディアンが掲げた光の重盾。"
+    description: "星辰回廊を守るガーディアンが掲げた光の重盾。味方をかばい、聖光の棘で報復する。"
   },
   {
     id: "uniq_observer_astrolabe",
@@ -2940,6 +2944,22 @@ export const CRESTS = [
       description: "味方被弾時の援護反撃（自身の反撃率×40%）を解放し、連続反撃ビルドを大幅強化",
       uniqueEffects: { assistCounterScalePct: 40 }
     }
+  },
+  {
+    id: "crest_thorn_bastion",
+    name: "棘壁守護の紋章",
+    slot: "crest",
+    sub_category: "紋章",
+    rarity: "legendary",
+    region_origin: "gearheim",
+    base_price: 740,
+    base_stats: { HP: 140, DEF: 38, MDEF: 28 },
+    modifiers: { cover_pct: [18, 28], thorns_pct: [16, 26], dmg_cut_pct: [6, 10] },
+    unique_effect: {
+      id: "thorn_bastion_guard",
+      description: "かばう時の追加軽減+10%・棘反射と守護ビルドを極める鉄壁紋章",
+      uniqueEffects: { coverMitigationBonusPct: 10 }
+    }
   }
 ];
 
@@ -3255,6 +3275,22 @@ export const AFFIXES = [
     weight_by_region: { gearheim: 1.6, nornheim: 2.0, default: 1.0 },
     flat_stats: { DEF: [3, 7] },
     modifiers: { counter_pct: [6, 12], chain_counter_pct: [18, 32] }
+  },
+  {
+    id: "prefix_thornmail",
+    type: "prefix",
+    name: "棘鎧の",
+    weight_by_region: { gearheim: 1.8, nornheim: 1.9, default: 1.0 },
+    flat_stats: { DEF: [4, 9] },
+    modifiers: { thorns_pct: [10, 18], dmg_cut_pct: [2, 5] }
+  },
+  {
+    id: "suffix_guardian_shield",
+    type: "suffix",
+    name: "の守護者",
+    weight_by_region: { arcadia: 1.7, nornheim: 1.9, default: 1.0 },
+    flat_stats: { HP: [16, 36], DEF: [3, 7] },
+    modifiers: { cover_pct: [10, 18], dmg_cut_pct: [3, 6] }
   }
 ];
 

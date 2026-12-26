@@ -1862,6 +1862,23 @@ export class BattleEngine {
         critMult: 1.5
       };
 
+      const traitCaps = {
+        follow_up_pct: 50,
+        assist_follow_pct: 45,
+        counter_pct: 45,
+        thorns_pct: 40,
+        cover_pct: 45
+      };
+      const enemyTraits = {};
+      if (template.traits && typeof template.traits === "object") {
+        const depthBonus = depthMults && secretDepth > 0 ? secretDepth * 2 : 0;
+        const babelBonus = isBabel && babelFloor >= 10 ? Math.min(12, Math.floor(babelFloor / 10) * 2) : 0;
+        for (const [tKey, tVal] of Object.entries(template.traits)) {
+          const cap = traitCaps[tKey] ?? 50;
+          enemyTraits[tKey] = Math.min(cap, Math.round((Number(tVal) || 0) + depthBonus + babelBonus));
+        }
+      }
+
       return {
         id: `${template.id}_${options.idPrefix}_${this.state.battleCount}_${index}`,
         templateId: template.id,
@@ -1874,6 +1891,7 @@ export class BattleEngine {
         element: template.element,
         weaknesses: template.weaknesses || [],
         resistances: template.resistances || [],
+        traits: enemyTraits,
         stats: eStats,
         hp: maxHp,
         maxHp,
@@ -2629,12 +2647,45 @@ export class BattleEngine {
     let killedCount = 0;
     let triggeredCrit = false;
     const hitCount = Math.max(1, Number(effectiveSkill.hits) || 1);
+    const attackedTargets = [];
+
+    // 敵の守護（かばう）：単体攻撃かつ複数敵生存時に1回のみ肩代わり
+    let enemyCoveredId = null;
+    if (effectiveSkill.target !== "all" && targets.length === 1 && targets[0]) {
+      const origTarget = targets[0];
+      const coverCandidates = aliveEnemies
+        .filter(
+          (e) =>
+            e.id !== origTarget.id &&
+            e.hp > 0 &&
+            !(e.statuses || []).some((s) => s.id === "stun") &&
+            (e.traits?.cover_pct || 0) > 0
+        )
+        .sort((a, b) => (b.traits?.cover_pct || 0) - (a.traits?.cover_pct || 0));
+      for (const guardEnemy of coverCandidates) {
+        const coverChance = Math.min(45, guardEnemy.traits?.cover_pct || 0);
+        if (Math.random() * 100 < coverChance) {
+          targets[0] = guardEnemy;
+          enemyCoveredId = guardEnemy.id;
+          appendBattleLog(
+            this.state,
+            `🛡️【敵かばう】${guardEnemy.name} が ${origTarget.name} をかばった！（被ダメ-20%）`,
+            "warning"
+          );
+          break;
+        }
+      }
+    }
 
     for (const target of targets) {
       if (target.hp <= 0) continue;
       const wasAlive = target.hp > 0;
+      const coverMult = target.id === enemyCoveredId ? 0.8 : 1.0;
       const reaction = this._findReaction(target, effectiveSkill);
       const result = this._calculateDamage(actor, target, effectiveSkill, reaction);
+      if (coverMult < 1) {
+        result.damage = Math.max(1, Math.round(result.damage * coverMult));
+      }
       if (result.isCrit) triggeredCrit = true;
       let targetTotalDmg = Math.min(target.hp, result.damage);
       let rawSumDmg = result.damage;
@@ -2645,12 +2696,18 @@ export class BattleEngine {
       for (let h = 1; h < hitCount; h++) {
         if (target.hp <= 0) break;
         const extraHit = this._calculateDamage(actor, target, effectiveSkill, null);
+        if (coverMult < 1) {
+          extraHit.damage = Math.max(1, Math.round(extraHit.damage * coverMult));
+        }
         if (extraHit.isCrit) triggeredCrit = true;
         recordDamageDealt(this.state, extraHit.damage, actor.name, skill.name, target.name);
         targetTotalDmg += Math.min(target.hp, extraHit.damage);
         rawSumDmg += extraHit.damage;
         target.hp = Math.max(0, target.hp - extraHit.damage);
         actualHits += 1;
+      }
+      if (targetTotalDmg > 0) {
+        attackedTargets.push({ target, dealt: targetTotalDmg });
       }
 
       totalDealtDmg += targetTotalDmg;
@@ -2795,12 +2852,50 @@ export class BattleEngine {
           this._tryApplyWeaponElementStatus(actor, target, wStatus);
         }
       }
+
+      // 敵の棘装甲（物理攻撃のみ・1対象につき1回・最大HP8%上限・非致死）
+      const enemyThornsPct = Math.min(40, target.traits?.thorns_pct || 0);
+      if (
+        effectiveSkill.stat_type !== "MATK" &&
+        targetTotalDmg > 0 &&
+        enemyThornsPct > 0 &&
+        actor.hp > 1
+      ) {
+        const rawThorns = Math.max(
+          1,
+          Math.round(targetTotalDmg * (enemyThornsPct / 100) * 0.28)
+        );
+        const maxCap = Math.max(1, Math.round(actor.maxHp * 0.08));
+        const actualThorns = Math.min(actor.hp - 1, Math.min(rawThorns, maxCap));
+        if (actualThorns > 0) {
+          actor.hp -= actualThorns;
+          appendBattleLog(
+            this.state,
+            `🌵【敵・棘装甲】${target.name} の棘で ${actor.name} に ${actualThorns} 反射ダメージ！（残HP:${actor.hp}/${actor.maxHp}）`,
+            "warning"
+          );
+        }
+      }
+    }
+
+    // 敵の反撃判定（味方本体の攻撃後・1味方行動あたり最大2体まで・再連鎖なし）
+    let enemyCounterCount = 0;
+    for (const entry of attackedTargets) {
+      if (enemyCounterCount >= 2 || actor.hp <= 0) break;
+      const eUnit = entry.target;
+      if (!eUnit || eUnit.hp <= 0) continue;
+      if ((eUnit.statuses || []).some((s) => s.id === "stun")) continue;
+      const eCounterRate = Math.min(45, eUnit.traits?.counter_pct || 0);
+      if (eCounterRate > 0 && Math.random() * 100 < eCounterRate) {
+        this._performEnemyCounter(eUnit, actor);
+        enemyCounterCount += 1;
+      }
     }
 
     // 装備OP「連撃手」などによる自己追撃判定（生存している主対象へ1回・上限80%）
     const followTarget = targets.find((t) => t.hp > 0);
     const followUpPct = Math.min(80, actor.stats.followUpPct || 0);
-    if (followTarget && followUpPct > 0 && Math.random() * 100 < followUpPct) {
+    if (actor.hp > 0 && followTarget && followUpPct > 0 && Math.random() * 100 < followUpPct) {
       const followWasAlive = followTarget.hp > 0;
       const followSkill = { ...effectiveSkill, power_rate: (effectiveSkill.power_rate || 1.0) * 0.55 };
       const followRes = this._calculateDamage(actor, followTarget, followSkill, null);
@@ -3172,6 +3267,106 @@ export class BattleEngine {
   }
 
   /**
+   * 敵の単発反撃を実行する（反撃合戦の無限ループ防止のため味方反撃・棘反射は再連鎖しない）
+   * @param {object} enemyUnit
+   * @param {object} targetAlly
+   */
+  _performEnemyCounter(enemyUnit, targetAlly) {
+    if (!enemyUnit || !targetAlly || enemyUnit.hp <= 0 || targetAlly.hp <= 0) return;
+    if ((enemyUnit.statuses || []).some((s) => s.id === "stun")) return;
+    const baseTackle = getSkillById("skill_enemy_tackle") || {
+      id: "skill_enemy_tackle",
+      name: "体当たり",
+      stat_type: "ATK",
+      element: "none"
+    };
+    const res = this._calculateDamage(enemyUnit, targetAlly, { ...baseTackle, power_rate: 0.65 }, null);
+    const defendMult = targetAlly.defending ? 0.5 : 1.0;
+    const lowHpCut =
+      targetAlly.hp <= targetAlly.maxHp * 0.35 ? targetAlly.stats?.lowHpDmgCutPct || 0 : 0;
+    const dmgCutMult = 1 - Math.min(65, (targetAlly.stats?.dmgCutPct || 0) + lowHpCut) / 100;
+    const hpBefore = targetAlly.hp;
+    const finalDmg = Math.max(1, Math.round(res.damage * defendMult * dmgCutMult));
+    targetAlly.hp = Math.max(0, targetAlly.hp - finalDmg);
+    let triggeredGuts = false;
+    if (
+      targetAlly.hp <= 0 &&
+      !targetAlly.gutsUsed &&
+      (targetAlly.stats?.uniqueEffects?.gutsOnce || 0) >= 1 &&
+      hpBefore >= targetAlly.maxHp * 0.25
+    ) {
+      targetAlly.hp = 1;
+      targetAlly.gutsUsed = true;
+      triggeredGuts = true;
+    }
+    const affText = this._formatAffinityLogTag(res);
+    appendBattleLog(
+      this.state,
+      `⚔️【敵反撃】${enemyUnit.name} の反撃！ ${affText}${res.isCrit ? "【痛恨!】" : ""}${targetAlly.name} に ${finalDmg} ダメージ！（残HP:${targetAlly.hp}/${targetAlly.maxHp}）`,
+      "enemy"
+    );
+    if (triggeredGuts) {
+      appendBattleLog(
+        this.state,
+        `🔥【不屈発動！】${targetAlly.name} は致命傷をHP1で踏みとどまった！`,
+        "special"
+      );
+    }
+  }
+
+  /**
+   * 敵の追撃・群れ援護追撃を実行する（再連鎖・かばう・反撃・棘反射なし）
+   * @param {object} enemyUnit
+   * @param {object} targetAlly
+   * @param {{ isAssist?: boolean, powerRate?: number, leaderName?: string }} [options={}]
+   */
+  _performEnemyFollowHit(enemyUnit, targetAlly, { isAssist = false, powerRate = 0.55, leaderName = "" } = {}) {
+    if (!enemyUnit || !targetAlly || enemyUnit.hp <= 0 || targetAlly.hp <= 0) return;
+    if ((enemyUnit.statuses || []).some((s) => s.id === "stun")) return;
+    const baseTackle = getSkillById("skill_enemy_tackle") || {
+      id: "skill_enemy_tackle",
+      name: "体当たり",
+      stat_type: "ATK",
+      element: "none"
+    };
+    const res = this._calculateDamage(enemyUnit, targetAlly, { ...baseTackle, power_rate: powerRate }, null);
+    const defendMult = targetAlly.defending ? 0.5 : 1.0;
+    const lowHpCut =
+      targetAlly.hp <= targetAlly.maxHp * 0.35 ? targetAlly.stats?.lowHpDmgCutPct || 0 : 0;
+    const dmgCutMult = 1 - Math.min(65, (targetAlly.stats?.dmgCutPct || 0) + lowHpCut) / 100;
+    const hpBefore = targetAlly.hp;
+    const finalDmg = Math.max(1, Math.round(res.damage * defendMult * dmgCutMult));
+    targetAlly.hp = Math.max(0, targetAlly.hp - finalDmg);
+    let triggeredGuts = false;
+    if (
+      targetAlly.hp <= 0 &&
+      !targetAlly.gutsUsed &&
+      (targetAlly.stats?.uniqueEffects?.gutsOnce || 0) >= 1 &&
+      hpBefore >= targetAlly.maxHp * 0.25
+    ) {
+      targetAlly.hp = 1;
+      targetAlly.gutsUsed = true;
+      triggeredGuts = true;
+    }
+    const affText = this._formatAffinityLogTag(res);
+    const headText = isAssist
+      ? `🐺【敵・援護追撃】${enemyUnit.name} が ${leaderName} に呼応！`
+      : `↳ ${enemyUnit.name} の追撃！`;
+    appendBattleLog(
+      this.state,
+      `${headText} ${affText}${res.isCrit ? "【痛恨!】" : ""}${targetAlly.name} に ${finalDmg} ダメージ！（残HP:${targetAlly.hp}/${targetAlly.maxHp}）`,
+      "enemy"
+    );
+    if (triggeredGuts) {
+      appendBattleLog(
+        this.state,
+        `🔥【不屈発動！】${targetAlly.name} は致命傷をHP1で踏みとどまった！`,
+        "special"
+      );
+    }
+  }
+
+  /**
    * 敵の行動を実行する（ボス大技予兆・チャージ技・全体攻撃に対応）
    * @param {object} actor
    * @param {Array} aliveAllies
@@ -3274,9 +3469,48 @@ export class BattleEngine {
             })()
           ];
 
+    // 味方のかばう判定（敵の単体攻撃時・1敵行動につき最大1回）
+    let coveredAllyId = null;
+    let coverMitigation = 0;
+    if (skill.target !== "all" && targets.length === 1 && targets[0]) {
+      const origTarget = targets[0];
+      const coverCandidates = aliveAllies
+        .filter(
+          (a) =>
+            a.id !== origTarget.id &&
+            a.hp > 0 &&
+            !(a.statuses || []).some((s) => s.id === "stun") &&
+            (a.stats?.coverPct || 0) > 0
+        )
+        .sort((a, b) => {
+          const diff = (b.stats?.coverPct || 0) - (a.stats?.coverPct || 0);
+          if (diff !== 0) return diff;
+          return b.hp / b.maxHp - a.hp / a.maxHp;
+        });
+      for (const guardian of coverCandidates) {
+        const cRate = Math.min(60, guardian.stats?.coverPct || 0);
+        if (Math.random() * 100 < cRate) {
+          targets[0] = guardian;
+          coveredAllyId = guardian.id;
+          coverMitigation = Math.min(
+            0.45,
+            0.25 + (guardian.stats?.uniqueEffects?.coverMitigationBonusPct || 0) / 100
+          );
+          appendBattleLog(
+            this.state,
+            `🛡️【かばう】${guardian.name} が ${origTarget.name} をかばって攻撃を受け止めた！（被ダメ-${Math.round(coverMitigation * 100)}%）`,
+            "special"
+          );
+          break;
+        }
+      }
+    }
+
     const assistCounteredIds = new Set();
+    let lastHitAlly = null;
     for (const target of targets) {
       if (actor.hp <= 0) break;
+      lastHitAlly = target;
       const rawReaction = canEnemyReact ? this._findReaction(target, skill) : null;
       const enemyReaction = rawReaction
         ? {
@@ -3291,12 +3525,13 @@ export class BattleEngine {
         : null;
       const result = this._calculateDamage(actor, target, skill, enemyReaction);
       const defendMult = target.defending ? 0.5 : 1.0;
+      const coverMult = target.id === coveredAllyId ? 1 - coverMitigation : 1.0;
       const lowHpCut =
         target.hp <= target.maxHp * 0.35 ? target.stats?.lowHpDmgCutPct || 0 : 0;
       const dmgCutMult =
         1 - Math.min(65, (target.stats?.dmgCutPct || 0) + lowHpCut) / 100;
       const hpBeforeHit = target.hp;
-      const finalDmg = Math.max(1, Math.round(result.damage * defendMult * dmgCutMult));
+      const finalDmg = Math.max(1, Math.round(result.damage * defendMult * dmgCutMult * coverMult));
       target.hp = Math.max(0, target.hp - finalDmg);
       let triggeredGuts = false;
       if (
@@ -3371,7 +3606,7 @@ export class BattleEngine {
           const hitSkill = { ...skill, power_rate: (skill.power_rate || 1.0) * 0.3 };
           const hitRes = this._calculateDamage(actor, target, hitSkill, null);
           const targetBeforeExtra = target.hp;
-          const extraDmg = Math.max(1, Math.round(hitRes.damage * defendMult * dmgCutMult));
+          const extraDmg = Math.max(1, Math.round(hitRes.damage * defendMult * dmgCutMult * coverMult));
           target.hp = Math.max(0, target.hp - extraDmg);
           if (
             target.hp <= 0 &&
@@ -3415,6 +3650,37 @@ export class BattleEngine {
           silentGainLog: true
         });
         target.stats = calculateCharacterStats(targetModel);
+      }
+
+      // 味方の棘反射判定（軽減前ダメージ＋DEF参照）
+      const thornsPct = Math.min(50, target.stats?.thornsPct || 0);
+      if (actor.hp > 0 && hpBeforeHit > 0 && thornsPct > 0) {
+        const rawThorns = Math.max(
+          1,
+          Math.round(
+            result.damage * (thornsPct / 100) * 0.55 +
+              (target.stats?.DEF || 0) * (thornsPct / 100) * 0.6
+          )
+        );
+        const thornsDmg = Math.min(rawThorns, Math.max(100, Math.round(target.maxHp * 0.65)));
+        actor.hp = Math.max(0, actor.hp - thornsDmg);
+        recordDamageDealt(this.state, thornsDmg, target.name, "棘反射", actor.name);
+        appendBattleLog(
+          this.state,
+          `🌵【棘反射】${target.name} の棘装甲が ${actor.name} に ${thornsDmg} ダメージを跳ね返した！（残HP:${actor.hp}）`,
+          "player"
+        );
+        if (actor.hp <= 0) {
+          const onKillHealPct = target.stats?.onKillHealPct || 0;
+          if (onKillHealPct > 0 && target.hp > 0 && target.hp < target.maxHp) {
+            const killHeal = Math.min(
+              target.maxHp - target.hp,
+              Math.max(1, Math.round((target.maxHp * onKillHealPct) / 100))
+            );
+            target.hp += killHeal;
+          }
+          break;
+        }
       }
 
       // 反撃OP判定（味方・敵双方生存かつ非スタン時、反撃＋連続反撃）
@@ -3473,6 +3739,47 @@ export class BattleEngine {
           }
         }
         if (actor.hp <= 0) break;
+      }
+    }
+
+    // 敵の自己追撃
+    if (actor.hp > 0 && !(actor.statuses || []).some((s) => s.id === "stun")) {
+      const eFollowRate = Math.min(50, actor.traits?.follow_up_pct || 0);
+      const livingForFollow = (this.allies || []).filter((a) => a.hp > 0);
+      if (eFollowRate > 0 && livingForFollow.length > 0 && Math.random() * 100 < eFollowRate) {
+        const ft =
+          lastHitAlly && lastHitAlly.hp > 0
+            ? lastHitAlly
+            : livingForFollow[Math.floor(Math.random() * livingForFollow.length)];
+        this._performEnemyFollowHit(actor, ft, { isAssist: false, powerRate: 0.55 });
+      }
+    }
+
+    // 敵の群れ援護追撃（1敵行動あたり最大2体まで）
+    if (actor.hp > 0) {
+      let eAssistCount = 0;
+      for (const otherE of this.enemies || []) {
+        if (eAssistCount >= 2) break;
+        if (!otherE || otherE.id === actor.id || otherE.hp <= 0) continue;
+        if ((otherE.statuses || []).some((s) => s.id === "stun")) continue;
+        const eAssistRate = Math.min(45, otherE.traits?.assist_follow_pct || 0);
+        if (eAssistRate <= 0) continue;
+        const livingForAssist = (this.allies || []).filter((a) => a.hp > 0);
+        if (livingForAssist.length === 0) break;
+        if (Math.random() * 100 < eAssistRate) {
+          const frontPool = livingForAssist.filter((a) => a.row === "front");
+          const pool = frontPool.length > 0 ? frontPool : livingForAssist;
+          const ft =
+            lastHitAlly && lastHitAlly.hp > 0
+              ? lastHitAlly
+              : pool[Math.floor(Math.random() * pool.length)];
+          this._performEnemyFollowHit(otherE, ft, {
+            isAssist: true,
+            powerRate: 0.5,
+            leaderName: actor.name
+          });
+          eAssistCount += 1;
+        }
       }
     }
 

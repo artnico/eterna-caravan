@@ -11,6 +11,7 @@ import {
 } from "../../data/skills.js";
 import { getEffectiveMpCost } from "../state.js";
 import { SECRET_DEPTH_CONFIG } from "../../data/regions.js";
+import { ENEMY_TRAIT_META } from "../../data/enemies.js";
 
 /**
  * 状態異常配列からバッジHTMLを生成する
@@ -299,6 +300,7 @@ export function createExploreView(container, handlers) {
           <span class="unit-name unit-name-ellipsis"><span class="target-mark" hidden>🎯</span><span class="name-text"></span></span>
           <span class="unit-sub"></span>
         </div>
+        <div class="enemy-traits-row" hidden></div>
         <div class="boss-charge-alert" hidden></div>
         <div class="status-bar"></div>
         <div class="bar-wrap bar-compact">
@@ -313,12 +315,14 @@ export function createExploreView(container, handlers) {
         targetMarkEl: el.querySelector(".target-mark"),
         nameTextEl: el.querySelector(".name-text"),
         subEl: el.querySelector(".unit-sub"),
+        traitsEl: el.querySelector(".enemy-traits-row"),
         chargeAlertEl: el.querySelector(".boss-charge-alert"),
         statusBarEl: el.querySelector(".status-bar"),
         hpTextEl: el.querySelector(".hp-text"),
         hpBarEl: el.querySelector(".bar-hp-enemy"),
         ctBarEl: el.querySelector(".bar-ct"),
-        lastStatusKey: ""
+        lastStatusKey: "",
+        lastTraitsKey: ""
       };
       enemyNodeMap.set(enemy.id, row);
     }
@@ -899,6 +903,24 @@ export function createExploreView(container, handlers) {
         row.targetMarkEl.hidden = !isTargeted;
         row.nameTextEl.textContent = `${enemy.isBoss ? "👑 " : enemy.isRare ? "✨ " : ""}${enemy.name}`;
         row.subEl.textContent = `Lv.${enemy.level} ${elemLabel}`;
+
+        const traitEntries = Object.entries(enemy.traits || {}).filter(([, val]) => val > 0);
+        const traitsKey = traitEntries.map(([k, v]) => `${k}:${v}`).join(",");
+        if (traitsKey !== row.lastTraitsKey) {
+          row.lastTraitsKey = traitsKey;
+          if (traitEntries.length > 0) {
+            row.traitsEl.hidden = false;
+            row.traitsEl.innerHTML = traitEntries
+              .map(([k]) => {
+                const meta = ENEMY_TRAIT_META[k] || { icon: "✦", short: k };
+                return `<span class="enemy-trait-chip" title="${meta.label}">${meta.icon}${meta.short}</span>`;
+              })
+              .join("");
+          } else {
+            row.traitsEl.hidden = true;
+            row.traitsEl.innerHTML = "";
+          }
+        }
 
         if (enemy.charging) {
           row.chargeAlertEl.hidden = false;
