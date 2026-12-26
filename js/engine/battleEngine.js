@@ -3,7 +3,12 @@
  * 行動タイムライン（CT）、状態異常管理＆REACTIONS連携、作戦AI、ドロップ・成長ループを担当
  */
 
-import { getRegionById, getSpotById } from "../../data/regions.js";
+import {
+  getRegionById,
+  getSpotById,
+  SECRET_DEPTH_CONFIG,
+  getSecretDepthMultipliers
+} from "../../data/regions.js";
 import { getEnemyById } from "../../data/enemies.js";
 import { getJobById } from "../../data/jobs.js";
 import {
@@ -62,6 +67,9 @@ import {
   getActiveTickReductionMs,
   getAchievementBonuses,
   getPartyAuraBonuses,
+  getSecretRealmDepthState,
+  getSelectedSecretDepth,
+  advanceSecretRealmDepth,
   appendBattleLog,
   saveState,
   recordEnemyKill,
@@ -377,7 +385,12 @@ export class BattleEngine {
   startDungeonBattle(options) {
     this._clearTimer();
     this.mode = "dungeon";
-    this.dungeonContext = options;
+    const dungeonSecretDepth = options.spot?.is_secret_realm
+      ? (options.secretDepth !== undefined
+          ? options.secretDepth
+          : getSelectedSecretDepth(this.state, options.spot.id))
+      : 0;
+    this.dungeonContext = { ...options, secretDepth: dungeonSecretDepth };
     this.state.battleCount += 1;
     this.turn = 0;
     this.phase = "fighting";
@@ -415,6 +428,7 @@ export class BattleEngine {
       isBoss,
       isDungeon: true,
       isSecretRealm: Boolean(options.spot?.is_secret_realm),
+      secretDepth: dungeonSecretDepth,
       targetLevel: options.spot?.is_secret_realm ? options.spot.recommended_lv || 80 : null
     });
     this.selectedTargetId = this.enemies[0]?.id || null;
@@ -1517,12 +1531,16 @@ export class BattleEngine {
     }
 
     this.allies = this.state.party.map((char) => this._createAllyRuntime(char));
+    const fieldSecretDepth = spot?.is_secret_realm
+      ? getSelectedSecretDepth(this.state, spot.id)
+      : 0;
     this.enemies = this._instantiateEnemies(templates, {
       idPrefix: "fld",
       isElite: false,
       isBoss: false,
       isDungeon: false,
       isSecretRealm: Boolean(spot?.is_secret_realm),
+      secretDepth: fieldSecretDepth,
       targetLevel: spot?.is_secret_realm ? spot.recommended_lv || 75 : null
     });
     this.selectedTargetId = this.enemies[0]?.id || null;
@@ -1600,6 +1618,10 @@ export class BattleEngine {
     const eliteMult = options.isElite ? 1.2 : 1.0;
     const isDungeon = Boolean(options.isDungeon);
     const isSecretRealm = Boolean(options.isSecretRealm);
+    const secretDepth = isSecretRealm
+      ? Math.max(0, Math.min(SECRET_DEPTH_CONFIG.maxDepth, Number(options.secretDepth) || 0))
+      : 0;
+    const depthMults = secretDepth > 0 ? getSecretDepthMultipliers(secretDepth) : null;
     const targetLevel = options.targetLevel || null;
 
     return templates.map((template, index) => {
@@ -1678,6 +1700,24 @@ export class BattleEngine {
         }
         atk = Math.round(atk * offenseMult);
         matk = Math.round(matk * offenseMult);
+      }
+
+      // 秘境「覚醒深度（深度1〜5）」のスケーリング適用
+      if (depthMults) {
+        effLv += depthMults.levelAdd;
+        maxHp = Math.round(maxHp * depthMults.hpMult);
+        atk = Math.round(atk * depthMults.offenseMult);
+        matk = Math.round(matk * depthMults.offenseMult);
+        def = Math.round(def * depthMults.defenseMult);
+        mdef = Math.round(mdef * depthMults.defenseMult);
+        spd = Math.round(spd + depthMults.spdAdd);
+        enemyDefIgnoreRate = Math.min(
+          SECRET_DEPTH_CONFIG.maxDefIgnore || 0.65,
+          enemyDefIgnoreRate + depthMults.defIgnoreAdd
+        );
+        exp = Math.round(exp * depthMults.expMult);
+        gold = Math.round(gold * depthMults.goldMult);
+        baseName = `[深${secretDepth}]${baseName}`;
       }
 
       const eStats = {
@@ -3436,11 +3476,44 @@ export class BattleEngine {
       this.mode === "dungeon"
         ? this.dungeonContext?.spot
         : getSpotById(this.state.currentSpotId);
+    const activeSecretDepth = spot?.is_secret_realm
+      ? this.mode === "dungeon"
+        ? this.dungeonContext?.secretDepth || 0
+        : getSelectedSecretDepth(this.state, spot.id)
+      : 0;
+    const depthMults =
+      activeSecretDepth > 0 ? getSecretDepthMultipliers(activeSecretDepth) : null;
+    if (depthMults) {
+      totalDropBonus += depthMults.dropRatePctAdd || 0;
+      totalRarityUp += depthMults.rarityBonusAdd || 0;
+    }
     const lootRes = processBattleLoot(this.state, this.enemies, spot, {
       dropRatePct: totalDropBonus,
       rareMaterialPct: totalRareMatBonus,
-      rarityUpPct: totalRarityUp
+      rarityUpPct: totalRarityUp,
+      secretDepth: activeSecretDepth
     });
+
+    // 自動周回秘境の覚醒深度進行＆初達成報酬チェック
+    if (this.mode === "field" && spot?.is_secret_realm) {
+      const depthRes = advanceSecretRealmDepth(this.state, spot.id, activeSecretDepth, {
+        isDungeon: false
+      });
+      if (depthRes.clearedRewardDepth !== null && depthRes.rewardNotes.length > 0) {
+        appendBattleLog(
+          this.state,
+          `🏆【秘境制覇！覚醒深度${depthRes.clearedRewardDepth}】${spot.name} を規定勝利達成！（報酬：${depthRes.rewardNotes.join(" / ")}）`,
+          "special"
+        );
+      }
+      if (depthRes.unlockedNewDepth) {
+        appendBattleLog(
+          this.state,
+          `✦【覚醒深度解放！】『${spot.name}』の覚醒深度 ${depthRes.newMaxDepth} が解放された！`,
+          "discovery"
+        );
+      }
+    }
 
     // 連鎖イベントの試練戦闘勝利報酬 or 通常レア敵（はぐれモンスター）報酬
     const trialReward = this.activeTrialReward;
@@ -3798,6 +3871,7 @@ export class BattleEngine {
       lastExploreText: this.lastExploreText,
       potionsRemaining: this.dungeonContext?.potionsRef?.count ?? 0,
       dungeonSpot: this.dungeonContext?.spot || null,
+      dungeonSecretDepth: this.dungeonContext?.secretDepth || 0,
       dungeonAutoActive:
         this.mode === "dungeon" &&
         !this.dungeonContext?.isBoss &&
@@ -3812,7 +3886,15 @@ export class BattleEngine {
       allies: this.allies,
       enemies: this.enemies,
       region: getRegionById(this.state.currentRegionId),
-      spot: getSpotById(this.state.currentSpotId)
+      spot: getSpotById(this.state.currentSpotId),
+      secretDepth: (() => {
+        const sp = getSpotById(this.state.currentSpotId);
+        return sp?.is_secret_realm ? getSelectedSecretDepth(this.state, sp.id) : 0;
+      })(),
+      secretDepthState: (() => {
+        const sp = getSpotById(this.state.currentSpotId);
+        return sp?.is_secret_realm ? getSecretRealmDepthState(this.state, sp.id) : null;
+      })()
     };
   }
 

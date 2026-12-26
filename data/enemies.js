@@ -1170,7 +1170,10 @@ export const ENEMIES = [
     unique_drops: [
       { item_id: "uniq_leviathan_abyss_spear", chance: 0.06, min_rarity: "epic" },
       { item_id: "uniq_leviathan_scale_mail", chance: 0.06, min_rarity: "epic" },
-      { item_id: "uniq_leviathan_abyss_pearl", chance: 0.06, min_rarity: "epic" }
+      { item_id: "uniq_leviathan_abyss_pearl", chance: 0.06, min_rarity: "epic" },
+      { item_id: "uniq_leviathan_abyss_tome", chance: 0.06, min_rarity: "epic", min_depth: 1 },
+      { item_id: "uniq_leviathan_tidal_helm", chance: 0.05, min_rarity: "legendary", min_depth: 3 },
+      { item_id: "uniq_leviathan_ocean_crest", chance: 0.045, min_rarity: "legendary", min_depth: 5 }
     ],
     skills: ["skill_enemy_water_jet", "skill_enemy_ice_shard"]
   },
@@ -1195,7 +1198,10 @@ export const ENEMIES = [
     unique_drops: [
       { item_id: "uniq_mirage_emperor_bow", chance: 0.06, min_rarity: "epic" },
       { item_id: "uniq_behemoth_titan_blade", chance: 0.06, min_rarity: "epic" },
-      { item_id: "uniq_behemoth_war_gauntlet", chance: 0.06, min_rarity: "epic" }
+      { item_id: "uniq_behemoth_war_gauntlet", chance: 0.06, min_rarity: "epic" },
+      { item_id: "uniq_behemoth_magma_axe", chance: 0.06, min_rarity: "epic", min_depth: 1 },
+      { item_id: "uniq_behemoth_titan_greaves", chance: 0.05, min_rarity: "legendary", min_depth: 3 },
+      { item_id: "uniq_behemoth_earth_crest", chance: 0.045, min_rarity: "legendary", min_depth: 5 }
     ],
     skills: ["skill_enemy_fire_breath", "skill_enemy_sand_storm"]
   },
@@ -1220,7 +1226,10 @@ export const ENEMIES = [
     unique_drops: [
       { item_id: "uniq_origin_astral_grimoire", chance: 0.06, min_rarity: "epic" },
       { item_id: "uniq_bahamut_astral_sword", chance: 0.06, min_rarity: "epic" },
-      { item_id: "uniq_bahamut_star_crown", chance: 0.06, min_rarity: "epic" }
+      { item_id: "uniq_bahamut_star_crown", chance: 0.06, min_rarity: "epic" },
+      { item_id: "uniq_bahamut_astral_staff", chance: 0.06, min_rarity: "epic", min_depth: 1 },
+      { item_id: "uniq_bahamut_genesis_plate", chance: 0.05, min_rarity: "legendary", min_depth: 3 },
+      { item_id: "uniq_bahamut_origin_crest", chance: 0.045, min_rarity: "legendary", min_depth: 5 }
     ],
     skills: ["skill_enemy_dark_bolt", "skill_enemy_shock_sting", "skill_enemy_wind_cutter"]
   },

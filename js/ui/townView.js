@@ -7,6 +7,8 @@ import {
   GUILD_QUESTS,
   REPEATABLE_GUILD_QUESTS,
   BOARD_RUMORS,
+  SECRET_DEPTH_CONFIG,
+  getSecretDepthMultipliers,
   getRegionById,
   getSpotById,
   getCompanionById
@@ -65,6 +67,7 @@ import {
 import {
   getAllMembers,
   getCompletedExpeditionCount,
+  getSecretRealmDepthState,
   isMemberOnExpedition,
   isRelicActive,
   isTavernUnlocked
@@ -1661,7 +1664,7 @@ function buildSpotDropHintHtml(spot, state) {
   if (spot.boss_id) enemyIds.push(spot.boss_id);
 
   const prefLabels = new Set();
-  const uniqueIds = new Set();
+  const uniqueMap = new Map();
   for (const eid of enemyIds) {
     const enemy = getEnemyById(eid);
     if (!enemy) continue;
@@ -1669,23 +1672,35 @@ function buildSpotDropHintHtml(spot, state) {
       prefLabels.add(enemy.preferred_drops.label);
     }
     for (const u of enemy.unique_drops || []) {
-      if (u.item_id) uniqueIds.add(u.item_id);
+      if (!u.item_id) continue;
+      const minD = Number(u.min_depth) || 0;
+      const prev = uniqueMap.get(u.item_id);
+      if (prev === undefined || minD < prev) {
+        uniqueMap.set(u.item_id, minD);
+      }
     }
   }
 
+  const maxUnlockedDepth = spot.is_secret_realm
+    ? state.settings?.debugMode
+      ? SECRET_DEPTH_CONFIG.maxDepth
+      : getSecretRealmDepthState(state, spot.id).maxUnlocked
+    : 0;
   const discovered = new Set(state.discoveredUniqueDrops || []);
   const prefHtml =
     prefLabels.size > 0
       ? `<div class="map-drop-hints">🎯 狙い目：${Array.from(prefLabels).join(" / ")}</div>`
       : "";
 
-  const uniqueChips = Array.from(uniqueIds)
-    .map((itemId) => {
+  const uniqueChips = Array.from(uniqueMap.entries())
+    .sort((a, b) => a[1] - b[1])
+    .map(([itemId, minDepth]) => {
       const found = discovered.has(itemId);
       const itemDef = found ? getItemById(itemId) : null;
-      return `<span class="map-unique-chip ${found ? "map-unique-found" : ""}">${
-        found && itemDef ? `★ ${itemDef.name} ✓` : "★ ？？？"
-      }</span>`;
+      const lockedByDepth = spot.is_secret_realm && minDepth > maxUnlockedDepth;
+      const depthTag = minDepth > 0 ? `[深${minDepth}〜] ` : "";
+      const label = found && itemDef ? `★ ${depthTag}${itemDef.name} ✓` : `★ ${depthTag}？？？`;
+      return `<span class="map-unique-chip ${found ? "map-unique-found" : ""} ${lockedByDepth ? "map-unique-locked" : ""}">${label}</span>`;
     })
     .join("");
   const uniqueHtml = uniqueChips ? `<div class="map-unique-list">${uniqueChips}</div>` : "";
@@ -1776,14 +1791,46 @@ export function renderWorldMapView(container, state, handlers = {}) {
         }
 
         const dropHintHtml = buildSpotDropHintHtml(spot, state);
+        let depthSelectorHtml = "";
+        let effRecLv = spot.recommended_lv;
+        if (spot.is_secret_realm) {
+          const dState = getSecretRealmDepthState(state, spot.id);
+          const dm = getSecretDepthMultipliers(dState.selected);
+          effRecLv = spot.recommended_lv + dm.levelAdd;
+          const maxD = SECRET_DEPTH_CONFIG.maxDepth || 5;
+          const limit = state.settings?.debugMode ? maxD : dState.maxUnlocked;
+          const btns = [];
+          for (let d = 0; d <= maxD; d++) {
+            const unlocked = d <= limit;
+            const active = d === dState.selected;
+            const cleared = d >= 1 && dState.clearedDepths.includes(d);
+            btns.push(
+              `<button type="button" class="secret-depth-chip btn-secret-depth ${active ? "active" : ""} ${cleared ? "cleared" : ""}" data-spot-id="${spot.id}" data-depth="${d}" ${unlocked ? "" : "disabled"}>${unlocked ? (cleared ? `深${d}★` : `深${d}`) : `🔒${d}`}</button>`
+            );
+          }
+          const reqWins = SECRET_DEPTH_CONFIG.fieldWinsPerDepth || 25;
+          const progNote =
+            spot.type === "field"
+              ? dState.maxUnlocked < maxD || !dState.clearedDepths.includes(maxD)
+                ? ` ｜ 次深度/制覇まで ${dState.fieldWins}/${reqWins}勝（深${dState.maxUnlocked}）`
+                : " ｜ 全深度制覇済！"
+              : ` ｜ 解放済 最大深度 ${dState.maxUnlocked}/${maxD}`;
+          depthSelectorHtml = `
+            <div class="secret-depth-box">
+              <div class="hint-text" style="margin:0 0 4px;">✨ 覚醒深度：<strong>深度 ${dState.selected}</strong>（レア+${dm.rarityBonusAdd}% / ドロップ+${dm.dropRatePctAdd}% / 装備ステ+${dm.equipStatBonusPct}%）${progNote}</div>
+              <div class="secret-depth-chips">${btns.join("")}</div>
+            </div>
+          `;
+        }
 
         return `
           <div class="map-spot ${isCurrent ? "map-current" : ""}">
-            <div>
+            <div style="flex:1; min-width:0;">
               <strong>${spot.name}</strong>
               ${spot.is_secret_realm ? `<span class="badge badge-unique">✨秘境</span>` : ""}
               ${isNew ? `<span class="badge badge-new">NEW!</span>` : ""}
-              <div class="hint-text">${typeLabel}（推奨 Lv.${spot.recommended_lv}）</div>
+              <div class="hint-text">${typeLabel}（推奨 Lv.${effRecLv}）</div>
+              ${depthSelectorHtml}
               ${dropHintHtml}
             </div>
             ${actionHtml}
@@ -1886,6 +1933,13 @@ export function renderWorldMapView(container, state, handlers = {}) {
   for (const btn of container.querySelectorAll(".btn-enter-dungeon")) {
     btn.addEventListener("click", () => {
       handlers.onEnterDungeon?.(btn.dataset.regionId, btn.dataset.spotId);
+    });
+  }
+
+  for (const btn of container.querySelectorAll(".btn-secret-depth")) {
+    btn.addEventListener("click", () => {
+      if (btn.disabled) return;
+      handlers.onSetSecretDepth?.(btn.dataset.spotId, Number(btn.dataset.depth));
     });
   }
 }

@@ -1713,3 +1713,53 @@ export function getRepeatableQuestById(questId) {
 export function getCompanionById(companionId) {
   return RECRUITABLE_COMPANIONS.find((c) => c.id === companionId);
 }
+
+/**
+ * 全6秘境共通の「覚醒深度（深度 0〜5）」マスター設定
+ */
+export const SECRET_DEPTH_CONFIG = {
+  maxDepth: 5,
+  fieldWinsPerDepth: 25,
+  levelStep: 12,
+  hpMultBase: 1.62,
+  offenseMultBase: 1.24,
+  defenseMultBase: 1.18,
+  spdFlatStep: 14,
+  defIgnoreStep: 0.05,
+  maxDefIgnore: 0.65,
+  expMultPerDepth: 0.55,
+  goldMultPerDepth: 0.65,
+  rarityBonusPerDepth: 80,
+  dropRatePctPerDepth: 8,
+  equipStatBonusPctPerDepth: 3,
+  firstClearRewards: {
+    1: { gold: 25000, protectStones: 1, shardCount: 2 },
+    2: { gold: 40000, protectStones: 1, shardCount: 3 },
+    3: { gold: 60000, protectStones: 2, shardCount: 4 },
+    4: { gold: 90000, protectStones: 2, shardCount: 5 },
+    5: { gold: 150000, protectStones: 3, shardCount: 8 }
+  }
+};
+
+/**
+ * 覚醒深度（0〜5）に応じた敵強化＆報酬倍率オブジェクトを返す
+ * @param {number} depth
+ * @returns {object}
+ */
+export function getSecretDepthMultipliers(depth) {
+  const d = Math.max(0, Math.min(SECRET_DEPTH_CONFIG.maxDepth, Math.floor(Number(depth) || 0)));
+  return {
+    depth: d,
+    levelAdd: d * SECRET_DEPTH_CONFIG.levelStep,
+    hpMult: Math.pow(SECRET_DEPTH_CONFIG.hpMultBase, d),
+    offenseMult: Math.pow(SECRET_DEPTH_CONFIG.offenseMultBase, d),
+    defenseMult: Math.pow(SECRET_DEPTH_CONFIG.defenseMultBase, d),
+    spdAdd: d * SECRET_DEPTH_CONFIG.spdFlatStep,
+    defIgnoreAdd: d * SECRET_DEPTH_CONFIG.defIgnoreStep,
+    expMult: 1 + d * SECRET_DEPTH_CONFIG.expMultPerDepth,
+    goldMult: 1 + d * SECRET_DEPTH_CONFIG.goldMultPerDepth,
+    rarityBonusAdd: d * SECRET_DEPTH_CONFIG.rarityBonusPerDepth,
+    dropRatePctAdd: d * SECRET_DEPTH_CONFIG.dropRatePctPerDepth,
+    equipStatBonusPct: d * SECRET_DEPTH_CONFIG.equipStatBonusPctPerDepth
+  };
+}

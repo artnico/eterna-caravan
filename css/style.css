@@ -3030,3 +3030,64 @@ body {
   border-top: 1px solid var(--border-color);
   text-align: center;
 }
+
+/* 秘境「覚醒深度（0〜5）」セレクタ・探索バー */
+.secret-depth-box {
+  margin-top: 6px;
+  padding: 6px 8px;
+  border-radius: 8px;
+  border: 1px solid rgba(168, 85, 247, 0.35);
+  background-color: rgba(88, 28, 135, 0.14);
+}
+
+.secret-depth-chips {
+  display: grid;
+  grid-template-columns: repeat(6, 1fr);
+  gap: 3px;
+}
+
+.secret-depth-chip {
+  padding: 4px 2px;
+  font-size: 10px;
+  font-weight: 700;
+  border-radius: 5px;
+  border: 1px solid var(--border-color);
+  background-color: var(--bg-card-sub);
+  color: var(--text-muted);
+  cursor: pointer;
+}
+
+.secret-depth-chip.cleared {
+  border-color: rgba(245, 196, 81, 0.55);
+  color: var(--accent-gold);
+}
+
+.secret-depth-chip.active {
+  background-color: #6b21a8;
+  border-color: #c084fc;
+  color: #ffffff;
+}
+
+.secret-depth-chip:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.secret-depth-bar {
+  margin-top: 6px;
+  padding: 5px 8px;
+  border-radius: 6px;
+  border: 1px solid rgba(168, 85, 247, 0.45);
+  background-color: rgba(88, 28, 135, 0.2);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  font-size: 11px;
+  color: var(--text-main);
+}
+
+.map-unique-locked {
+  opacity: 0.6;
+  border-style: dashed !important;
+}

@@ -14,12 +14,13 @@ import {
 import { getMasteryById, computeMasteryPassiveValue } from "../data/masteries.js";
 import { getSkillById, SKILL_GROWTH_CONFIG } from "../data/skills.js";
 import {
+  AFFIXES,
   getItemById,
   RARITY_META,
   isSubWeaponCompatibleWithMain,
   getSubWeaponType
 } from "../data/items.js";
-import { REGIONS } from "../data/regions.js";
+import { REGIONS, SECRET_DEPTH_CONFIG } from "../data/regions.js";
 import { RELICS } from "../data/relics.js";
 import { getAchievementById } from "../data/achievements.js";
 import {
@@ -133,7 +134,7 @@ export function createInitialRecords() {
 
 export function createInitialState() {
   return {
-    version: 10,
+    version: 12,
     currentRegionId: "arcadia",
     currentSpotId: "arcadia_highway_1",
     gold: 0,
@@ -145,6 +146,7 @@ export function createInitialState() {
     unlockedSpots: ["arcadia_highway_1", "arcadia_old_ruins", "arcadia_checkpoint_beluga"],
     newUnlockedSpots: [],
     clearedDungeons: [],
+    secretDepths: {},
     completedQuests: [],
     claimedAchievements: [],
     equippedTitleId: null,
@@ -282,7 +284,7 @@ function migrateState(state) {
   const merged = {
     ...base,
     ...state,
-    version: 11,
+    version: 12,
     unreadLootCount: state.unreadLootCount || 0,
     exploreBlessing:
       state.exploreBlessing && state.exploreBlessing.remainingBattles > 0
@@ -292,6 +294,27 @@ function migrateState(state) {
     unlockedSpots: Array.from(unlockedSet),
     newUnlockedSpots: Array.isArray(state.newUnlockedSpots) ? state.newUnlockedSpots : [],
     clearedDungeons: Array.isArray(state.clearedDungeons) ? state.clearedDungeons : [],
+    secretDepths: (() => {
+      const out = {};
+      const maxD = SECRET_DEPTH_CONFIG.maxDepth || 5;
+      for (const [spId, raw] of Object.entries(state.secretDepths || {})) {
+        if (!raw || typeof raw !== "object") continue;
+        const maxUnlocked = Math.max(0, Math.min(maxD, Math.floor(Number(raw.maxUnlocked) || 0)));
+        const selected = Math.max(0, Math.min(maxUnlocked, Math.floor(Number(raw.selected) || 0)));
+        const fieldWins = Math.max(0, Math.floor(Number(raw.fieldWins) || 0));
+        const clearedDepths = Array.isArray(raw.clearedDepths)
+          ? Array.from(
+              new Set(
+                raw.clearedDepths
+                  .map((d) => Math.floor(Number(d) || 0))
+                  .filter((d) => d >= 1 && d <= maxD)
+              )
+            )
+          : [];
+        out[spId] = { maxUnlocked, selected, fieldWins, clearedDepths };
+      }
+      return out;
+    })(),
     completedQuests: Array.isArray(state.completedQuests) ? state.completedQuests : [],
     claimedAchievements: Array.isArray(state.claimedAchievements)
       ? state.claimedAchievements
@@ -1606,4 +1629,151 @@ export function recordMaxEnhance(state, enhanceLevel) {
   if (enhanceLevel > (Number(rec.maxEnhanceReached) || 0)) {
     rec.maxEnhanceReached = enhanceLevel;
   }
+}
+
+/**
+ * 指定秘境スポットの覚醒深度ステータスを返す
+ * @param {object} state
+ * @param {string} spotId
+ * @returns {{ maxUnlocked: number, selected: number, fieldWins: number, clearedDepths: Array<number> }}
+ */
+export function getSecretRealmDepthState(state, spotId) {
+  if (!state || !spotId) {
+    return { maxUnlocked: 0, selected: 0, fieldWins: 0, clearedDepths: [] };
+  }
+  const raw = state.secretDepths?.[spotId];
+  const maxD = SECRET_DEPTH_CONFIG.maxDepth || 5;
+  const maxUnlocked = Math.max(0, Math.min(maxD, Math.floor(Number(raw?.maxUnlocked) || 0)));
+  const selectedRaw = Math.max(0, Math.min(maxD, Math.floor(Number(raw?.selected) || 0)));
+  const selected = state?.settings?.debugMode ? selectedRaw : Math.min(maxUnlocked, selectedRaw);
+  const fieldWins = Math.max(0, Math.floor(Number(raw?.fieldWins) || 0));
+  const clearedDepths = Array.isArray(raw?.clearedDepths) ? [...raw.clearedDepths] : [];
+  return { maxUnlocked, selected, fieldWins, clearedDepths };
+}
+
+/**
+ * 指定秘境スポットで現在選択中の覚醒深度を返す
+ * @param {object} state
+ * @param {string} spotId
+ * @returns {number}
+ */
+export function getSelectedSecretDepth(state, spotId) {
+  return getSecretRealmDepthState(state, spotId).selected;
+}
+
+/**
+ * 指定秘境スポットの選択覚醒深度を更新して保存する
+ * @param {object} state
+ * @param {string} spotId
+ * @param {number} depth
+ * @returns {number}
+ */
+export function setSelectedSecretDepth(state, spotId, depth) {
+  if (!state || !spotId) return 0;
+  if (!state.secretDepths) state.secretDepths = {};
+  const maxD = SECRET_DEPTH_CONFIG.maxDepth || 5;
+  const cur = getSecretRealmDepthState(state, spotId);
+  const limit = state?.settings?.debugMode ? maxD : cur.maxUnlocked;
+  const clamped = Math.max(0, Math.min(limit, Math.floor(Number(depth) || 0)));
+  state.secretDepths[spotId] = {
+    ...cur,
+    selected: clamped
+  };
+  saveState(state);
+  return clamped;
+}
+
+/**
+ * 全秘境で踏破・制覇済みの最高覚醒深度を返す（実績判定用）
+ * @param {object} state
+ * @returns {number}
+ */
+export function getMaxSecretDepthCleared(state) {
+  let best = 0;
+  for (const entry of Object.values(state?.secretDepths || {})) {
+    for (const d of entry?.clearedDepths || []) {
+      if (d > best) best = d;
+    }
+  }
+  return best;
+}
+
+/**
+ * 秘境の覚醒深度進行＆初達成報酬付与を処理する
+ * @param {object} state
+ * @param {string} spotId
+ * @param {number} clearedDepth
+ * @param {{ isDungeon?: boolean }} [options={}]
+ * @returns {{ unlockedNewDepth: boolean, newMaxDepth: number, clearedRewardDepth: number|null, rewardNotes: Array<string> }}
+ */
+export function advanceSecretRealmDepth(state, spotId, clearedDepth, options = {}) {
+  const result = {
+    unlockedNewDepth: false,
+    newMaxDepth: 0,
+    clearedRewardDepth: null,
+    rewardNotes: []
+  };
+  if (!state || !spotId) return result;
+  if (!state.secretDepths) state.secretDepths = {};
+  const maxD = SECRET_DEPTH_CONFIG.maxDepth || 5;
+  const cur = getSecretRealmDepthState(state, spotId);
+  const d = Math.max(0, Math.min(maxD, Math.floor(Number(clearedDepth) || 0)));
+
+  const grantDepthReward = (targetDepth) => {
+    const rw = SECRET_DEPTH_CONFIG.firstClearRewards?.[targetDepth];
+    if (!rw || cur.clearedDepths.includes(targetDepth)) return;
+    cur.clearedDepths.push(targetDepth);
+    result.clearedRewardDepth = targetDepth;
+    if (!state.inventory) {
+      state.inventory = { equipment: [], materials: {}, affixShards: {}, keyItems: [] };
+    }
+    if (!state.inventory.materials) state.inventory.materials = {};
+    if (!state.inventory.affixShards) state.inventory.affixShards = {};
+    if (rw.gold) {
+      state.gold += rw.gold;
+      recordStatIncrement(state, "totalGoldEarned", rw.gold);
+      result.rewardNotes.push(`+${rw.gold.toLocaleString()} G`);
+    }
+    if (rw.protectStones) {
+      state.inventory.materials.mat_protect_stone =
+        (state.inventory.materials.mat_protect_stone || 0) + rw.protectStones;
+      recordMaterialDiscovered(state, "mat_protect_stone");
+      result.rewardNotes.push(`🛡星護の保護石×${rw.protectStones}`);
+    }
+    if (rw.shardCount && AFFIXES.length > 0) {
+      const af = AFFIXES[Math.floor(Math.random() * AFFIXES.length)];
+      state.inventory.affixShards[af.id] =
+        (state.inventory.affixShards[af.id] || 0) + rw.shardCount;
+      result.rewardNotes.push(`💠${af.name}の欠片×${rw.shardCount}`);
+    }
+  };
+
+  if (options.isDungeon) {
+    if (d >= 1) {
+      grantDepthReward(d);
+    }
+    if (d >= cur.maxUnlocked && cur.maxUnlocked < maxD) {
+      cur.maxUnlocked = Math.min(maxD, d + 1);
+      result.unlockedNewDepth = true;
+    }
+  } else {
+    const reqWins = SECRET_DEPTH_CONFIG.fieldWinsPerDepth || 25;
+    if (d === cur.maxUnlocked && (cur.maxUnlocked < maxD || !cur.clearedDepths.includes(maxD))) {
+      cur.fieldWins += 1;
+      if (cur.fieldWins >= reqWins) {
+        cur.fieldWins = 0;
+        if (d >= 1) {
+          grantDepthReward(d);
+        }
+        if (cur.maxUnlocked < maxD) {
+          cur.maxUnlocked += 1;
+          result.unlockedNewDepth = true;
+        }
+      }
+    }
+  }
+
+  result.newMaxDepth = cur.maxUnlocked;
+  state.secretDepths[spotId] = cur;
+  return result;
 }

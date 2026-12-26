@@ -3,7 +3,12 @@
  * ノード分岐進行（5ステップ前後＋最奥ボス）、HP/MP引き継ぎ、ポーション管理、初踏破報酬＆新国解放を担当
  */
 
-import { getRegionById, getSpotById } from "../../data/regions.js";
+import {
+  getRegionById,
+  getSpotById,
+  SECRET_DEPTH_CONFIG,
+  getSecretDepthMultipliers
+} from "../../data/regions.js";
 import { getEnemyById } from "../../data/enemies.js";
 import { AFFIXES, RARITY_META, getMaterialById } from "../../data/items.js";
 import { getMasteryById, computeMasteryPassiveValue } from "../../data/masteries.js";
@@ -14,6 +19,8 @@ import {
 } from "../../data/dungeonEvents.js";
 import {
   calculateCharacterStats,
+  getSelectedSecretDepth,
+  advanceSecretRealmDepth,
   appendBattleLog,
   saveState,
   recordItemDiscovered,
@@ -53,6 +60,7 @@ export class DungeonEngine {
     this.phase = "idle"; // idle | choosing_node | in_battle | cleared | failed
     this.region = null;
     this.spot = null;
+    this.secretDepth = 0;
     this.currentStep = 1;
     this.totalSteps = 5;
     this.potions = 3;
@@ -89,7 +97,7 @@ export class DungeonEngine {
    * @param {string} regionId
    * @param {string} spotId
    */
-  enterDungeon(regionId, spotId) {
+  enterDungeon(regionId, spotId, depthOverride = null) {
     const region = getRegionById(regionId);
     const spot = getSpotById(spotId);
     if (!region || !spot) return;
@@ -106,6 +114,11 @@ export class DungeonEngine {
     this.phase = "choosing_node";
     this.region = region;
     this.spot = spot;
+    this.secretDepth = spot.is_secret_realm
+      ? depthOverride !== null
+        ? Math.max(0, Math.min(SECRET_DEPTH_CONFIG.maxDepth, Number(depthOverride) || 0))
+        : getSelectedSecretDepth(this.state, spot.id)
+      : 0;
     this.currentStep = 1;
     this.totalSteps = spot.steps || 5;
     const expLoreDef = getMasteryById("expedition_lore");
@@ -117,7 +130,8 @@ export class DungeonEngine {
       ? computeMasteryPassiveValue(expLoreDef, "dungeon_potion_bonus", maxExpLoreRank)
       : 0;
     this.potions = 3 + extraPotions;
-    this.lastEventText = `『${spot.name}』へ足を踏み入れた！（探索中はHP/MPを引き継ぎます）`;
+    const depthLabel = this.secretDepth > 0 ? `［覚醒深度 ${this.secretDepth}］` : "";
+    this.lastEventText = `『${spot.name}』${depthLabel}へ足を踏み入れた！（探索中はHP/MPを引き継ぎます）`;
     this.runSummary = {
       gainedGold: 0,
       gainedItems: 0,
@@ -141,7 +155,7 @@ export class DungeonEngine {
 
     appendBattleLog(
       this.state,
-      `=== ダンジョン探索開始：${spot.name}（全${this.totalSteps}ステップ） ===`,
+      `=== ダンジョン探索開始：${spot.name}${depthLabel}（全${this.totalSteps}ステップ） ===`,
       "discovery"
     );
     this._generateNodeChoices();
@@ -698,6 +712,7 @@ export class DungeonEngine {
       isElite: nodeType === "elite",
       isBoss: nodeType === "boss",
       spot: this.spot,
+      secretDepth: this.secretDepth,
       partyResources: this.partyResources,
       potionsRef,
       onComplete: (result) => {
@@ -874,15 +889,17 @@ export class DungeonEngine {
       }
     } else {
       // 2回目以降の再踏破クリア宝箱（周回の明確な旨味）
+      const depthMults = this.secretDepth > 0 ? getSecretDepthMultipliers(this.secretDepth) : null;
       const clearNotes = [];
-      const clearGold = Math.round(50 + recLv * 25);
+      const clearGold = Math.round((50 + recLv * 25) * (depthMults ? depthMults.goldMult : 1));
       this.state.gold += clearGold;
       this.runSummary.gainedGold += clearGold;
       clearNotes.push(`+${clearGold} G`);
 
-      const dropped = rollEquipmentDrop(this.region?.id || "arcadia", recLv, {
-        rarityBonusPct: (spot?.rarity_bonus_pct || 20) + (isHidden ? 100 : 60),
-        guaranteeMinRarity: "rare"
+      const dropped = rollEquipmentDrop(this.region?.id || "arcadia", recLv + (depthMults ? depthMults.levelAdd : 0), {
+        rarityBonusPct: (spot?.rarity_bonus_pct || 20) + (isHidden ? 100 : 60) + (depthMults ? depthMults.rarityBonusAdd : 0),
+        guaranteeMinRarity: this.secretDepth >= 3 ? "epic" : "rare",
+        statBonusPct: depthMults ? depthMults.equipStatBonusPct : 0
       });
       if (dropped) {
         this.state.inventory.equipment.push(dropped);
@@ -924,8 +941,25 @@ export class DungeonEngine {
       }
     }
 
-    this.lastEventText = `『${spot.name}』を踏破した！`;
-    appendBattleLog(this.state, `=== 祝！『${spot.name}』を踏破！ ===`, "win");
+    // 秘境の覚醒深度進行＆初制覇報酬
+    if (spot?.is_secret_realm) {
+      const depthRes = advanceSecretRealmDepth(this.state, spot.id, this.secretDepth, {
+        isDungeon: true
+      });
+      if (depthRes.clearedRewardDepth !== null && depthRes.rewardNotes.length > 0) {
+        const rwMsg = `覚醒深度 ${depthRes.clearedRewardDepth} 初制覇報酬：${depthRes.rewardNotes.join(" / ")}`;
+        this.runSummary.firstClearMessages.push(rwMsg);
+        appendBattleLog(this.state, `🏆 ${rwMsg}`, "special");
+      }
+      if (depthRes.unlockedNewDepth) {
+        const unlockMsg = `『${spot.name}』の覚醒深度 ${depthRes.newMaxDepth} が解放された！`;
+        this.runSummary.firstClearMessages.push(unlockMsg);
+        appendBattleLog(this.state, `✦ ${unlockMsg}`, "discovery");
+      }
+    }
+
+    this.lastEventText = `『${spot.name}』${this.secretDepth > 0 ? `［覚醒深度 ${this.secretDepth}］` : ""}を踏破した！`;
+    appendBattleLog(this.state, `=== 祝！『${spot.name}』${this.secretDepth > 0 ? `［覚醒深度 ${this.secretDepth}］` : ""}を踏破！ ===`, "win");
     saveState(this.state);
     this._emit();
   }
@@ -961,6 +995,7 @@ export class DungeonEngine {
       phase: this.phase,
       region: this.region,
       spot: this.spot,
+      secretDepth: this.secretDepth,
       currentStep: this.currentStep,
       totalSteps: this.totalSteps,
       potions: this.potions,

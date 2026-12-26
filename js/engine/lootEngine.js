@@ -20,6 +20,7 @@ import {
   getSubWeaponType
 } from "../../data/items.js";
 import { getJobById } from "../../data/jobs.js";
+import { SECRET_DEPTH_CONFIG } from "../../data/regions.js";
 import {
   appendBattleLog,
   findMemberById,
@@ -131,11 +132,13 @@ export function createEquipmentInstance(baseId, options = {}) {
   const rarity = options.rarity || base.rarity || "common";
   const rarityMeta = RARITY_META[rarity] || RARITY_META.common;
   const noVariance = Boolean(options.noVariance);
+  const statBonusPct = Number(options.statBonusPct) || 0;
+  const depthStatMult = statBonusPct > 0 ? 1 + statBonusPct / 100 : 1.0;
 
   const baseOnlyStats = {};
   const stats = {};
   for (const [k, v] of Object.entries(base.base_stats || {})) {
-    const scaled = v * (isCrest ? 1.0 : rarityMeta.statMult);
+    const scaled = v * (isCrest ? 1.0 : rarityMeta.statMult) * depthStatMult;
     const variance = noVariance ? 1.0 : 0.85 + Math.random() * 0.3;
     const val = Math.max(1, Math.round(scaled * variance));
     baseOnlyStats[k] = val;
@@ -367,7 +370,10 @@ export function rollEquipmentDrop(regionId, enemyLevel, options = 0) {
       (crestPool.length > 0 ? crestPool : regionCrests)[
         Math.floor(Math.random() * (crestPool.length > 0 ? crestPool.length : regionCrests.length))
       ];
-    return createEquipmentInstance(pickedCrest.id, { rarity: pickedCrest.rarity });
+    return createEquipmentInstance(pickedCrest.id, {
+      rarity: pickedCrest.rarity,
+      statBonusPct: opts.statBonusPct || 0
+    });
   }
 
   // 敵レベル帯（min_level）に応じた通常ドロップ装備プールを抽出（クラフト限定品・固有ドロップ専用品は除外）
@@ -420,7 +426,8 @@ export function rollEquipmentDrop(regionId, enemyLevel, options = 0) {
     rarity,
     prefix,
     suffix,
-    extraBonus
+    extraBonus,
+    statBonusPct: opts.statBonusPct || 0
   });
 }
 
@@ -439,7 +446,8 @@ export function rollUniqueDropInstance(itemId, regionId, options = {}) {
     prefix,
     suffix,
     extraBonus,
-    isUniqueDrop: true
+    isUniqueDrop: true,
+    statBonusPct: options.statBonusPct || 0
   });
 }
 
@@ -461,6 +469,9 @@ export function processBattleLoot(state, defeatedEnemies, spot, partyBonus) {
   const dropRateMult = 1 + (partyBonus?.dropRatePct || 0) / 100;
   const rareMatBonus = (partyBonus?.rareMaterialPct || 0) / 100;
   const totalRarityUpPct = (partyBonus?.rarityUpPct || 0) + (spot?.rarity_bonus_pct || 0);
+  const secretDepth = Math.max(0, Number(partyBonus?.secretDepth) || 0);
+  const depthStatBonusPct =
+    secretDepth > 0 ? secretDepth * (SECRET_DEPTH_CONFIG.equipStatBonusPctPerDepth || 3) : 0;
   const autoSellMax = state.settings?.autoSellMaxRarity || "none";
   const autoSellOrder = RARITY_META[autoSellMax] ? RARITY_META[autoSellMax].order : -1;
   let droppedCount = 0;
@@ -505,7 +516,8 @@ export function processBattleLoot(state, defeatedEnemies, spot, partyBonus) {
     if (Math.random() < equipChance) {
       const dropped = rollEquipmentDrop(regionId, enemy.level || 1, {
         rarityBonusPct: totalRarityUpPct,
-        preferredDrops: enemy.preferred_drops || null
+        preferredDrops: enemy.preferred_drops || null,
+        statBonusPct: depthStatBonusPct
       });
       if (dropped) {
         recordItemDiscovered(state, dropped.baseId);
@@ -537,13 +549,15 @@ export function processBattleLoot(state, defeatedEnemies, spot, partyBonus) {
       }
     }
 
-    // 3. 敵固有レアドロップ判定（通常ドロップとは独立・自動売却対象外・ドロップ率補正のみ乗算）
+    // 3. 敵固有レアドロップ判定（通常ドロップとは独立・自動売却対象外・ドロップ率補正のみ乗算・深度解放条件判定）
     for (const uDrop of enemy.unique_drops || []) {
+      if ((uDrop.min_depth || 0) > secretDepth) continue;
       const uChance = Math.min(0.5, (uDrop.chance || 0.004) * dropRateMult);
       if (Math.random() < uChance) {
         const uItem = rollUniqueDropInstance(uDrop.item_id, regionId, {
           rarityBonusPct: totalRarityUpPct,
-          minRarity: uDrop.min_rarity || "rare"
+          minRarity: uDrop.min_rarity || "rare",
+          statBonusPct: depthStatBonusPct
         });
         if (!uItem) continue;
         state.inventory.equipment.push(uItem);

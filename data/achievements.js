@@ -204,6 +204,26 @@ export const ACHIEVEMENTS = [
     bonus: { expGainPct: 3, jobExpPct: 4, rarityUpPct: 5 }
   },
   {
+    id: "ach_secret_depth_1",
+    category: "adventure",
+    name: "秘境覚醒・第一層",
+    description: "いずれかの秘境で覚醒深度1を制覇する。",
+    awardTitle: "深淵への挑戦者",
+    condition: { type: "max_secret_depth_cleared", target: 1 },
+    rewards: { gold: 25000, protectStone: 1 },
+    bonus: { dropRatePct: 2, rarityUpPct: 4 }
+  },
+  {
+    id: "ach_secret_depth_5",
+    category: "adventure",
+    name: "深淵の極致踏破",
+    description: "いずれかの秘境で覚醒深度5を制覇する。",
+    awardTitle: "覚醒深淵の覇者",
+    condition: { type: "max_secret_depth_cleared", target: 5 },
+    rewards: { gold: 100000, protectStone: 3 },
+    bonus: { expGainPct: 4, jobExpPct: 5, rarityUpPct: 8 }
+  },
+  {
     id: "ach_town_lv7_1",
     category: "adventure",
     name: "街の大恩人",

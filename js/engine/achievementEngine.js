@@ -9,6 +9,7 @@ import { SKILL_GROWTH_CONFIG } from "../../data/skills.js";
 import {
   getAllMembers,
   getCharacterMasteredJobs,
+  getMaxSecretDepthCleared,
   hasKeyItem,
   appendBattleLog,
   saveState
@@ -102,6 +103,9 @@ export function getAchievementProgress(state, def) {
       break;
     case "total_crafts":
       current = rec.totalCrafts || 0;
+      break;
+    case "max_secret_depth_cleared":
+      current = getMaxSecretDepthCleared(state);
       break;
     default:
       current = 0;

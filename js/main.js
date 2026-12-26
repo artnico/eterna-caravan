@@ -16,6 +16,7 @@ import {
   findMemberById,
   getCompletedExpeditionCount,
   getEquippedTitleText,
+  setSelectedSecretDepth,
   isMemberOnExpedition,
   appendBattleLog
 } from "./state.js";
@@ -147,6 +148,13 @@ const exploreView = createExploreView(tabPanels.explore, {
   },
   onRetreatToRegion: (regionId, spotId) => {
     if (dungeonEngine) dungeonEngine.retreatToField(regionId, spotId);
+  },
+  onSetSecretDepth: (spotId, depth) => {
+    setSelectedSecretDepth(state, spotId, depth);
+    if (battleEngine && battleEngine.mode === "field" && state.currentSpotId === spotId) {
+      battleEngine.startNewBattle();
+    }
+    renderCurrentTab(battleEngine.getSnapshot());
   }
 });
 
@@ -496,6 +504,13 @@ const mapHandlers = {
   },
   onOpenEncyclopedia: () => {
     openEncyclopedia();
+  },
+  onSetSecretDepth: (spotId, depth) => {
+    setSelectedSecretDepth(state, spotId, depth);
+    if (battleEngine && battleEngine.mode === "field" && state.currentSpotId === spotId) {
+      battleEngine.startNewBattle();
+    }
+    renderCurrentTab(battleEngine.getSnapshot());
   }
 };
 

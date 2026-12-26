@@ -10,6 +10,7 @@ import {
   getStatusMeta
 } from "../../data/skills.js";
 import { getEffectiveMpCost } from "../state.js";
+import { SECRET_DEPTH_CONFIG } from "../../data/regions.js";
 
 /**
  * 状態異常配列からバッジHTMLを生成する
@@ -81,6 +82,7 @@ export function createExploreView(container, handlers) {
           <button type="button" class="btn btn-small btn-danger" id="btn-retreat-battle">撤退して帰還</button>
         </div>
         <div class="blessing-bar" id="exp-blessing-bar" hidden></div>
+        <div class="secret-depth-bar" id="exp-secret-depth-bar" hidden></div>
       </section>
 
       <!-- 手動ダンジョン進行・分岐選択／踏破サマリーパネル -->
@@ -135,6 +137,7 @@ export function createExploreView(container, handlers) {
   const dungeonBattleControlsEl = container.querySelector("#exp-dungeon-battle-controls");
   const dungeonBattleHintEl = container.querySelector("#exp-dungeon-battle-hint");
   const blessingBarEl = container.querySelector("#exp-blessing-bar");
+  const secretDepthBarEl = container.querySelector("#exp-secret-depth-bar");
   const retreatBattleBtnEl = container.querySelector("#btn-retreat-battle");
 
   const toggleBtnEl = container.querySelector("#btn-toggle-battle");
@@ -194,6 +197,12 @@ export function createExploreView(container, handlers) {
 
   retreatBattleBtnEl.addEventListener("click", () => {
     handlers.onRetreatDungeon?.();
+  });
+
+  secretDepthBarEl.addEventListener("click", (event) => {
+    const btn = event.target.closest(".btn-exp-depth-step");
+    if (!btn || btn.disabled) return;
+    handlers.onSetSecretDepth?.(btn.dataset.spotId, Number(btn.dataset.depth));
   });
 
   for (const btn of speedBtns) {
@@ -527,7 +536,7 @@ export function createExploreView(container, handlers) {
         <div class="section-header-row">
           <div>
             <div class="spot-region-label">${dungeonSnapshot.region?.name || ""} / 手動ダンジョン探索</div>
-            <h2>${spot?.name || ""}</h2>
+            <h2>${spot?.name || ""}${dungeonSnapshot.secretDepth > 0 ? `［深${dungeonSnapshot.secretDepth}］` : ""}</h2>
           </div>
           <span class="badge badge-manual">Step ${dungeonSnapshot.currentStep} / ${dungeonSnapshot.totalSteps}</span>
         </div>
@@ -628,11 +637,17 @@ export function createExploreView(container, handlers) {
             ? "迷宮道中オート"
             : "手動ダンジョン戦闘"
       }`;
-      spotNameEl.textContent = snapshot.dungeonSpot.name;
+      spotNameEl.textContent =
+        snapshot.dungeonSecretDepth > 0
+          ? `${snapshot.dungeonSpot.name}［深${snapshot.dungeonSecretDepth}］`
+          : snapshot.dungeonSpot.name;
       spotDescEl.textContent = snapshot.dungeonSpot.description;
     } else {
       regionNameEl.textContent = snapshot.region ? snapshot.region.name : "";
-      spotNameEl.textContent = snapshot.spot ? snapshot.spot.name : "";
+      spotNameEl.textContent =
+        snapshot.spot?.is_secret_realm && snapshot.secretDepth > 0
+          ? `${snapshot.spot.name}［深${snapshot.secretDepth}］`
+          : snapshot.spot ? snapshot.spot.name : "";
       spotDescEl.textContent = snapshot.spot ? snapshot.spot.description : "";
     }
 
@@ -677,6 +692,29 @@ export function createExploreView(container, handlers) {
     } else {
       blessingBarEl.hidden = true;
       blessingBarEl.innerHTML = "";
+    }
+
+    if (!inDungeonBattle && snapshot.spot?.is_secret_realm && snapshot.secretDepthState) {
+      const ds = snapshot.secretDepthState;
+      const maxD = SECRET_DEPTH_CONFIG.maxDepth || 5;
+      const limit = snapshot.debugMode ? maxD : ds.maxUnlocked;
+      const effLv = (snapshot.spot.recommended_lv || 75) + ds.selected * (SECRET_DEPTH_CONFIG.levelStep || 12);
+      const reqWins = SECRET_DEPTH_CONFIG.fieldWinsPerDepth || 25;
+      const progText =
+        ds.maxUnlocked < maxD || !ds.clearedDepths.includes(maxD)
+          ? `進捗 ${ds.fieldWins}/${reqWins}勝`
+          : "全深度制覇";
+      secretDepthBarEl.hidden = false;
+      secretDepthBarEl.innerHTML = `
+        <span>✨ 覚醒深度 <strong>${ds.selected}/${maxD}</strong>（推奨Lv.${effLv}・${progText}）</span>
+        <span class="btn-group">
+          <button type="button" class="btn btn-mini btn-exp-depth-step" data-spot-id="${snapshot.spot.id}" data-depth="${ds.selected - 1}" ${ds.selected <= 0 ? "disabled" : ""}>−</button>
+          <button type="button" class="btn btn-mini btn-exp-depth-step" data-spot-id="${snapshot.spot.id}" data-depth="${ds.selected + 1}" ${ds.selected >= limit ? "disabled" : ""}>＋</button>
+        </span>
+      `;
+    } else {
+      secretDepthBarEl.hidden = true;
+      secretDepthBarEl.innerHTML = "";
     }
 
     // 道中探索中 vs 戦闘中のステージ表示切替

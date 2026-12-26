@@ -211,11 +211,15 @@ function renderMonstersTab(state) {
                 canShowName && uItem?.grant_skill_id
                   ? ` <span class="badge badge-eq-skill">⚡固有技</span>`
                   : "";
+              const depthBadge =
+                ud.min_depth > 0
+                  ? ` <span class="badge badge-subtle">深${ud.min_depth}〜</span>`
+                  : "";
               const mark = gotIt ? `<span class="enc-got-mark">✓</span>` : "";
               const rateText = showUniqueRates
                 ? fmtEffectivePct(ud.chance || 0.008, dropRates.dropRateMult, 0, 0.5)
                 : `<span class="hint-text">確率：討伐${cat === "normal" ? analysis.thresholds[2] : analysis.thresholds[1]}体で開示</span>`;
-              return `<div class="enc-drop-row"><span>★${mark}${uName}${skillTag}</span><span>${rateText}</span></div>`;
+              return `<div class="enc-drop-row"><span>★${mark}${uName}${depthBadge}${skillTag}</span><span>${rateText}</span></div>`;
             })
             .join("")
         : "";
