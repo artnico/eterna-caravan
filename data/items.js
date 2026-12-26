@@ -103,6 +103,7 @@ export const MODIFIER_LABELS = {
   reaction_dmg_pct: "連携ダメ強化",
   def_pen_pct: "防御貫通",
   lifesteal_pct: "吸血",
+  lifesteal_cap_pct: "吸血上限",
   dmg_cut_pct: "被ダメ軽減",
   status_resist_pct: "状態異常耐性",
   mp_cost_cut_pct: "MP消費軽減",
@@ -180,6 +181,7 @@ export const EXTRA_OP_POOL = [
   { type: "mod", key: "reaction_dmg_pct", range: [6, 16], weight: 1.0 },
   { type: "mod", key: "def_pen_pct", range: [4, 12], weight: 0.9 },
   { type: "mod", key: "lifesteal_pct", range: [3, 8], weight: 0.8 },
+  { type: "mod", key: "lifesteal_cap_pct", range: [3, 7], weight: 0.65 },
   { type: "mod", key: "dmg_cut_pct", range: [3, 8], weight: 0.9 },
   { type: "mod", key: "status_resist_pct", range: [8, 18], weight: 0.9 },
   { type: "mod", key: "mp_cost_cut_pct", range: [5, 14], weight: 0.9 },
@@ -1368,7 +1370,7 @@ export const BASE_ITEMS = [
     base_price: 285,
     craft_only: true,
     base_stats: { ATK: 44, MATK: 16, SPD: 12 },
-    modifiers: { lifesteal_pct: [6, 11], fire_dmg_pct: [14, 22] },
+    modifiers: { lifesteal_pct: [6, 11], lifesteal_cap_pct: [4, 7], fire_dmg_pct: [14, 22] },
     tags: ["weapon:sword"],
     description: "太陽琥珀を刃に流し込み、斬った相手の生気を吸い上げる秘宝曲刀。"
   },
@@ -1527,7 +1529,7 @@ export const BASE_ITEMS = [
     drop_only: true,
     unique_drop: true,
     base_stats: { ATK: 14, TEC: 4, SPD: 3 },
-    modifiers: { crit_rate_pct: [5, 9], lifesteal_pct: [3, 6] },
+    modifiers: { crit_rate_pct: [5, 9], lifesteal_pct: [3, 6], lifesteal_cap_pct: [3, 5] },
     grant_skill_id: "skill_eq_soul_drain_slash",
     tags: ["weapon:sword"],
     description: "地下礼拝堂の剣士が握り続けていた古剣。敵の生気をわずかに吸い取る。"
@@ -1776,7 +1778,7 @@ export const BASE_ITEMS = [
     drop_only: true,
     unique_drop: true,
     base_stats: { ATK: 56, HP: 70, TEC: 12 },
-    modifiers: { def_pen_pct: [12, 20], lifesteal_pct: [5, 9] },
+    modifiers: { def_pen_pct: [12, 20], lifesteal_pct: [5, 9], lifesteal_cap_pct: [4, 7] },
     grant_skill_id: "skill_eq_obsidian_cleave",
     tags: ["weapon:axe"],
     description: "黒曜石の刃を持つ砂狼由来の戦斧。敵の防御を砕き生気を奪う。"
@@ -2347,7 +2349,7 @@ export const BASE_ITEMS = [
     drop_only: true,
     unique_drop: true,
     base_stats: { ATK: 215, HP: 320, DEF: 48, TEC: 24 },
-    modifiers: { def_pen_pct: [16, 26], crit_dmg_pct: [20, 32], lifesteal_pct: [6, 12], boss_dmg_pct: [14, 24] },
+    modifiers: { def_pen_pct: [16, 26], crit_dmg_pct: [20, 32], lifesteal_pct: [6, 12], lifesteal_cap_pct: [6, 12], boss_dmg_pct: [14, 24] },
     grant_skill_id: "skill_eq_behemoth_meteor",
     tags: ["weapon:greatsword"],
     description: "砂塵巨獣ベヒーモスの角と剛骨から鍛えた無属性大剣。超重撃『巨獣メテオインパクト』を宿す。"
@@ -2456,7 +2458,7 @@ export const BASE_ITEMS = [
     drop_only: true,
     unique_drop: true,
     base_stats: { ATK: 248, HP: 360, DEF: 62, TEC: 26 },
-    modifiers: { fire_dmg_pct: [22, 34], def_pen_pct: [16, 26], lifesteal_pct: [8, 14], boss_dmg_pct: [16, 24] },
+    modifiers: { fire_dmg_pct: [22, 34], def_pen_pct: [16, 26], lifesteal_pct: [8, 14], lifesteal_cap_pct: [8, 14], boss_dmg_pct: [16, 24] },
     tags: ["weapon:axe"],
     description: "【ベヒーモス・深度1〜】熔岩の角を鍛え上げた重戦斧。高吸血・防御貫通・火属性を兼備。"
   },
@@ -2486,7 +2488,7 @@ export const BASE_ITEMS = [
     drop_only: true,
     unique_drop: true,
     base_stats: { HP: 520, ATK: 118, DEF: 96, SPD: 28, TEC: 38 },
-    modifiers: { atk_pct: [14, 22], def_pen_pct: [18, 28], crit_dmg_pct: [26, 40], lifesteal_pct: [8, 14] },
+    modifiers: { atk_pct: [14, 22], def_pen_pct: [18, 28], crit_dmg_pct: [26, 40], lifesteal_pct: [8, 14], lifesteal_cap_pct: [10, 16] },
     grant_skill_id: "skill_eq_behemoth_apocalypse",
     tags: [],
     description: "【ベヒーモス・深度5〜】覚醒した巨獣の覇核紋章。背水超奥義『砂塵巨獣の覇滅撃』を解放する。"
@@ -2879,7 +2881,7 @@ export const CRESTS = [
     region_origin: "aeterna",
     base_price: 700,
     base_stats: { HP: 110, ATK: 38, MATK: 42, TEC: 24, LUK: 22 },
-    modifiers: { dark_dmg_pct: [22, 32], follow_up_pct: [12, 18], rarity_up_pct: [16, 24], lifesteal_pct: [5, 9] },
+    modifiers: { dark_dmg_pct: [22, 32], follow_up_pct: [12, 18], rarity_up_pct: [16, 24], lifesteal_pct: [5, 9], lifesteal_cap_pct: [5, 8] },
     grant_skill_id: "skill_dark_curse",
     unique_effect: {
       id: "void_star_blessing",
@@ -3088,7 +3090,7 @@ export const AFFIXES = [
     name: "吸血の",
     weight_by_region: { zahar: 1.7, beluga: 1.5, default: 1.0 },
     flat_stats: { ATK: [2, 6] },
-    modifiers: { lifesteal_pct: [4, 9] }
+    modifiers: { lifesteal_pct: [4, 9], lifesteal_cap_pct: [3, 6] }
   },
   {
     id: "prefix_ironwall",
@@ -3193,6 +3195,14 @@ export const AFFIXES = [
     weight_by_region: { nornheim: 2.0, aeterna: 1.9, default: 1.0 },
     flat_stats: { ATK: [3, 8] },
     modifiers: { boss_dmg_pct: [10, 20], def_pen_pct: [5, 11] }
+  },
+  {
+    id: "suffix_bloodthirst",
+    type: "suffix",
+    name: "の渇血",
+    weight_by_region: { zahar: 1.9, beluga: 1.6, aeterna: 1.7, default: 1.0 },
+    flat_stats: { HP: [12, 28] },
+    modifiers: { lifesteal_pct: [3, 6], lifesteal_cap_pct: [4, 8] }
   }
 ];
 

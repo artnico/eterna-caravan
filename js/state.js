@@ -1072,6 +1072,7 @@ export function calculateCharacterStats(character) {
     reaction_dmg_pct: 0,
     def_pen_pct: 0,
     lifesteal_pct: 0,
+    lifesteal_cap_pct: 0,
     dmg_cut_pct: 0,
     status_resist_pct: 0,
     mp_cost_cut_pct: 0,
@@ -1307,6 +1308,8 @@ export function calculateCharacterStats(character) {
   finalStats.reactionDmgPct = Math.round(mods.reaction_dmg_pct || 0);
   finalStats.defPenPct = Math.min(60, Math.round(mods.def_pen_pct || 0));
   finalStats.lifestealPct = Math.min(35, Math.round(mods.lifesteal_pct || 0));
+  finalStats.lifestealCapBonusPct = Math.min(32, Math.round(mods.lifesteal_cap_pct || 0));
+  finalStats.lifestealCapPct = Math.min(40, 8 + finalStats.lifestealCapBonusPct);
   finalStats.dmgCutPct = Math.min(55, Math.round(mods.dmg_cut_pct || 0));
   finalStats.statusResistPct = Math.min(85, Math.round(mods.status_resist_pct || 0));
   finalStats.mpCostCutPct = Math.min(60, Math.round(mods.mp_cost_cut_pct || 0));
@@ -1367,6 +1370,8 @@ export function calculateCharacterStats(character) {
     reactionDmgPct: finalStats.reactionDmgPct,
     defPenPct: finalStats.defPenPct,
     lifestealPct: finalStats.lifestealPct,
+    lifestealCapBonusPct: finalStats.lifestealCapBonusPct,
+    lifestealCapPct: finalStats.lifestealCapPct,
     dmgCutPct: finalStats.dmgCutPct,
     statusResistPct: finalStats.statusResistPct,
     mpCostCutPct: finalStats.mpCostCutPct,

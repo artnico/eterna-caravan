@@ -570,6 +570,7 @@ export class BattleEngine {
 
       this.pendingActorId = null;
       this.phase = "fighting";
+      this._advanceAllyCooldowns(actor, null);
       this._tickDownStatuses(actor);
       if (this.running) {
         this._scheduleNextTick(false);
@@ -579,7 +580,13 @@ export class BattleEngine {
     }
 
     const skill = getSkillById(skillId);
-    if (!skill || actor.mp < getEffectiveMpCost(actor, skill)) return;
+    if (
+      !skill ||
+      actor.mp < getEffectiveMpCost(actor, skill) ||
+      (actor.skillCooldowns?.[skill.id] || 0) > 0
+    ) {
+      return;
+    }
 
     this.pendingActorId = null;
     this.phase = "fighting";
@@ -1977,6 +1984,7 @@ export class BattleEngine {
       statuses: [],
       defending: false,
       gutsUsed: false,
+      skillCooldowns: {},
       skills,
       skillMetaMap
     };
@@ -2394,6 +2402,48 @@ export class BattleEngine {
   }
 
   /**
+   * 味方スキルのクールタイム（行動数）を返す（装備固有・強化エピソード固有は既定2T）
+   * @param {object} actor
+   * @param {object} skill
+   * @returns {number}
+   */
+  _getSkillCooldownTurns(actor, skill) {
+    if (!skill) return 0;
+    if (Number(skill.cooldown_turns) > 0) {
+      return Math.floor(Number(skill.cooldown_turns));
+    }
+    const meta = actor?.skillMetaMap?.[skill.id];
+    if (meta?.source === "unique" || meta?.source === "innate") {
+      return 2;
+    }
+    return 0;
+  }
+
+  /**
+   * 味方の行動終了時に既存クールタイムを減算し、使用スキルのクールタイムを設定する
+   * @param {object} actor
+   * @param {object|null} usedSkill
+   */
+  _advanceAllyCooldowns(actor, usedSkill) {
+    if (!actor.skillCooldowns) {
+      actor.skillCooldowns = {};
+    }
+    for (const [skId, rem] of Object.entries(actor.skillCooldowns)) {
+      if (rem <= 1) {
+        delete actor.skillCooldowns[skId];
+      } else {
+        actor.skillCooldowns[skId] = rem - 1;
+      }
+    }
+    if (usedSkill && usedSkill.id) {
+      const cd = this._getSkillCooldownTurns(actor, usedSkill);
+      if (cd > 0) {
+        actor.skillCooldowns[usedSkill.id] = cd;
+      }
+    }
+  }
+
+  /**
    * 味方の行動を実行する（自動AIまたは手動選択スキル）
    * @param {object} actor
    * @param {Array} aliveEnemies
@@ -2451,6 +2501,7 @@ export class BattleEngine {
         `🛡 ${actor.name} は身を固めて防御した！（被ダメ半減・MP+${defendMpGain}）`,
         "heal"
       );
+      this._advanceAllyCooldowns(actor, skill);
       this._tickDownStatuses(actor);
       return;
     }
@@ -2533,6 +2584,7 @@ export class BattleEngine {
           "heal"
         );
       }
+      this._advanceAllyCooldowns(actor, skill);
       this._tickDownStatuses(actor);
       return;
     }
@@ -2766,17 +2818,19 @@ export class BattleEngine {
       );
     }
 
-    // 吸血OP・スキル固有吸血処理
+    // 吸血OP・スキル固有吸血処理（1行動あたりの回復量に基礎8%＋吸血上限突破の上限あり）
     const lifestealPct = Math.min(60, (actor.stats?.lifestealPct || 0) + (skill.lifesteal_pct || 0));
     if (totalDealtDmg > 0 && lifestealPct > 0 && actor.hp > 0 && actor.hp < actor.maxHp) {
-      const drain = Math.min(
-        actor.maxHp - actor.hp,
-        Math.max(1, Math.round((totalDealtDmg * lifestealPct) / 100))
-      );
+      const capPct = Math.min(40, actor.stats?.lifestealCapPct || 8);
+      const maxDrain = Math.max(1, Math.round((actor.maxHp * capPct) / 100));
+      const rawDrain = Math.max(1, Math.round((totalDealtDmg * lifestealPct) / 100));
+      const cappedDrain = Math.min(rawDrain, maxDrain);
+      const drain = Math.min(actor.maxHp - actor.hp, cappedDrain);
       actor.hp += drain;
+      const capNote = rawDrain > maxDrain ? `（上限${capPct}%）` : "";
       appendBattleLog(
         this.state,
-        `🩸 ${actor.name} の吸血！ HPを ${drain} 吸収した（${actor.hp}/${actor.maxHp}）`,
+        `🩸 ${actor.name} の吸血！ HPを ${drain} 吸収した${capNote}（${actor.hp}/${actor.maxHp}）`,
         "heal"
       );
     }
@@ -2881,6 +2935,7 @@ export class BattleEngine {
       this.selectedTargetId = nextAlive ? nextAlive.id : null;
     }
 
+    this._advanceAllyCooldowns(actor, skill);
     this._tickDownStatuses(actor);
   }
 
@@ -3200,10 +3255,13 @@ export class BattleEngine {
 
         const lifestealPct = Math.min(35, target.stats?.lifestealPct || 0);
         if (dealtCounter > 0 && lifestealPct > 0 && target.hp < target.maxHp) {
-          const drain = Math.min(
-            target.maxHp - target.hp,
-            Math.max(1, Math.round((dealtCounter * lifestealPct) / 100))
+          const counterCapPct = Math.min(
+            25,
+            5 + Math.floor((target.stats?.lifestealCapBonusPct || 0) * 0.5)
           );
+          const maxDrain = Math.max(1, Math.round((target.maxHp * counterCapPct) / 100));
+          const rawDrain = Math.max(1, Math.round((dealtCounter * lifestealPct) / 100));
+          const drain = Math.min(target.maxHp - target.hp, Math.min(rawDrain, maxDrain));
           target.hp += drain;
         }
         if (actor.hp <= 0) {
@@ -3233,7 +3291,13 @@ export class BattleEngine {
     const basicAttack = getSkillById("skill_basic_attack");
     const activeSkills = (actor.skills || [])
       .map((id) => getSkillById(id))
-      .filter((s) => s && s.type === "active" && actor.mp >= getEffectiveMpCost(actor, s));
+      .filter(
+        (s) =>
+          s &&
+          s.type === "active" &&
+          actor.mp >= getEffectiveMpCost(actor, s) &&
+          !(actor.skillCooldowns?.[s.id] > 0)
+      );
 
     const healSkills = activeSkills.filter((s) => s.is_heal);
     const allyHealSkills = healSkills.filter(

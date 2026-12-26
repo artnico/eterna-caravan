@@ -1300,7 +1300,7 @@ export const JOBS = [
     id: "dark_knight",
     name: "暗黒騎士",
     tier: 3,
-    master_bonus: { stat_pct_bonus: { ATK: 0.04, HP: 0.04 }, modifiers: { lifesteal_pct: 4, on_kill_heal_pct: 4 }, summary: "ATK/HP+4% / 吸血+4% / 討伐回復+4%" },
+    master_bonus: { stat_pct_bonus: { ATK: 0.04, HP: 0.04 }, modifiers: { lifesteal_pct: 4, lifesteal_cap_pct: 4, on_kill_heal_pct: 4 }, summary: "ATK/HP+4% / 吸血+4% / 吸血上限+4% / 討伐回復+4%" },
     role: "前衛・高吸血＆防御破壊重戦士",
     description: "狂戦士の破壊力と呪術の闇を宿す不屈の黒騎士。生気を奪いながら単騎でも戦線を維持する。",
     unlock_conditions: {
@@ -1518,7 +1518,7 @@ export const JOBS = [
     id: "abyss_overlord",
     name: "終焉の覇王",
     tier: 4,
-    master_bonus: { stat_pct_bonus: { HP: 0.06, ATK: 0.06 }, modifiers: { lifesteal_pct: 6, def_pen_pct: 6 }, summary: "HP/ATK+6% / 吸血+6% / 防御貫通+6%" },
+    master_bonus: { stat_pct_bonus: { HP: 0.06, ATK: 0.06 }, modifiers: { lifesteal_pct: 6, lifesteal_cap_pct: 6, def_pen_pct: 6 }, summary: "HP/ATK+6% / 吸血+6% / 吸血上限+6% / 防御貫通+6%" },
     role: "前衛・背水火力＆不屈の重覇王",
     description: "自ら血を削り絶境で火力を跳ね上げる破壊の覇王。超吸血と一度限りの不屈で死線を支配する。",
     unlock_conditions: {

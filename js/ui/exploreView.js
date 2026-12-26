@@ -417,7 +417,11 @@ export function createExploreView(container, handlers) {
       snapshot.enemies.find((e) => e.hp > 0);
     const enemyStatuses = (targetEnemy?.statuses || []).map((s) => s.id).join(",");
     const isCharging = Boolean(targetEnemy?.charging);
-    const sig = `${actor.id}:${actor.mp}:${actor.stats?.mpCostCutPct || 0}:${(actor.skills || []).join(",")}:${
+    const cdKey = Object.entries(actor.skillCooldowns || {})
+      .sort()
+      .map(([k, v]) => `${k}:${v}`)
+      .join(",");
+    const sig = `${actor.id}:${actor.mp}:${actor.stats?.mpCostCutPct || 0}:${(actor.skills || []).join(",")}:${cdKey}:${
       targetEnemy?.id || ""
     }:${enemyStatuses}:${isCharging}:${snapshot.mode}:${snapshot.potionsRemaining}`;
     manualPanelEl.hidden = false;
@@ -442,14 +446,17 @@ export function createExploreView(container, handlers) {
     const buttonsHtml = uniqueSkills
       .map((sk) => {
         const effectiveCost = getEffectiveMpCost(actor, sk);
-        const canAfford = actor.mp >= effectiveCost;
+        const cdRem = actor.skillCooldowns?.[sk.id] || 0;
+        const canAfford = actor.mp >= effectiveCost && cdRem <= 0;
         const matchingReaction = targetEnemy ? matchReaction(targetEnemy, sk) : null;
         const mpLabel =
-          effectiveCost > 0
-            ? effectiveCost < (sk.mp_cost || 0)
-              ? `MP ${effectiveCost}(軽減)`
-              : `MP ${effectiveCost}`
-            : "MP 0";
+          cdRem > 0
+            ? `CD:残${cdRem}`
+            : effectiveCost > 0
+              ? effectiveCost < (sk.mp_cost || 0)
+                ? `MP ${effectiveCost}(軽減)`
+                : `MP ${effectiveCost}`
+              : "MP 0";
 
         const elemLabel =
           sk.element && sk.element !== "none"

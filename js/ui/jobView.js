@@ -311,6 +311,7 @@ export function renderJobView(container, state, handlers = {}) {
             <strong>${innateSkill.name}</strong>
             <span class="collapsible-header-meta">
               <span class="badge badge-master">✦ ${innateDef.name}</span>
+              <span class="badge badge-subtle">CD:${innateSkill.cooldown_turns || 2}T</span>
               <span class="badge badge-subtle">MP:${innateSkill.mp_cost}</span>
             </span>
           </div>
@@ -340,6 +341,7 @@ export function renderJobView(container, state, handlers = {}) {
                     <span class="collapsible-header-meta">
                       ${sourceName ? `<span class="badge badge-eq-skill">${sourceName}</span>` : ""}
                       <span class="badge skill-unique-badge">固有・成長不可</span>
+                      ${skill.type === "active" ? `<span class="badge badge-subtle">CD:${skill.cooldown_turns || 2}T</span>` : ""}
                       <span class="badge badge-subtle">${typeLabel}</span>
                     </span>
                   </div>

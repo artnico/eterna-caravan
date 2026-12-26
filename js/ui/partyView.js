@@ -65,6 +65,7 @@ const SPECIAL_DERIVED_DEFS = [
   { prop: "reactionDmgPct", modKey: "reaction_dmg_pct" },
   { prop: "defPenPct", modKey: "def_pen_pct", cap: 60 },
   { prop: "lifestealPct", modKey: "lifesteal_pct", cap: 35 },
+  { prop: "lifestealCapBonusPct", modKey: "lifesteal_cap_pct", cap: 32 },
   { prop: "dmgCutPct", modKey: "dmg_cut_pct", cap: 55 },
   { prop: "statusResistPct", modKey: "status_resist_pct", cap: 85 },
   { prop: "mpCostCutPct", modKey: "mp_cost_cut_pct", cap: 60 },
