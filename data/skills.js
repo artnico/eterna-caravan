@@ -1786,6 +1786,69 @@ export const SKILLS = [
     description: "魔力複合・防御35%無視・会心+25%の聖光3連斬を放ち、行動後CTを+25加速する。"
   },
 
+  // === ネームド4人の強化エピソード固有スキル（4種） ===
+  {
+    id: "skill_innate_allen_unity",
+    name: "キャラバン・ユニティ",
+    type: "active",
+    target: "all",
+    mp_cost: 14,
+    power_rate: 1.45,
+    def_ignore_rate: 0.2,
+    party_ct_bonus: 15,
+    stat_type: "ATK",
+    element: "none",
+    tags: ["weapon:sword", "action:melee", "trigger:heavy_impact"],
+    apply_status: null,
+    description: "旅団の号令とともに敵全体へ重撃起爆の連斬を放ち、生存中の味方全員のCTを+15加速する。"
+  },
+  {
+    id: "skill_innate_lyra_tempest",
+    name: "テンペスト・レゾナンス",
+    type: "active",
+    target: "all",
+    mp_cost: 15,
+    power_rate: 1.38,
+    stat_type: "MATK",
+    element: "thunder",
+    tags: ["element:thunder", "element:water", "action:magic"],
+    apply_status: { id: "shock", chance: 0.75, duration: 3 },
+    extra_apply_status: { id: "wet", chance: 0.65, duration: 3 },
+    description: "雷と水嵐を重ねた魔導嵐で敵全体を襲い、『感電』と『浸水』を高確率で同時付与する。"
+  },
+  {
+    id: "skill_innate_gald_sanctuary",
+    name: "サンクチュアリ・グレース",
+    type: "active",
+    target: "all_allies",
+    is_heal: true,
+    cleanse_status_count: 2,
+    mp_cost: 15,
+    heal_rate: 1.35,
+    hp_pct_heal: 0.32,
+    stat_type: "MATK",
+    element: "holy",
+    tags: ["element:holy", "action:heal"],
+    apply_status: null,
+    description: "聖域の祈りで味方全体のHPを大きく回復し、全員の状態異常を最大2つ浄化する。"
+  },
+  {
+    id: "skill_innate_celes_railburst",
+    name: "ゼロ距離・貫通レールバースト",
+    type: "active",
+    target: "single",
+    mp_cost: 15,
+    power_rate: 1.05,
+    hits: 2,
+    def_ignore_rate: 0.5,
+    crit_bonus_pct: 30,
+    stat_type: "ATK",
+    element: "thunder",
+    tags: ["weapon:gun", "weapon:bow", "element:thunder", "action:ranged"],
+    apply_status: { id: "armor_break", chance: 0.75, duration: 3 },
+    description: "防御50%無視・会心率+30%の超精密2連射撃を叩き込み、高確率で『防御低下』を与える。"
+  },
+
   // === 既存 Tier 2（10職）段階習得スキル（Lv.4 / Lv.7パッシブ / Lv.10奥義） ===
   // 聖騎士 (paladin)
   {

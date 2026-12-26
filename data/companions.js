@@ -13,6 +13,11 @@ export const PARTY_LIMITS = {
 };
 
 /**
+ * キャラごとのマイセット（装備・ジョブプリセット）最大枠数
+ */
+export const MAX_PRESETS_PER_CHAR = 4;
+
+/**
  * 酒場スカウト＆遠征（ディスパッチ）の解放リージョンID（砂塵の皇国ザハール到達で解放）
  */
 export const TAVERN_UNLOCK_REGION_ID = "zahar";
@@ -24,30 +29,145 @@ export const NAMED_INNATE_PASSIVES = [
   {
     id: "innate_allen_caravan_lead",
     name: "旅団の旗手",
-    description: "ATK+5% / 獲得EXP+8% / 連携ダメージ+5%",
+    description: "剣・大剣ステ+20% / ATK+5% / PT全員EXP+5%・連携ダメ+5%",
     stat_pct_bonus: { ATK: 0.05 },
-    modifiers: { exp_gain_pct: 8, reaction_dmg_pct: 5 }
+    modifiers: { exp_gain_pct: 5, reaction_dmg_pct: 5 },
+    weaponAffinity: { types: ["sword", "greatsword"], bonusPct: 20, label: "剣・大剣" },
+    uniqueEffects: { partyExpBonusPct: 5, partyReactionDmgPct: 5 },
+    awakened: {
+      name: "星環旅団の旗手・真",
+      description: "剣・大剣ステ+30% / ATK+10% / PT全員EXP+12%・連携+12% / 固有技『キャラバン・ユニティ』",
+      stat_pct_bonus: { ATK: 0.1 },
+      modifiers: { exp_gain_pct: 10, reaction_dmg_pct: 10 },
+      weaponAffinity: { types: ["sword", "greatsword"], bonusPct: 30, label: "剣・大剣" },
+      uniqueEffects: { partyExpBonusPct: 12, partyReactionDmgPct: 12 },
+      grant_skill_id: "skill_innate_allen_unity"
+    }
   },
   {
     id: "innate_lyra_thunder_insight",
     name: "雷鳴の閃き",
-    description: "MATK+5% / 雷属性与ダメ+10% / 異常付与率+5%",
+    description: "杖・ワンド・魔導書ステ+20% / MATK+5% / 異常敵ダメ+10%・異常付与時MP+2",
     stat_pct_bonus: { MATK: 0.05 },
-    modifiers: { thunder_dmg_pct: 10, status_chance_pct: 5 }
+    modifiers: { thunder_dmg_pct: 10, status_chance_pct: 5 },
+    weaponAffinity: { types: ["staff", "wand", "grimoire"], bonusPct: 20, label: "杖・ワンド・魔導書" },
+    uniqueEffects: { statusTargetDmgPct: 10, onStatusMpRecover: 2 },
+    awakened: {
+      name: "蒼雷の閃き・真",
+      description: "杖・ワンド・魔導書ステ+30% / MATK+10% / 異常敵ダメ+22%・異常付与時MP+5 / 固有技『テンペスト・レゾナンス』",
+      stat_pct_bonus: { MATK: 0.1 },
+      modifiers: { thunder_dmg_pct: 18, status_chance_pct: 10 },
+      weaponAffinity: { types: ["staff", "wand", "grimoire"], bonusPct: 30, label: "杖・ワンド・魔導書" },
+      uniqueEffects: { statusTargetDmgPct: 22, onStatusMpRecover: 5 },
+      grant_skill_id: "skill_innate_lyra_tempest"
+    }
   },
   {
     id: "innate_gald_gentle_prayer",
     name: "慈愛の祈り",
-    description: "MDEF+6% / 回復効力+12% / 状態異常耐性+10%",
+    description: "メイス・盾ステ+25% / 回復+12% / 回復対象のCT+8加速",
     stat_pct_bonus: { MDEF: 0.06 },
-    modifiers: { heal_power_pct: 12, status_resist_pct: 10 }
+    modifiers: { heal_power_pct: 12, status_resist_pct: 10 },
+    weaponAffinity: { types: ["mace", "shield"], bonusPct: 25, label: "メイス・盾" },
+    uniqueEffects: { healTargetCtBonus: 8, healCleanseCount: 0 },
+    awakened: {
+      name: "慈愛の聖祈・真",
+      description: "メイス・盾ステ+35% / 回復+22% / 回復対象CT+16＆異常1浄化 / 固有技『サンクチュアリ・グレース』",
+      stat_pct_bonus: { MDEF: 0.12, DEF: 0.08 },
+      modifiers: { heal_power_pct: 22, status_resist_pct: 18 },
+      weaponAffinity: { types: ["mace", "shield"], bonusPct: 35, label: "メイス・盾" },
+      uniqueEffects: { healTargetCtBonus: 16, healCleanseCount: 1 },
+      grant_skill_id: "skill_innate_gald_sanctuary"
+    }
   },
   {
     id: "innate_celes_clockwork_tune",
     name: "精密機構整備",
-    description: "TEC+5% / 防御貫通+8% / 追撃発生率+5%",
+    description: "銃・弓・弾倉・矢筒ステ+20% / ボス特効+8% / 会心時防御貫通+10%",
     stat_pct_bonus: { TEC: 0.05 },
-    modifiers: { def_pen_pct: 8, follow_up_pct: 5 }
+    modifiers: { def_pen_pct: 8, follow_up_pct: 5, boss_dmg_pct: 8 },
+    weaponAffinity: { types: ["gun", "bow", "magazine", "quiver"], bonusPct: 20, label: "銃・弓・弾倉・矢筒" },
+    uniqueEffects: { critDefPenPct: 10 },
+    awakened: {
+      name: "精密機構・極",
+      description: "銃・弓・弾倉・矢筒ステ+30% / ボス特効+18% / 会心時貫通+22% / 固有技『ゼロ距離・貫通レールバースト』",
+      stat_pct_bonus: { TEC: 0.1, SPD: 0.06 },
+      modifiers: { def_pen_pct: 14, follow_up_pct: 10, boss_dmg_pct: 18 },
+      weaponAffinity: { types: ["gun", "bow", "magazine", "quiver"], bonusPct: 30, label: "銃・弓・弾倉・矢筒" },
+      uniqueEffects: { critDefPenPct: 22 },
+      grant_skill_id: "skill_innate_celes_railburst"
+    }
+  }
+];
+
+/**
+ * ネームド4人の強化エピソード定義（掛け合い台詞は各キャラの現在名で動的置換）
+ */
+export const NAMED_ENHANCE_EPISODES = [
+  {
+    charId: "hero_allen",
+    title: "王都の誓いと星環の旗",
+    conditions: {
+      minLevel: 35,
+      minMembers: 4,
+      requireAnySpotCleared: ["arcadia_hidden_chapel"],
+      spotHint: "地下礼拝堂"
+    },
+    dialogue: [
+      { speaker: "{hero}", text: "王都の南から一人で踏み出したときは、まさかこんな大所帯になるとは思わなかったな。" },
+      { speaker: "{lyra}", text: "ふふっ、あなたが危なっかしい背中を見せて歩くから、放っておけなくなったのよ。" },
+      { speaker: "{gald}", text: "君の掲げる旗の下だと、不思議と誰もが迷わず前へ進めるんだよ。" },
+      { speaker: "{celes}", text: "データ上でも証明済み。この旅団の連携効率は、あなたの号令あってこそね。" },
+      { speaker: "{hero}", text: "……ありがとう、みんな。俺たちの旅の旗を、もっと先の世界まで届けよう！" }
+    ]
+  },
+  {
+    charId: "ally_lyra",
+    title: "運河の雷鳴と古魔導の書",
+    conditions: {
+      minLevel: 40,
+      requireAnySpotCleared: ["beluga_hidden_shipwreck", "beluga_hidden_abyss_grotto"],
+      spotHint: "沈没船の宝物庫 / 蒼海淵の海竜洞"
+    },
+    dialogue: [
+      { speaker: "{lyra}", text: "ベルーガの海底から拾い上げた古書……ずっと読めなかった雷嵐の術式が、今ならわかるわ。" },
+      { speaker: "{hero}", text: "無理して魔力を暴走させないでくれよ？" },
+      { speaker: "{lyra}", text: "誰に言ってるの。今はみんなの呼吸が聴こえるから、嵐だって自在に重ねられるわ！" },
+      { speaker: "{celes}", text: "魔力波動が綺麗に同期してる。これは新しい奥義になりそうね。" },
+      { speaker: "{lyra}", text: "見てなさい！ 雷と水を同時に響かせる『テンペスト・レゾナンス』、完成よ！" }
+    ]
+  },
+  {
+    charId: "ally_gald",
+    title: "歯車街の祈りと不滅の灯",
+    conditions: {
+      minLevel: 45,
+      requireAnySpotCleared: ["gearheim_hidden_factory", "gearheim_hidden_clocktower"],
+      spotHint: "自動人形工場 / 暴走時計塔"
+    },
+    dialogue: [
+      { speaker: "{gald}", text: "昔は誰かが傷つくのが怖くて、後ろから癒やすことばかり考えていたんだ。" },
+      { speaker: "{hero}", text: "ガルドの回復に、俺たちは何度も命を救われてきたさ。" },
+      { speaker: "{gald}", text: "うん……でも、みんなの背中を守るには、傷を癒やすだけじゃなく災いごと払い去りたい。" },
+      { speaker: "{lyra}", text: "その優しい祈りこそ、誰にも真似できない聖域の力よ。" },
+      { speaker: "{gald}", text: "ありがとう。この盾と祈りで、みんなの歩みを止めさせはしない！" }
+    ]
+  },
+  {
+    charId: "ally_celes",
+    title: "砂海を駆ける精密機構",
+    conditions: {
+      minLevel: 50,
+      requireAnySpotCleared: ["zahar_hidden_mirage_palace", "zahar_hidden_tomb", "zahar_hidden_obsidian_vault"],
+      spotHint: "蜃気楼の幻宮殿 / 太陽王の黄金墓所 / 黒曜石の呪宝庫"
+    },
+    dialogue: [
+      { speaker: "{celes}", text: "ギアヘイムを出たときは『最高の銃さえあれば独りで戦える』って思ってた。" },
+      { speaker: "{gald}", text: "今でも十分すごい腕前だけど、最近は楽しそうに整備してるよね。" },
+      { speaker: "{celes}", text: "みんなが敵の隙を作ってくれるから、限界出力まで撃ち込めるのよ。" },
+      { speaker: "{hero}", text: "じゃあ次の一発も、俺たちが完璧に繋いでみせるさ！" },
+      { speaker: "{celes}", text: "ふっ、いい返事。照準ロック完了……どんな装甲も撃ち抜いてあげるわ！" }
+    ]
   }
 ];
 
@@ -370,6 +490,38 @@ export function getInnatePassiveById(id) {
     NAMED_INNATE_PASSIVES.find((p) => p.id === id) ||
     SCOUT_TRAIT_PASSIVES.find((p) => p.id === id)
   );
+}
+
+/**
+ * キャラの覚醒状態を加味した実効固有パッシブ／素質パッシブ定義を返す
+ * @param {object|null|undefined} character
+ * @returns {object|null}
+ */
+export function resolveInnatePassive(character) {
+  if (!character?.innatePassiveId) return null;
+  const base = getInnatePassiveById(character.innatePassiveId);
+  if (!base) return null;
+  if (character.innateAwakened && base.awakened) {
+    return {
+      ...base,
+      ...base.awakened,
+      id: base.id,
+      isAwakened: true
+    };
+  }
+  return {
+    ...base,
+    isAwakened: false
+  };
+}
+
+/**
+ * キャラIDに対応する強化エピソード定義を返す
+ * @param {string} charId
+ * @returns {object|undefined}
+ */
+export function getNamedEnhanceEpisode(charId) {
+  return NAMED_ENHANCE_EPISODES.find((ep) => ep.charId === charId);
 }
 
 /**

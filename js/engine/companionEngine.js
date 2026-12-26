@@ -7,11 +7,13 @@ import { getJobById } from "../../data/jobs.js";
 import { AFFIXES, RARITY_META, getMaterialById } from "../../data/items.js";
 import {
   PARTY_LIMITS,
+  MAX_PRESETS_PER_CHAR,
   SCOUT_JOB_STARTERS,
   SCOUT_TRAIT_PASSIVES,
   EXPEDITION_COURSES,
   getScoutOriginProfile,
   getExpeditionCourseById,
+  getNamedEnhanceEpisode,
   pickRandomScoutTrait
 } from "../../data/companions.js";
 import {
@@ -20,6 +22,8 @@ import {
   calculateCharacterStats,
   findMemberById,
   getAllMembers,
+  getCharacterJobSkillLoadout,
+  getCharacterInheritedSkills,
   getRequiredExp,
   isMemberOnExpedition,
   isTavernUnlocked,
@@ -28,7 +32,13 @@ import {
   recordMaterialDiscovered,
   recordStatIncrement
 } from "../state.js";
-import { grantJobExp, processActionTags } from "./growthEngine.js";
+import {
+  grantJobExp,
+  processActionTags,
+  getJobUnlockStatus,
+  changeCharacterJob
+} from "./growthEngine.js";
+import { isSubWeaponCompatibleWithMain } from "../../data/items.js";
 import { rollEquipmentDrop } from "./lootEngine.js";
 import { addRegionContrib } from "./questEngine.js";
 
@@ -754,6 +764,314 @@ export function cancelExpedition(state, expeditionId) {
   state.expeditions.splice(idx, 1);
   const msg = `『${spot ? spot.name : exp.spotId}』の遠征隊を途中帰還させました${bonusNote}。`;
   appendBattleLog(state, msg, "system");
+  saveState(state);
+  return { ok: true, message: msg };
+}
+
+/**
+ * キャラクターの名前を変更する（全メンバーいつでも改名可・1〜10文字）
+ * @param {object} state
+ * @param {string} charId
+ * @param {string} newName
+ * @returns {{ ok: boolean, message: string }}
+ */
+export function renameCharacter(state, charId, newName) {
+  const found = findMemberById(state, charId);
+  if (!found) {
+    return { ok: false, message: "キャラクターが見つかりません。" };
+  }
+  const trimmed = String(newName || "").trim().slice(0, 10);
+  if (!trimmed) {
+    return { ok: false, message: "名前は1文字以上で入力してください。" };
+  }
+  const oldName = found.char.name;
+  found.char.name = trimmed;
+  const msg = `${oldName} の名前を『${trimmed}』に変更しました！`;
+  appendBattleLog(state, msg, "system");
+  saveState(state);
+  return { ok: true, message: msg };
+}
+
+/**
+ * 現在のジョブ・陣形・作戦AI・スキル・装備9スロットをマイセットへ保存する
+ * @param {object} state
+ * @param {string} charId
+ * @param {number} slotIndex
+ * @param {string} [customName=""]
+ * @returns {{ ok: boolean, message: string }}
+ */
+export function saveCharacterPreset(state, charId, slotIndex, customName = "") {
+  const found = findMemberById(state, charId);
+  if (!found) {
+    return { ok: false, message: "キャラクターが見つかりません。" };
+  }
+  if (slotIndex < 0 || slotIndex >= MAX_PRESETS_PER_CHAR) {
+    return { ok: false, message: "マイセット枠の指定が不正です。" };
+  }
+  const char = found.char;
+  if (!Array.isArray(char.presets)) char.presets = [];
+  const job = getJobById(char.jobId);
+  const existing = char.presets[slotIndex];
+  const rawName = String(customName || existing?.name || "").trim().slice(0, 16);
+  const presetName = rawName || `マイセット${slotIndex + 1}（${job ? job.name : "冒険者"}）`;
+
+  const equipmentUids = {};
+  for (const [slotId, eq] of Object.entries(char.equipment || {})) {
+    equipmentUids[slotId] = eq?.uid || null;
+  }
+
+  char.presets[slotIndex] = {
+    name: presetName,
+    jobId: char.jobId,
+    row: char.row,
+    aiStrategy: char.aiStrategy,
+    jobSkillLoadout: [...getCharacterJobSkillLoadout(char, char.jobId)],
+    inheritedSkills: [...getCharacterInheritedSkills(char)],
+    equipmentUids
+  };
+  saveState(state);
+  return {
+    ok: true,
+    message: `💾 ${char.name} の『${presetName}』をマイセット枠${slotIndex + 1}に保存しました。`
+  };
+}
+
+/**
+ * マイセット枠の名前を変更する
+ * @param {object} state
+ * @param {string} charId
+ * @param {number} slotIndex
+ * @param {string} newName
+ * @returns {{ ok: boolean, message: string }}
+ */
+export function renameCharacterPreset(state, charId, slotIndex, newName) {
+  const found = findMemberById(state, charId);
+  const preset = found?.char?.presets?.[slotIndex];
+  if (!preset) {
+    return { ok: false, message: "先にマイセットを保存してください。" };
+  }
+  const trimmed = String(newName || "").trim().slice(0, 16);
+  if (!trimmed) {
+    return { ok: false, message: "プリセット名を入力してください。" };
+  }
+  preset.name = trimmed;
+  saveState(state);
+  return { ok: true, message: `マイセット枠${slotIndex + 1}の名前を『${trimmed}』に変更しました。` };
+}
+
+/**
+ * 保存したマイセットを1タップで復元する（他待機メンバーの装備自動付替・遠征中/喪失品は安全スキップ）
+ * @param {object} state
+ * @param {string} charId
+ * @param {number} slotIndex
+ * @returns {{ ok: boolean, message: string }}
+ */
+export function applyCharacterPreset(state, charId, slotIndex) {
+  const found = findMemberById(state, charId);
+  if (!found) {
+    return { ok: false, message: "キャラクターが見つかりません。" };
+  }
+  if (isMemberOnExpedition(state, charId)) {
+    return { ok: false, message: "遠征中のメンバーはマイセットを呼び出せません。" };
+  }
+  const char = found.char;
+  const preset = char.presets?.[slotIndex];
+  if (!preset) {
+    return { ok: false, message: `マイセット枠${slotIndex + 1}はまだ空です。` };
+  }
+
+  if (!state.inventory) {
+    state.inventory = { equipment: [], materials: {}, affixShards: {}, keyItems: [] };
+  }
+  if (!Array.isArray(state.inventory.equipment)) {
+    state.inventory.equipment = [];
+  }
+
+  // 1. ジョブ切替（未解放ならスキップ）
+  let jobSkipped = false;
+  if (preset.jobId && preset.jobId !== char.jobId) {
+    const jobDef = getJobById(preset.jobId);
+    if (jobDef && getJobUnlockStatus(char, jobDef).unlocked) {
+      changeCharacterJob(state, char, preset.jobId);
+    } else {
+      jobSkipped = true;
+    }
+  }
+
+  // 2. 陣形・作戦・スキル復元
+  if (preset.row === "front" || preset.row === "back") char.row = preset.row;
+  if (preset.aiStrategy) char.aiStrategy = preset.aiStrategy;
+  if (Array.isArray(preset.jobSkillLoadout) && !jobSkipped) {
+    if (!char.jobSkillLoadouts) char.jobSkillLoadouts = {};
+    char.jobSkillLoadouts[char.jobId] = [...preset.jobSkillLoadout];
+  }
+  if (Array.isArray(preset.inheritedSkills)) {
+    char.inheritedSkills = [...preset.inheritedSkills];
+  }
+
+  // 3. 既存装備をすべて一度インベントリへ戻す（互換エラー・二重装備を防ぐため）
+  if (!char.equipment) char.equipment = {};
+  for (const slotId of Object.keys(char.equipment)) {
+    if (char.equipment[slotId]) {
+      state.inventory.equipment.push(char.equipment[slotId]);
+      char.equipment[slotId] = null;
+    }
+  }
+
+  // 4. main_weapon を先に装着してから残りのスロットを装着
+  const savedUids = preset.equipmentUids || {};
+  const slotOrder = [
+    "main_weapon",
+    ...Object.keys(savedUids).filter((k) => k !== "main_weapon")
+  ];
+  const curJob = getJobById(char.jobId);
+  let equippedCount = 0;
+  let skippedCount = 0;
+
+  for (const slotId of slotOrder) {
+    const uid = savedUids[slotId];
+    if (!uid) continue;
+
+    let item = null;
+    const invIdx = state.inventory.equipment.findIndex((i) => i.uid === uid);
+    if (invIdx !== -1) {
+      item = state.inventory.equipment[invIdx];
+      // 装備制限チェック
+      if (
+        slotId === "main_weapon" &&
+        curJob?.equip_weapons &&
+        item.weapon_type &&
+        !curJob.equip_weapons.includes(item.weapon_type)
+      ) {
+        skippedCount += 1;
+        continue;
+      }
+      if (
+        slotId === "sub_weapon" &&
+        !isSubWeaponCompatibleWithMain(char.equipment.main_weapon, item)
+      ) {
+        skippedCount += 1;
+        continue;
+      }
+      state.inventory.equipment.splice(invIdx, 1);
+      char.equipment[slotId] = item;
+      equippedCount += 1;
+      continue;
+    }
+
+    // 他の非遠征メンバーが装備中なら自動で付け替え
+    let transferred = false;
+    for (const other of getAllMembers(state)) {
+      if (other.id === char.id || isMemberOnExpedition(state, other.id)) continue;
+      for (const [oSlot, oEq] of Object.entries(other.equipment || {})) {
+        if (!oEq || oEq.uid !== uid) continue;
+        if (
+          slotId === "main_weapon" &&
+          curJob?.equip_weapons &&
+          oEq.weapon_type &&
+          !curJob.equip_weapons.includes(oEq.weapon_type)
+        ) {
+          break;
+        }
+        if (
+          slotId === "sub_weapon" &&
+          !isSubWeaponCompatibleWithMain(char.equipment.main_weapon, oEq)
+        ) {
+          break;
+        }
+        other.equipment[oSlot] = null;
+        char.equipment[slotId] = oEq;
+        equippedCount += 1;
+        transferred = true;
+        break;
+      }
+      if (transferred) break;
+    }
+
+    if (!transferred) {
+      skippedCount += 1;
+    }
+  }
+
+  const notes = [`装備${equippedCount}点反映`];
+  if (jobSkipped) notes.push("未解放ジョブはスキップ");
+  if (skippedCount > 0) notes.push(`${skippedCount}点は移動不可/喪失のためスキップ`);
+  const msg = `🎒 ${char.name} に『${preset.name}』を適用しました（${notes.join(" / ")}）`;
+  saveState(state);
+  return { ok: true, message: msg };
+}
+
+/**
+ * ネームドキャラの強化エピソード解放状況を返す
+ * @param {object} state
+ * @param {object} char
+ * @returns {{ hasEpisode: boolean, episode: object|null, awakened: boolean, unlocked: boolean, requirements: Array<{ label: string, met: boolean }> }}
+ */
+export function getEnhanceEpisodeStatus(state, char) {
+  const episode = char ? getNamedEnhanceEpisode(char.id) : null;
+  if (!episode) {
+    return { hasEpisode: false, episode: null, awakened: false, unlocked: false, requirements: [] };
+  }
+  const awakened = Boolean(char.innateAwakened);
+  const cond = episode.conditions || {};
+  const reqs = [];
+
+  if (cond.minLevel) {
+    const curLv = char.level || 1;
+    reqs.push({
+      label: `Lv.${cond.minLevel}以上 (${curLv}/${cond.minLevel})`,
+      met: curLv >= cond.minLevel
+    });
+  }
+  if (cond.minMembers) {
+    const curMembers = getAllMembers(state).length;
+    reqs.push({
+      label: `仲間${cond.minMembers}人以上 (${curMembers}/${cond.minMembers})`,
+      met: curMembers >= cond.minMembers
+    });
+  }
+  if (Array.isArray(cond.requireAnySpotCleared) && cond.requireAnySpotCleared.length > 0) {
+    const cleared = new Set(state.clearedDungeons || []);
+    const met = cond.requireAnySpotCleared.some((sid) => cleared.has(sid));
+    reqs.push({
+      label: `${cond.spotHint || "対象迷宮"} 踏破`,
+      met
+    });
+  }
+
+  return {
+    hasEpisode: true,
+    episode,
+    awakened,
+    unlocked: reqs.every((r) => r.met),
+    requirements: reqs
+  };
+}
+
+/**
+ * 強化エピソードを完了し、ネームドキャラの固有パッシブを覚醒・固有スキルを解放する
+ * @param {object} state
+ * @param {string} charId
+ * @returns {{ ok: boolean, message: string }}
+ */
+export function completeEnhanceEpisode(state, charId) {
+  const found = findMemberById(state, charId);
+  if (!found) {
+    return { ok: false, message: "キャラクターが見つかりません。" };
+  }
+  const status = getEnhanceEpisodeStatus(state, found.char);
+  if (!status.hasEpisode) {
+    return { ok: false, message: "対象キャラの強化エピソードがありません。" };
+  }
+  if (status.awakened) {
+    return { ok: false, message: "すでに固有パッシブ強化済みです。" };
+  }
+  if (!status.unlocked) {
+    return { ok: false, message: "まだ強化エピソードの解放条件を満たしていません。" };
+  }
+  found.char.innateAwakened = true;
+  const msg = `✨ ${found.char.name} の強化エピソード『${status.episode.title}』完了！ 固有パッシブが強化され、専用固有スキルを習得した！`;
+  appendBattleLog(state, msg, "levelup");
   saveState(state);
   return { ok: true, message: msg };
 }

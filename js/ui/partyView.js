@@ -19,7 +19,8 @@ import {
   getAffixById
 } from "../../data/items.js";
 import { getSkillById, ELEMENT_LABELS } from "../../data/skills.js";
-import { PARTY_LIMITS, getScoutOriginProfile } from "../../data/companions.js";
+import { PARTY_LIMITS, MAX_PRESETS_PER_CHAR, getScoutOriginProfile } from "../../data/companions.js";
+import { getEnhanceEpisodeStatus } from "../engine/companionEngine.js";
 import {
   STAT_KEYS,
   calculateCharacterStats,
@@ -83,6 +84,7 @@ let activeEquipSlot = "main_weapon";
 let activeSubCategory = null;
 let selectedStatKey = null;
 let bulkSellRarity = "common";
+let presetsExpanded = false;
 let lastActionFeedback = "";
 const expandedEquipUids = new Set();
 
@@ -596,9 +598,41 @@ export function renderPartyView(container, state, handlers = {}) {
       ? `<div class="hint-text" style="margin:3px 0 0;">出身：${getScoutOriginProfile(selectedChar.originRegionId).label}（オリジナル仲間）</div>`
       : "";
   const passiveLabel = selectedChar.isNamed ? "固有パッシブ" : "素質パッシブ";
+  const awakenedTag = stats.innatePassive?.isAwakened
+    ? `<span class="badge badge-master" style="margin-right:4px;">✨真覚醒</span>`
+    : "";
+  let episodeBannerHtml = "";
+  const epStatus = getEnhanceEpisodeStatus(state, selectedChar);
+  if (epStatus.hasEpisode) {
+    if (epStatus.awakened) {
+      episodeBannerHtml = `
+        <div class="episode-action-row">
+          <span class="hint-text" style="margin:0;">✨ 強化エピソード『${epStatus.episode.title}』完了</span>
+          <button type="button" class="btn btn-mini btn-open-episode" data-char-id="${selectedChar.id}">📖 回想</button>
+        </div>
+      `;
+    } else if (epStatus.unlocked) {
+      episodeBannerHtml = `
+        <div class="episode-action-row episode-ready-row">
+          <strong>✨ 強化エピソード解放！</strong>
+          <button type="button" class="btn btn-small btn-primary btn-open-episode" data-char-id="${selectedChar.id}">『${epStatus.episode.title}』を読む</button>
+        </div>
+      `;
+    } else {
+      const reqChips = epStatus.requirements
+        .map((r) => `<span class="req-chip ${r.met ? "req-met" : ""}">${r.label}</span>`)
+        .join("");
+      episodeBannerHtml = `
+        <div class="episode-cond-wrap">
+          <span class="hint-text" style="margin:0;">🔒 強化エピソード条件：</span>
+          <div class="req-list">${reqChips}</div>
+        </div>
+      `;
+    }
+  }
   const innateHtml = stats.innatePassive
-    ? `<div class="innate-passive-banner">✦ ${passiveLabel}【${stats.innatePassive.name}】：${stats.innatePassive.description}</div>${originLabel}`
-    : originLabel;
+    ? `<div class="innate-passive-banner">✦ ${awakenedTag}${passiveLabel}【${stats.innatePassive.name}】：${stats.innatePassive.description}</div>${episodeBannerHtml}${originLabel}`
+    : `${episodeBannerHtml}${originLabel}`;
 
   let formationActionHtml = "";
   if (isOnExpedition) {
@@ -671,6 +705,7 @@ export function renderPartyView(container, state, handlers = {}) {
             <div class="party-char-title-line">
               <span class="row-tag">${isReserveSelected ? "控え" : selectedChar.row === "front" ? "前衛" : "後衛"}</span>
               <strong class="party-char-name">${selectedChar.name}</strong>
+              <button type="button" class="btn btn-mini btn-rename-inline" id="btn-rename-char" data-char-id="${selectedChar.id}" title="名前を変更">✏️</button>
               <span class="party-char-lv">Lv.${selectedChar.level}</span>
             </div>
             <div class="party-char-job-line">
@@ -714,6 +749,41 @@ export function renderPartyView(container, state, handlers = {}) {
           <span class="derived-special-count">特殊OP <strong>${activeSpecialCount}種</strong></span>
         </button>
         ${renderStatBreakdown(selectedStatKey, stats)}
+
+        <div class="sub-heading-row" style="margin-top:10px;">
+          <button type="button" class="collapsible-header-btn" id="btn-toggle-presets" aria-expanded="${presetsExpanded}" style="padding:2px 0;">
+            <span class="sub-heading" style="margin:0;border:none;padding:0;">🎒 マイセット（${(selectedChar.presets || []).filter(Boolean).length}/${MAX_PRESETS_PER_CHAR}）</span>
+            <span class="collapsible-caret">${presetsExpanded ? "▴ 閉じる" : "▾ 開く"}</span>
+          </button>
+        </div>
+        <div class="preset-list" ${presetsExpanded ? "" : "hidden"}>
+          ${Array.from({ length: MAX_PRESETS_PER_CHAR })
+            .map((_, idx) => {
+              const p = selectedChar.presets?.[idx];
+              const pJob = p ? getJobById(p.jobId) : null;
+              return `
+                <div class="preset-row">
+                  <div class="preset-info">
+                    <strong>${p ? p.name : `枠${idx + 1}：空き`}</strong>
+                    <div class="hint-text" style="margin:1px 0 0;">${
+                      p
+                        ? `${pJob ? pJob.name : p.jobId} ／ ${p.row === "front" ? "前衛" : "後衛"} ／ 装備${Object.values(p.equipmentUids || {}).filter(Boolean).length}点`
+                        : "現在のジョブ・スキル・装備を保存できます"
+                    }</div>
+                  </div>
+                  <div class="btn-group">
+                    ${
+                      p
+                        ? `<button type="button" class="btn btn-mini btn-primary btn-apply-preset" data-char-id="${selectedChar.id}" data-slot="${idx}" ${isOnExpedition ? "disabled" : ""}>呼出</button><button type="button" class="btn btn-mini btn-rename-preset" data-char-id="${selectedChar.id}" data-slot="${idx}" title="枠名変更">✏️</button>`
+                        : ""
+                    }
+                    <button type="button" class="btn btn-mini btn-save-preset" data-char-id="${selectedChar.id}" data-slot="${idx}">保存</button>
+                  </div>
+                </div>
+              `;
+            })
+            .join("")}
+        </div>
 
         <div class="sub-heading-row">
           <h3 class="sub-heading" style="margin:0;border:none;padding:0;">装備スロット（9枠）</h3>
@@ -982,6 +1052,139 @@ export function renderPartyView(container, state, handlers = {}) {
         expandedEquipUids.add(uid);
       }
       renderPartyView(container, state, handlers);
+    });
+  }
+
+  // キャラ改名
+  const renameCharBtn = container.querySelector("#btn-rename-char");
+  if (renameCharBtn) {
+    renameCharBtn.addEventListener("click", () => {
+      const next = window.prompt(`${selectedChar.name} の新しい名前を入力（1〜10文字）`, selectedChar.name);
+      if (next === null) return;
+      if (handlers.onRenameChar) {
+        const res = handlers.onRenameChar(selectedChar.id, next);
+        lastActionFeedback = res?.message || "";
+        renderPartyView(container, state, handlers);
+      }
+    });
+  }
+
+  // 強化エピソード表示
+  for (const btn of container.querySelectorAll(".btn-open-episode")) {
+    btn.addEventListener("click", () => {
+      if (handlers.onOpenEpisode) {
+        handlers.onOpenEpisode(btn.dataset.charId);
+      }
+    });
+  }
+
+  // マイセット開閉＆保存・呼出・改名
+  const togglePresetsBtn = container.querySelector("#btn-toggle-presets");
+  if (togglePresetsBtn) {
+    togglePresetsBtn.addEventListener("click", () => {
+      presetsExpanded = !presetsExpanded;
+      renderPartyView(container, state, handlers);
+    });
+  }
+  for (const btn of container.querySelectorAll(".btn-save-preset")) {
+    btn.addEventListener("click", () => {
+      const slot = Number(btn.dataset.slot);
+      if (handlers.onSavePreset) {
+        const res = handlers.onSavePreset(btn.dataset.charId, slot);
+        lastActionFeedback = res?.message || "";
+        renderPartyView(container, state, handlers);
+      }
+    });
+  }
+  for (const btn of container.querySelectorAll(".btn-apply-preset")) {
+    btn.addEventListener("click", () => {
+      const slot = Number(btn.dataset.slot);
+      if (handlers.onApplyPreset) {
+        const res = handlers.onApplyPreset(btn.dataset.charId, slot);
+        lastActionFeedback = res?.message || "";
+        renderPartyView(container, state, handlers);
+      }
+    });
+  }
+  for (const btn of container.querySelectorAll(".btn-rename-preset")) {
+    btn.addEventListener("click", () => {
+      const slot = Number(btn.dataset.slot);
+      const curName = selectedChar.presets?.[slot]?.name || `マイセット${slot + 1}`;
+      const next = window.prompt(`マイセット枠${slot + 1}の名前を入力（1〜16文字）`, curName);
+      if (next === null) return;
+      if (handlers.onRenamePreset) {
+        const res = handlers.onRenamePreset(btn.dataset.charId, slot, next);
+        lastActionFeedback = res?.message || "";
+        renderPartyView(container, state, handlers);
+      }
+    });
+  }
+}
+
+/**
+ * ネームドキャラ強化エピソードの掛け合い会話モーダルを描画する
+ * @param {HTMLElement} container
+ * @param {object} state
+ * @param {string} charId
+ * @param {{ onClose?: Function, onComplete?: Function }} [handlers]
+ */
+export function renderEpisodeModal(container, state, charId, handlers = {}) {
+  const all = getAllMembers(state);
+  const char = all.find((c) => c.id === charId);
+  const status = getEnhanceEpisodeStatus(state, char);
+  if (!char || !status.hasEpisode) {
+    container.innerHTML = "";
+    return;
+  }
+
+  const nameOf = (id, fallback) => all.find((m) => m.id === id)?.name || fallback;
+  const resolveText = (txt) =>
+    String(txt || "")
+      .replaceAll("{hero}", nameOf("hero_allen", "エテルナ"))
+      .replaceAll("{lyra}", nameOf("ally_lyra", "ライラ"))
+      .replaceAll("{gald}", nameOf("ally_gald", "ガルド"))
+      .replaceAll("{celes}", nameOf("ally_celes", "セレス"));
+
+  const linesHtml = (status.episode.dialogue || [])
+    .map(
+      (line) => `
+        <div class="episode-line">
+          <div class="episode-speaker">${resolveText(line.speaker)}</div>
+          <div class="episode-text">${resolveText(line.text)}</div>
+        </div>
+      `
+    )
+    .join("");
+
+  container.innerHTML = `
+    <div class="modal-sheet modal-sheet-tall" role="dialog" aria-modal="true" aria-label="強化エピソード">
+      <div class="modal-header">
+        <h2>✨ ${status.episode.title}</h2>
+        <button type="button" class="btn btn-small" id="btn-close-episode">閉じる</button>
+      </div>
+      <div class="enc-body">
+        <div class="episode-dialog-list">${linesHtml}</div>
+      </div>
+      <div class="episode-footer">
+        ${
+          status.awakened
+            ? `<span class="badge badge-master">✨ 固有パッシブ強化済</span>`
+            : `<button type="button" class="btn btn-primary" id="btn-complete-episode" style="width:100%;">✨ 固有パッシブを強化＆固有スキル習得！</button>`
+        }
+      </div>
+    </div>
+  `;
+
+  const closeBtn = container.querySelector("#btn-close-episode");
+  if (closeBtn) {
+    closeBtn.addEventListener("click", () => {
+      if (handlers.onClose) handlers.onClose();
+    });
+  }
+  const completeBtn = container.querySelector("#btn-complete-episode");
+  if (completeBtn) {
+    completeBtn.addEventListener("click", () => {
+      if (handlers.onComplete) handlers.onComplete(charId);
     });
   }
 }

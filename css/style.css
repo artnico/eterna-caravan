@@ -2918,3 +2918,90 @@ body {
 .ach-card-done {
   opacity: 0.78;
 }
+
+/* キャラ改名・マイセット4枠・強化エピソードUI */
+.btn-rename-inline {
+  padding: 1px 5px;
+  font-size: 11px;
+  line-height: 1.2;
+}
+
+.preset-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin-bottom: 10px;
+}
+
+.preset-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  padding: 6px 8px;
+  border-radius: 7px;
+  border: 1px solid var(--border-color);
+  background-color: var(--bg-card-sub);
+}
+
+.preset-info {
+  min-width: 0;
+  flex: 1;
+}
+
+.episode-action-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-top: 4px;
+  padding: 4px 8px;
+  border-radius: 6px;
+  background-color: rgba(255, 255, 255, 0.04);
+}
+
+.episode-ready-row {
+  border: 1px solid rgba(228, 184, 87, 0.72);
+  background-color: rgba(228, 184, 87, 0.14);
+  color: var(--accent-gold);
+}
+
+.episode-cond-wrap {
+  margin-top: 4px;
+  padding: 4px 8px;
+  border-radius: 6px;
+  background-color: rgba(255, 255, 255, 0.03);
+}
+
+.episode-dialog-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.episode-line {
+  padding: 8px 10px;
+  border-radius: 8px;
+  border: 1px solid var(--border-color);
+  background-color: var(--bg-card-sub);
+}
+
+.episode-speaker {
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--accent-gold);
+  margin-bottom: 2px;
+}
+
+.episode-text {
+  font-size: 12.5px;
+  line-height: 1.5;
+  color: var(--text-main);
+}
+
+.episode-footer {
+  margin-top: 10px;
+  padding-top: 8px;
+  border-top: 1px solid var(--border-color);
+  text-align: center;
+}

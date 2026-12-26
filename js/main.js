@@ -59,7 +59,12 @@ import {
   dismissReserveCompanion,
   startExpedition,
   claimExpeditionReward,
-  cancelExpedition
+  cancelExpedition,
+  renameCharacter,
+  saveCharacterPreset,
+  renameCharacterPreset,
+  applyCharacterPreset,
+  completeEnhanceEpisode
 } from "./engine/companionEngine.js";
 import {
   claimAchievementReward,
@@ -68,7 +73,7 @@ import {
   getClaimableAchievementCount
 } from "./engine/achievementEngine.js";
 import { createExploreView } from "./ui/exploreView.js";
-import { renderPartyView } from "./ui/partyView.js";
+import { renderPartyView, renderEpisodeModal } from "./ui/partyView.js";
 import { renderJobView } from "./ui/jobView.js";
 import { renderTownView, renderWorldMapView, setTownSubTab } from "./ui/townView.js";
 import { renderSettingsModal } from "./ui/settingsView.js";
@@ -78,6 +83,7 @@ let state = loadState();
 let activeTab = "explore";
 let settingsOpen = false;
 let encyclopediaOpen = false;
+let activeEpisodeCharId = null;
 
 const topLocationEl = document.getElementById("top-location");
 const topHeroLvEl = document.getElementById("top-hero-lv");
@@ -86,6 +92,7 @@ const openSettingsBtnEl = document.getElementById("btn-open-settings");
 const openEncyclopediaBtnEl = document.getElementById("btn-open-encyclopedia");
 const settingsModalEl = document.getElementById("settings-modal");
 const encyclopediaModalEl = document.getElementById("encyclopedia-modal");
+const episodeModalEl = document.getElementById("episode-modal");
 const lootBadgeEl = document.getElementById("nav-loot-badge");
 const townBadgeEl = document.getElementById("nav-town-badge");
 
@@ -251,6 +258,27 @@ const partyHandlers = {
     const res = cancelExpedition(state, expId);
     updateTopBar();
     return res;
+  },
+  onRenameChar: (charId, newName) => {
+    const res = renameCharacter(state, charId, newName);
+    if (res.ok && battleEngine) battleEngine.syncParty();
+    updateTopBar();
+    return res;
+  },
+  onSavePreset: (charId, slotIndex) => {
+    return saveCharacterPreset(state, charId, slotIndex);
+  },
+  onRenamePreset: (charId, slotIndex, newName) => {
+    return renameCharacterPreset(state, charId, slotIndex, newName);
+  },
+  onApplyPreset: (charId, slotIndex) => {
+    const res = applyCharacterPreset(state, charId, slotIndex);
+    if (res.ok && battleEngine) battleEngine.syncParty();
+    updateTopBar();
+    return res;
+  },
+  onOpenEpisode: (charId) => {
+    openEpisodeModal(charId);
   }
 };
 
@@ -427,6 +455,27 @@ const townHandlers = {
     const res = cancelExpedition(state, expId);
     updateTopBar();
     return res;
+  },
+  onRenameChar: (charId, newName) => {
+    const res = renameCharacter(state, charId, newName);
+    if (res.ok && battleEngine) battleEngine.syncParty();
+    updateTopBar();
+    return res;
+  },
+  onSavePreset: (charId, slotIndex) => {
+    return saveCharacterPreset(state, charId, slotIndex);
+  },
+  onRenamePreset: (charId, slotIndex, newName) => {
+    return renameCharacterPreset(state, charId, slotIndex, newName);
+  },
+  onApplyPreset: (charId, slotIndex) => {
+    const res = applyCharacterPreset(state, charId, slotIndex);
+    if (res.ok && battleEngine) battleEngine.syncParty();
+    updateTopBar();
+    return res;
+  },
+  onOpenEpisode: (charId) => {
+    openEpisodeModal(charId);
   }
 };
 
@@ -764,6 +813,36 @@ function refreshEncyclopediaModal() {
       return res;
     }
   });
+}
+
+function openEpisodeModal(charId) {
+  activeEpisodeCharId = charId;
+  if (!episodeModalEl) return;
+  episodeModalEl.hidden = false;
+  renderEpisodeModal(episodeModalEl, state, charId, {
+    onClose: closeEpisodeModal,
+    onComplete: (targetCharId) => {
+      const res = completeEnhanceEpisode(state, targetCharId);
+      if (res.ok && battleEngine) {
+        battleEngine.syncParty();
+      }
+      updateTopBar();
+      renderCurrentTab(battleEngine.getSnapshot());
+      if (res.ok) {
+        renderEpisodeModal(episodeModalEl, state, targetCharId, {
+          onClose: closeEpisodeModal,
+          onComplete: () => {}
+        });
+      }
+    }
+  });
+}
+
+function closeEpisodeModal() {
+  activeEpisodeCharId = null;
+  if (episodeModalEl) {
+    episodeModalEl.hidden = true;
+  }
 }
 
 /**

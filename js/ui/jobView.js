@@ -17,6 +17,7 @@ import {
   getMasteryById
 } from "../../data/masteries.js";
 import { getSkillById, REACTIONS, SKILL_GROWTH_CONFIG } from "../../data/skills.js";
+import { resolveInnatePassive } from "../../data/companions.js";
 import {
   getAllMembers,
   getCharacterJobSkillLoadout,
@@ -297,9 +298,32 @@ export function renderJobView(container, state, handlers = {}) {
     }
   }
   const equippedUniqueIds = Array.from(new Set(getEquippedSkillIds(selectedChar)));
+  const innateDef = resolveInnatePassive(selectedChar);
+  const innateSkillId = innateDef?.grant_skill_id || null;
+  const innateSkill = innateSkillId ? getSkillById(innateSkillId) : null;
+  const innateSkillHtml = innateSkill
+    ? `
+      <h3 class="sub-heading">強化エピソード固有スキル（常時使用可）</h3>
+      <div class="skills-list">
+        <div class="skill-row">
+          <div class="skill-row-top">
+            <strong>${innateSkill.name}</strong>
+            <span class="collapsible-header-meta">
+              <span class="badge badge-master">✦ ${innateDef.name}</span>
+              <span class="badge badge-subtle">MP:${innateSkill.mp_cost}</span>
+            </span>
+          </div>
+          ${buildSkillGrowthDetailsHtml(innateSkill, 0)}
+        </div>
+      </div>
+    `
+    : "";
+
   const uniqueSkillHtml =
-    equippedUniqueIds.length > 0
-      ? `
+    equippedUniqueIds.length > 0 || innateSkillHtml
+      ? `${innateSkillHtml}${
+          equippedUniqueIds.length > 0
+            ? `
         <h3 class="sub-heading">装備固有スキル（一点物・成長不可）</h3>
         <div class="skills-list">
           ${equippedUniqueIds
@@ -325,6 +349,8 @@ export function renderJobView(container, state, handlers = {}) {
             .join("")}
         </div>
       `
+            : ""
+        }`
       : "";
 
   const multEntries = Object.entries(currentJob.stat_multipliers || {})

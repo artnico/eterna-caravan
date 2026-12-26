@@ -24,6 +24,7 @@ import { RELICS } from "../data/relics.js";
 import { getAchievementById } from "../data/achievements.js";
 import {
   getInnatePassiveById,
+  resolveInnatePassive,
   TAVERN_UNLOCK_REGION_ID,
   SCOUT_TRAIT_PASSIVES
 } from "../data/companions.js";
@@ -180,10 +181,12 @@ export function createInitialState() {
     party: [
       {
         id: "hero_allen",
-        name: "アレン",
+        name: "エテルナ",
         isNamed: true,
         originRegionId: "arcadia",
         innatePassiveId: "innate_allen_caravan_lead",
+        innateAwakened: false,
+        presets: [],
         row: "front", // 前衛（front） / 後衛（back）
         jobId: "warrior",
         level: 1,
@@ -404,6 +407,8 @@ function migrateState(state) {
       isNamed,
       originRegionId: char.originRegionId || namedDefaults?.originRegionId || null,
       innatePassiveId,
+      innateAwakened: Boolean(char.innateAwakened),
+      presets: Array.isArray(char.presets) ? char.presets : [],
       jobId,
       jobLevels,
       jobSkillLoadouts: char.jobSkillLoadouts ? { ...char.jobSkillLoadouts } : {},
@@ -925,6 +930,17 @@ export function getCharacterCombatSkillEntries(character) {
     });
   }
 
+  const innateDef = resolveInnatePassive(character);
+  if (innateDef?.grant_skill_id && !seen.has(innateDef.grant_skill_id)) {
+    seen.add(innateDef.grant_skill_id);
+    entries.push({
+      skillId: innateDef.grant_skill_id,
+      source: "innate",
+      level: 1,
+      growthScale: 0
+    });
+  }
+
   return entries;
 }
 
@@ -1050,19 +1066,30 @@ export function calculateCharacterStats(character) {
     }
   }
 
-  // 2. 装備固定値および装備モディファイアを合算
+  // 2. 装備固定値および装備モディファイアを合算（固有パッシブの武器カテゴリ適性倍率を適用）
+  const innateDef = resolveInnatePassive(character);
+  const weaponAff = innateDef?.weaponAffinity || null;
 
   for (const rawEquip of Object.values(character.equipment || {})) {
     if (!rawEquip) continue;
     const item = typeof rawEquip === "string" ? getItemById(rawEquip) : rawEquip;
     if (!item) continue;
 
+    const eqType = item.weapon_type || getSubWeaponType(item);
+    const hasAffinity = Boolean(
+      weaponAff && eqType && Array.isArray(weaponAff.types) && weaponAff.types.includes(eqType)
+    );
     const statSource = item.stats || item.base_stats || {};
     for (const [statKey, val] of Object.entries(statSource)) {
       if (equipFlat[statKey] !== undefined) {
-        equipFlat[statKey] += val;
-        if (val !== 0) {
-          equipSources[statKey].push({ name: item.name, value: val });
+        const bonusVal = hasAffinity ? Math.round(val * ((weaponAff.bonusPct || 0) / 100)) : 0;
+        const totalVal = val + bonusVal;
+        equipFlat[statKey] += totalVal;
+        if (totalVal !== 0) {
+          equipSources[statKey].push({
+            name: hasAffinity ? `${item.name}（適性+${weaponAff.bonusPct}%）` : item.name,
+            value: totalVal
+          });
         }
       }
     }
@@ -1114,9 +1141,6 @@ export function calculateCharacterStats(character) {
     }
   }
 
-  const innateDef = character.innatePassiveId
-    ? getInnatePassiveById(character.innatePassiveId)
-    : null;
   if (innateDef) {
     for (const [statKey, pct] of Object.entries(innateDef.stat_pct_bonus || {})) {
       if (pctBonus[statKey] !== undefined) {
@@ -1296,8 +1320,26 @@ export function calculateCharacterStats(character) {
   };
   finalStats.breakdown = breakdown;
   finalStats.innatePassive = innateDef || null;
+  finalStats.uniqueEffects = innateDef?.uniqueEffects || {};
 
   return finalStats;
+}
+
+/**
+ * 一軍メンバーの固有パッシブに由来するパーティ全体オーラボーナスを合算して返す
+ * @param {object|null} state
+ * @returns {{ partyExpBonusPct: number, partyReactionDmgPct: number }}
+ */
+export function getPartyAuraBonuses(state) {
+  let partyExpBonusPct = 0;
+  let partyReactionDmgPct = 0;
+  for (const char of state?.party || []) {
+    const u = resolveInnatePassive(char)?.uniqueEffects;
+    if (!u) continue;
+    partyExpBonusPct += u.partyExpBonusPct || 0;
+    partyReactionDmgPct += u.partyReactionDmgPct || 0;
+  }
+  return { partyExpBonusPct, partyReactionDmgPct };
 }
 
 /**

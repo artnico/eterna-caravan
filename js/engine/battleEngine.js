@@ -61,6 +61,7 @@ import {
   isRelicActive,
   getActiveTickReductionMs,
   getAchievementBonuses,
+  getPartyAuraBonuses,
   appendBattleLog,
   saveState,
   recordEnemyKill,
@@ -346,6 +347,7 @@ export class BattleEngine {
       if (existing) {
         const hpRatio = existing.maxHp > 0 ? existing.hp / existing.maxHp : 1;
         const mpRatio = existing.maxMp > 0 ? existing.mp / existing.maxMp : 1;
+        existing.name = char.name;
         existing.row = char.row;
         existing.jobName = job ? job.name : "冒険者";
         existing.level = char.level;
@@ -2113,6 +2115,12 @@ export class BattleEngine {
 
     if (Math.random() < finalChance) {
       this._applyStatusToUnit(target, id, duration || 2);
+      if (actor.side === "ally" && actor.hp > 0) {
+        const mpRec = actor.stats?.uniqueEffects?.onStatusMpRecover || 0;
+        if (mpRec > 0 && actor.mp < actor.maxMp) {
+          actor.mp = Math.min(actor.maxMp, actor.mp + mpRec);
+        }
+      }
     }
   }
 
@@ -2288,8 +2296,12 @@ export class BattleEngine {
       }
 
       let totalActual = 0;
+      let cleansedTotal = 0;
       const healPowerMult = 1 + (actor.stats?.healPowerPct || 0) / 100;
       const { powerMult: healGrowthMult } = this._getSkillGrowthMults(actor, skill);
+      const healCtBonus = actor.stats?.uniqueEffects?.healTargetCtBonus || 0;
+      const cleanseLimit =
+        (skill.cleanse_status_count || 0) + (actor.stats?.uniqueEffects?.healCleanseCount || 0);
       for (const hTarget of healTargets) {
         const healAmount = Math.max(
           1,
@@ -2303,6 +2315,13 @@ export class BattleEngine {
         const beforeHp = hTarget.hp;
         hTarget.hp = Math.min(hTarget.maxHp, hTarget.hp + healAmount);
         totalActual += hTarget.hp - beforeHp;
+        if (healCtBonus > 0 && hTarget.hp > 0) {
+          hTarget.ct = Math.min(90, (hTarget.ct || 0) + healCtBonus);
+        }
+        if (cleanseLimit > 0 && Array.isArray(hTarget.statuses) && hTarget.statuses.length > 0) {
+          const removed = hTarget.statuses.splice(0, cleanseLimit);
+          cleansedTotal += removed.length;
+        }
       }
 
       if (skill.mp_recover) {
@@ -2316,7 +2335,11 @@ export class BattleEngine {
         this._grantUsedSkillExp(actor, charModel, skill);
       }
 
-      const ctNote = skill.self_ct_bonus > 0 ? `（次行動CT+${skill.self_ct_bonus}）` : "";
+      const bonusNotes = [];
+      if (skill.self_ct_bonus > 0) bonusNotes.push(`次行動CT+${skill.self_ct_bonus}`);
+      if (healCtBonus > 0) bonusNotes.push(`対象CT+${healCtBonus}`);
+      if (cleansedTotal > 0) bonusNotes.push(`異常${cleansedTotal}件浄化`);
+      const ctNote = bonusNotes.length > 0 ? `（${bonusNotes.join("・")}）` : "";
       if (healTargets.length > 1) {
         appendBattleLog(
           this.state,
@@ -2500,6 +2523,9 @@ export class BattleEngine {
 
       // 状態異常付与判定（スキル固有の異常がなければ、武器付与属性の低確率5%異常を判定）
       this._tryApplyStatus(actor, target, skill);
+      if (skill.extra_apply_status && target.hp > 0) {
+        this._tryApplyStatus(actor, target, { ...skill, apply_status: skill.extra_apply_status });
+      }
       if (effectiveSkill._isWeaponImbued && !skill.apply_status && target.hp > 0) {
         const wStatus = WEAPON_ELEMENT_STATUS[effectiveSkill.element];
         if (wStatus) {
@@ -2565,6 +2591,20 @@ export class BattleEngine {
       appendBattleLog(
         this.state,
         `↳ ${actor.name} は態勢を整え、次行動CTが +${skill.self_ct_bonus} 加速した！`,
+        "system"
+      );
+    }
+
+    // スキル固有の味方全体CT加速
+    if (skill.party_ct_bonus > 0) {
+      for (const a of this.allies || []) {
+        if (a.hp > 0) {
+          a.ct = Math.min(90, (a.ct || 0) + skill.party_ct_bonus);
+        }
+      }
+      appendBattleLog(
+        this.state,
+        `↳ 号令により生存中の味方全員のCTが +${skill.party_ct_bonus} 加速した！`,
         "system"
       );
     }
@@ -2992,15 +3032,25 @@ export class BattleEngine {
       attackStat += attacker.stats.MATK * skill.hybrid_matk_rate;
     }
 
+    const critChance = ((attacker.stats.critRate || 5) + (skill.crit_bonus_pct || 0)) / 100;
+    const isCrit =
+      Boolean(reaction?.guaranteed_crit || skill.guaranteed_crit) || Math.random() < critChance;
+    const critMult = isCrit ? attacker.stats.critMult || 1.5 : 1.0;
+
     const rawDef = isMagic ? defender.stats.MDEF : defender.stats.DEF;
     const armorBreakMult = (defender.statuses || []).some((s) => s.id === "armor_break")
       ? 0.7
       : 1.0;
+    const critDefPenBonus =
+      isCrit && attacker.side === "ally"
+        ? (attacker.stats?.uniqueEffects?.critDefPenPct || 0) / 100
+        : 0;
     const defIgnoreRate = Math.min(
       0.9,
       (skill.def_ignore_rate || 0) +
         (reaction?.def_ignore_rate || 0) +
         Math.min(60, attacker.stats?.defPenPct || 0) / 100 +
+        critDefPenBonus +
         (skill._isNonElementalMastery ? NON_ELEMENTAL_WEAPON_CONFIG.pureDefIgnorePct / 100 : 0) +
         (attacker.side === "enemy" ? attacker.enemyDefIgnoreRate || 0 : 0)
     );
@@ -3034,21 +3084,24 @@ export class BattleEngine {
       elementMult *= 1 + elemBonusPct / 100;
     }
 
+    const aura = attacker.side === "ally" ? getPartyAuraBonuses(this.state) : null;
     const resonanceMult = skill._isResonance ? 1.1 : 1.0;
     const pureWeaponMult = skill._isNonElementalMastery
       ? 1 + NON_ELEMENTAL_WEAPON_CONFIG.pureDamageBonusPct / 100
       : 1.0;
     const reactionMult = reaction
-      ? (reaction.damage_multiplier || 1.0) * (1 + (attacker.stats?.reactionDmgPct || 0) / 100)
+      ? (reaction.damage_multiplier || 1.0) *
+        (1 + ((attacker.stats?.reactionDmgPct || 0) + (aura?.partyReactionDmgPct || 0)) / 100)
       : 1.0;
+    const statusTargetBonusPct =
+      attacker.side === "ally" && (defender.statuses || []).length > 0
+        ? attacker.stats?.uniqueEffects?.statusTargetDmgPct || 0
+        : 0;
+    const statusTargetMult = 1 + statusTargetBonusPct / 100;
     const bossMult =
       defender?.isBoss && (attacker.stats?.bossDmgPct || 0) > 0
         ? 1 + attacker.stats.bossDmgPct / 100
         : 1.0;
-    const critChance = ((attacker.stats.critRate || 5) + (skill.crit_bonus_pct || 0)) / 100;
-    const isCrit =
-      Boolean(reaction?.guaranteed_crit || skill.guaranteed_crit) || Math.random() < critChance;
-    const critMult = isCrit ? attacker.stats.critMult || 1.5 : 1.0;
     const rand = 0.95 + Math.random() * 0.1;
 
     const finalDamage = Math.max(
@@ -3059,6 +3112,7 @@ export class BattleEngine {
           resonanceMult *
           pureWeaponMult *
           reactionMult *
+          statusTargetMult *
           bossMult *
           critMult *
           rand
@@ -3096,6 +3150,7 @@ export class BattleEngine {
 
     const charStats = calculateCharacterStats(char);
     const achBonus = getAchievementBonuses(this.state);
+    const auraBonus = getPartyAuraBonuses(this.state);
     const blessingExpPct = this._getActiveBlessingEffects().expGainPct || 0;
     const townExpPct = getTownRankBonuses(this.state, this.state.currentRegionId || "arcadia").expGainPct || 0;
     const expGainMult =
@@ -3103,7 +3158,8 @@ export class BattleEngine {
       Math.min(150, charStats.expGainPct || 0) / 100 +
       blessingExpPct / 100 +
       townExpPct / 100 +
-      (achBonus.expGainPct || 0) / 100;
+      (achBonus.expGainPct || 0) / 100 +
+      (auraBonus.partyExpBonusPct || 0) / 100;
     const finalExp = Math.max(1, Math.round(rawExp * partyExpMult * lvDiffMult * expGainMult));
     char.exp += finalExp;
 
