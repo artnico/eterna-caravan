@@ -1852,6 +1852,177 @@ body {
   color: var(--accent-green);
 }
 
+.mastery-summary-box {
+  margin-top: 6px;
+  padding: 7px 8px;
+  border-radius: 8px;
+  background-color: rgba(82, 165, 245, 0.08);
+  border: 1px solid rgba(82, 165, 245, 0.28);
+}
+
+.mastery-summary-passive {
+  color: var(--accent-green);
+  border-color: rgba(94, 214, 152, 0.38);
+}
+
+.mastery-toolbar {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  margin-top: 7px;
+}
+
+.mastery-mode-group {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 4px;
+}
+
+.mastery-filter-group {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.mastery-sort-select {
+  flex: 1 1 auto;
+  min-width: 0;
+  font-size: 11px;
+  padding: 4px 6px;
+}
+
+.btn-mastery-mode.active,
+#btn-toggle-mastery-hide-locked.active {
+  background-color: rgba(82, 165, 245, 0.25);
+  border-color: rgba(82, 165, 245, 0.75);
+  color: #cfe8ff;
+}
+
+.mastery-detail-focus {
+  margin-top: 8px;
+  border-color: rgba(82, 165, 245, 0.75);
+  box-shadow: 0 0 0 1px rgba(82, 165, 245, 0.3);
+}
+
+.mastery-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 6px;
+  margin-top: 8px;
+}
+
+.mastery-tile {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  width: 100%;
+  padding: 7px 8px;
+  border-radius: 8px;
+  background-color: var(--bg-card-sub);
+  border: 1px solid var(--border-color);
+  color: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.mastery-tile.selected,
+.mastery-slim-row.selected {
+  border-color: rgba(82, 165, 245, 0.85);
+  background-color: rgba(82, 165, 245, 0.14);
+}
+
+.mastery-tile-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px;
+  width: 100%;
+}
+
+.mastery-tile-name {
+  font-size: 11.5px;
+  font-weight: 700;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  min-width: 0;
+}
+
+.mastery-tile-rank,
+.mastery-slim-rank {
+  flex: 0 0 auto;
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--accent-gold, #ffd166);
+}
+
+.mastery-tile.job-tree-locked .mastery-tile-rank,
+.mastery-slim-row.job-tree-locked .mastery-slim-rank {
+  color: var(--text-muted, #9aa4b2);
+}
+
+.mastery-tile-bonus {
+  font-size: 10px;
+  color: var(--accent-green);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.mastery-tile.job-tree-locked .mastery-tile-bonus,
+.mastery-slim-row.job-tree-locked .mastery-slim-bonus {
+  color: var(--text-muted, #9aa4b2);
+}
+
+.mastery-slim-list {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin-top: 8px;
+}
+
+.mastery-slim-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr) 38px;
+  align-items: center;
+  gap: 6px;
+  width: 100%;
+  padding: 5px 8px;
+  border-radius: 7px;
+  background-color: var(--bg-card-sub);
+  border: 1px solid var(--border-color);
+  color: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.mastery-slim-name {
+  font-size: 11px;
+  font-weight: 700;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.mastery-slim-mid {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.mastery-slim-bonus {
+  font-size: 9.5px;
+  color: var(--accent-green);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.mastery-slim-rank {
+  text-align: right;
+}
+
 .subtabs {
   display: flex;
   gap: 4px;

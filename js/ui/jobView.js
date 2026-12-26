@@ -46,6 +46,10 @@ import {
 let activeMemberId = null;
 let currentJobTierFilter = "1";
 let currentMasteryCategory = "combat";
+let masteryViewMode = "grid"; // grid | slim | detail
+let masterySortMode = "default"; // default | rank | exp_pct
+let masteryHideLocked = false;
+let selectedMasteryId = null;
 let lastJobFeedback = "";
 let currentJobDetailsExpanded = false;
 let jobMasterExpanded = false;
@@ -470,10 +474,56 @@ export function renderJobView(container, state, handlers = {}) {
   const isCharMasteryUnlocked = (m) =>
     selectedChar.masteries?.[m.id]?.rank >= 1 || isMasteryUnlocked(selectedChar, m);
 
-  const filteredMasteries = MASTERIES.filter((m) => m.category === currentMasteryCategory).sort(
-    (a, b) => Number(isCharMasteryUnlocked(b)) - Number(isCharMasteryUnlocked(a))
-  );
-  const masteryRows = filteredMasteries
+  // 熟練度全体の合計永続補正サマリー算出（A機能）
+  const totalStatTotals = {};
+  const totalPassiveTotals = {};
+  let totalMasteryRanks = 0;
+  let totalUnlockedMasteries = 0;
+  for (const m of MASTERIES) {
+    const rank = selectedChar.masteries?.[m.id]?.rank || 0;
+    if (isCharMasteryUnlocked(m)) totalUnlockedMasteries += 1;
+    if (rank <= 0) continue;
+    totalMasteryRanks += rank;
+    for (const [k, v] of Object.entries(m.stat_per_rank || {})) {
+      totalStatTotals[k] = (totalStatTotals[k] || 0) + v * rank;
+    }
+    for (const pKey of Object.keys(m.passive_bonus_per_rank || {})) {
+      const val = computeMasteryPassiveValue(m, pKey, rank);
+      if (val > 0) {
+        totalPassiveTotals[pKey] =
+          Math.round(((totalPassiveTotals[pKey] || 0) + val) * 10) / 10;
+      }
+    }
+  }
+  const summaryStatChips = ["HP", "MP", "ATK", "DEF", "MATK", "MDEF", "SPD", "TEC", "LUK"]
+    .filter((k) => (totalStatTotals[k] || 0) > 0)
+    .map((k) => `<span class="chip">${k}+${totalStatTotals[k]}</span>`);
+  const summaryPassiveChips = Object.entries(totalPassiveTotals)
+    .filter(([, val]) => val > 0)
+    .map(([pKey, val]) => {
+      const meta = MASTERY_PASSIVE_META[pKey];
+      const text = meta ? `${meta.label} ${meta.sign}${val}${meta.unit}` : `${pKey}+${val}`;
+      return `<span class="chip mastery-summary-passive">${text}</span>`;
+    });
+  const allSummaryChips = [...summaryStatChips, ...summaryPassiveChips];
+  const masterySummaryHtml = `
+    <div class="mastery-summary-box">
+      <div class="section-header-row" style="margin-bottom:4px;">
+        <strong style="font-size:11.5px;">📊 熟練度の合計永続補正</strong>
+        <span class="hint-text" style="margin:0;">解放 ${totalUnlockedMasteries}/${MASTERIES.length} ／ 累計 Rank ${totalMasteryRanks}</span>
+      </div>
+      <div class="breakdown-chips">
+        ${
+          allSummaryChips.length > 0
+            ? allSummaryChips.join("")
+            : `<span class="hint-text" style="margin:0;">戦闘や冒険を重ねると熟練度ランクが上がり、ここに合計補正が集計されます。</span>`
+        }
+      </div>
+    </div>
+  `;
+
+  // 表示項目構築＆ソート／絞り込み（B機能）
+  const masteryItems = MASTERIES.filter((m) => m.category === currentMasteryCategory)
     .map((m) => {
       const unlocked = isCharMasteryUnlocked(m);
       const progress = selectedChar.masteries?.[m.id] || { rank: 0, exp: 0 };
@@ -489,7 +539,9 @@ export function renderJobView(container, state, handlers = {}) {
         if (!meta) return `${pKey}+${val}`;
         return `${meta.label} ${meta.sign}${val}${meta.unit}`;
       });
-      const bonusText = [...statParts, ...passiveParts].join(" / ");
+      const allParts = [...statParts, ...passiveParts];
+      const bonusText = allParts.join(" / ");
+      const shortBonusText = unlocked ? allParts[0] || "パッシブ効果" : "未解放";
 
       let unlockHtml = "";
       if (!unlocked && m.unlock_conditions?.masteries) {
@@ -504,31 +556,140 @@ export function renderJobView(container, state, handlers = {}) {
           .join("");
         unlockHtml = `<div class="req-list">${condChips}</div>`;
       }
-
-      return `
-        <div class="mastery-row ${unlocked ? "" : "job-tree-locked"}">
-          <div class="mastery-top">
-            <strong>${m.name}</strong>
-            <span class="badge ${unlocked ? "" : "badge-subtle"}">${
-              unlocked ? `Rank ${progress.rank}` : "未解放"
-            }</span>
-          </div>
-          <p class="skill-desc">${m.description}</p>
-          ${
-            unlocked
-              ? `
-                <div class="bar-wrap bar-compact" style="margin-top:6px;">
-                  <div class="bar-label"><span>熟練度EXP</span><span>${progress.exp} / ${reqExp}</span></div>
-                  <div class="bar-track bar-track-sm"><div class="bar-fill bar-exp" style="width:${expPct}%"></div></div>
-                </div>
-                <div class="mastery-bonus">現在の永続補正：${bonusText || "パッシブ効果"}</div>
-              `
-              : unlockHtml
-          }
-        </div>
-      `;
+      return { m, unlocked, progress, reqExp, expPct, bonusText, shortBonusText, unlockHtml };
     })
-    .join("");
+    .filter((entry) => (!masteryHideLocked ? true : entry.unlocked))
+    .sort((a, b) => {
+      const unlockDiff = Number(b.unlocked) - Number(a.unlocked);
+      if (unlockDiff !== 0) return unlockDiff;
+      if (masterySortMode === "rank") {
+        if (b.progress.rank !== a.progress.rank) return b.progress.rank - a.progress.rank;
+        return b.expPct - a.expPct;
+      }
+      if (masterySortMode === "exp_pct") {
+        if (b.expPct !== a.expPct) return b.expPct - a.expPct;
+        return b.progress.rank - a.progress.rank;
+      }
+      return 0;
+    });
+
+  const renderMasteryDetailCard = (entry, closable = false) => `
+    <div class="mastery-row ${entry.unlocked ? "" : "job-tree-locked"} ${closable ? "mastery-detail-focus" : ""}">
+      <div class="mastery-top">
+        <strong>${entry.m.name}</strong>
+        <span class="collapsible-header-meta">
+          <span class="badge ${entry.unlocked ? "" : "badge-subtle"}">${
+            entry.unlocked ? `Rank ${entry.progress.rank}` : "未解放"
+          }</span>
+          ${closable ? `<button type="button" class="btn btn-mini" id="btn-close-mastery-detail">閉じる</button>` : ""}
+        </span>
+      </div>
+      <p class="skill-desc">${entry.m.description}</p>
+      ${
+        entry.unlocked
+          ? `
+            <div class="bar-wrap bar-compact" style="margin-top:6px;">
+              <div class="bar-label"><span>熟練度EXP</span><span>${entry.progress.exp} / ${entry.reqExp} (${entry.expPct}%)</span></div>
+              <div class="bar-track bar-track-sm"><div class="bar-fill bar-exp" style="width:${entry.expPct}%"></div></div>
+            </div>
+            <div class="mastery-bonus">現在の永続補正：${entry.bonusText || "パッシブ効果"}</div>
+          `
+          : entry.unlockHtml
+      }
+    </div>
+  `;
+
+  const focusedEntry =
+    masteryViewMode !== "detail" && selectedMasteryId
+      ? masteryItems.find((e) => e.m.id === selectedMasteryId) || null
+      : null;
+  const focusedDetailHtml = focusedEntry ? renderMasteryDetailCard(focusedEntry, true) : "";
+
+  let masteryBodyHtml = "";
+  if (masteryItems.length === 0) {
+    masteryBodyHtml = `<p class="hint-text" style="margin:8px 0 2px;">条件に一致する熟練度がありません（『未解放を隠す』を解除すると確認できます）。</p>`;
+  } else if (masteryViewMode === "grid") {
+    masteryBodyHtml = `
+      ${focusedDetailHtml}
+      <div class="mastery-grid">
+        ${masteryItems
+          .map((entry) => {
+            const isSel = selectedMasteryId === entry.m.id;
+            return `
+              <button
+                type="button"
+                class="mastery-tile btn-mastery-select ${entry.unlocked ? "" : "job-tree-locked"} ${isSel ? "selected" : ""}"
+                data-mastery-id="${entry.m.id}"
+              >
+                <div class="mastery-tile-top">
+                  <span class="mastery-tile-name">${entry.m.name}</span>
+                  <span class="mastery-tile-rank">${entry.unlocked ? `R.${entry.progress.rank}` : "🔒"}</span>
+                </div>
+                <div class="bar-track bar-track-xs"><div class="bar-fill bar-exp" style="width:${entry.expPct}%"></div></div>
+                <div class="mastery-tile-bonus">${entry.shortBonusText}</div>
+              </button>
+            `;
+          })
+          .join("")}
+      </div>
+    `;
+  } else if (masteryViewMode === "slim") {
+    masteryBodyHtml = `
+      ${focusedDetailHtml}
+      <div class="mastery-slim-list">
+        ${masteryItems
+          .map((entry) => {
+            const isSel = selectedMasteryId === entry.m.id;
+            return `
+              <button
+                type="button"
+                class="mastery-slim-row btn-mastery-select ${entry.unlocked ? "" : "job-tree-locked"} ${isSel ? "selected" : ""}"
+                data-mastery-id="${entry.m.id}"
+              >
+                <span class="mastery-slim-name">${entry.m.name}</span>
+                <span class="mastery-slim-mid">
+                  <span class="mastery-slim-bonus">${entry.shortBonusText}</span>
+                  <span class="bar-track bar-track-xs"><div class="bar-fill bar-exp" style="width:${entry.expPct}%"></div></span>
+                </span>
+                <span class="mastery-slim-rank">${entry.unlocked ? `R.${entry.progress.rank}` : "🔒"}</span>
+              </button>
+            `;
+          })
+          .join("")}
+      </div>
+    `;
+  } else {
+    masteryBodyHtml = `<div class="mastery-list">${masteryItems.map((entry) => renderMasteryDetailCard(entry, false)).join("")}</div>`;
+  }
+
+  const masteryToolbarHtml = `
+    <div class="mastery-toolbar">
+      <div class="mastery-mode-group">
+        ${[
+          { id: "grid", label: "⊞ グリッド" },
+          { id: "slim", label: "≡ スリム" },
+          { id: "detail", label: "📄 詳細" }
+        ]
+          .map(
+            (m) =>
+              `<button type="button" class="btn btn-mini btn-mastery-mode ${
+                masteryViewMode === m.id ? "active" : ""
+              }" data-mastery-mode="${m.id}">${m.label}</button>`
+          )
+          .join("")}
+      </div>
+      <div class="mastery-filter-group">
+        <select id="select-mastery-sort" class="strategy-select mastery-sort-select" aria-label="熟練度並び替え">
+          <option value="default" ${masterySortMode === "default" ? "selected" : ""}>標準順</option>
+          <option value="rank" ${masterySortMode === "rank" ? "selected" : ""}>Rank高い順</option>
+          <option value="exp_pct" ${masterySortMode === "exp_pct" ? "selected" : ""}>もうすぐUP順</option>
+        </select>
+        <button type="button" class="btn btn-mini ${masteryHideLocked ? "active" : ""}" id="btn-toggle-mastery-hide-locked">
+          ${masteryHideLocked ? "✓ " : ""}未解放を隠す
+        </button>
+      </div>
+    </div>
+  `;
 
   const subTabButtons = MASTERY_TABS.map((tab) => {
     const catList = MASTERIES.filter((m) => m.category === tab.id);
@@ -677,8 +838,10 @@ export function renderJobView(container, state, handlers = {}) {
 
       <section class="card">
         <h2>行動タグ連動熟練度（${selectedChar.name}）</h2>
+        ${masterySummaryHtml}
         <div class="subtabs">${subTabButtons}</div>
-        <div class="mastery-list">${masteryRows}</div>
+        ${masteryToolbarHtml}
+        ${masteryBodyHtml}
       </section>
 
       <section class="card">
@@ -717,6 +880,7 @@ export function renderJobView(container, state, handlers = {}) {
   for (const btn of container.querySelectorAll(".member-tab-btn")) {
     btn.addEventListener("click", () => {
       activeMemberId = btn.dataset.memberId;
+      selectedMasteryId = null;
       lastJobFeedback = "";
       renderJobView(container, state, handlers);
     });
@@ -732,6 +896,46 @@ export function renderJobView(container, state, handlers = {}) {
   for (const btn of container.querySelectorAll(".subtab-btn[data-category]")) {
     btn.addEventListener("click", () => {
       currentMasteryCategory = btn.dataset.category;
+      selectedMasteryId = null;
+      renderJobView(container, state, handlers);
+    });
+  }
+
+  for (const btn of container.querySelectorAll(".btn-mastery-mode")) {
+    btn.addEventListener("click", () => {
+      masteryViewMode = btn.dataset.masteryMode;
+      renderJobView(container, state, handlers);
+    });
+  }
+
+  const masterySortSel = container.querySelector("#select-mastery-sort");
+  if (masterySortSel) {
+    masterySortSel.addEventListener("change", (e) => {
+      masterySortMode = e.target.value;
+      renderJobView(container, state, handlers);
+    });
+  }
+
+  const hideLockedBtn = container.querySelector("#btn-toggle-mastery-hide-locked");
+  if (hideLockedBtn) {
+    hideLockedBtn.addEventListener("click", () => {
+      masteryHideLocked = !masteryHideLocked;
+      renderJobView(container, state, handlers);
+    });
+  }
+
+  for (const btn of container.querySelectorAll(".btn-mastery-select")) {
+    btn.addEventListener("click", () => {
+      const mId = btn.dataset.masteryId;
+      selectedMasteryId = selectedMasteryId === mId ? null : mId;
+      renderJobView(container, state, handlers);
+    });
+  }
+
+  const closeMasteryDetailBtn = container.querySelector("#btn-close-mastery-detail");
+  if (closeMasteryDetailBtn) {
+    closeMasteryDetailBtn.addEventListener("click", () => {
+      selectedMasteryId = null;
       renderJobView(container, state, handlers);
     });
   }
