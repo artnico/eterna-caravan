@@ -362,6 +362,8 @@ export function createExploreView(container, handlers) {
             <option value="aggressive">全力攻撃</option>
             <option value="combo">連携優先</option>
             <option value="heal_priority">回復優先</option>
+            <option value="balanced">均等使用</option>
+            <option value="skill_train">スキル育成</option>
             <option value="conserve">MP温存</option>
           </select>
         </div>

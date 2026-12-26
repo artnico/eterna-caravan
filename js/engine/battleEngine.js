@@ -134,6 +134,7 @@ export class BattleEngine {
     this.lastTickDelayMs = state.settings?.baseTickMs || 2000;
     this.lastTickReductionMs = getActiveTickReductionMs(state);
     this.lastSpdFactor = 1.0;
+    this.skillRotationCounts = {};
   }
 
   /**
@@ -628,6 +629,7 @@ export class BattleEngine {
     this.activeTrialReward = null;
     this.lastDebugChainId = null;
     this.debugForceExploreEvent = null;
+    this.skillRotationCounts = {};
     this.allies = [];
     this.enemies = [];
     if (this.running) {
@@ -2406,6 +2408,14 @@ export class BattleEngine {
       actor.mp = Math.max(0, actor.mp - effectiveMpCost);
     }
 
+    if (skill.id && skill.id !== "skill_basic_attack" && skill.id !== "skill_defend") {
+      if (!this.skillRotationCounts[actor.id]) {
+        this.skillRotationCounts[actor.id] = {};
+      }
+      this.skillRotationCounts[actor.id][skill.id] =
+        (this.skillRotationCounts[actor.id][skill.id] || 0) + 1;
+    }
+
     const charModel = this.state.party.find((c) => c.id === actor.id);
 
     const combineCharTags = (baseTags = [], includeWeaponElement = false) => {
@@ -3302,6 +3312,59 @@ export class BattleEngine {
 
     if (actor.aiStrategy === "conserve") {
       return basicAttack;
+    }
+
+    if (actor.aiStrategy === "balanced" || actor.aiStrategy === "skill_train") {
+      // 緊急回復だけは最優先（ピンチ防止）
+      if (lowestAllyRatio <= 0.4 && allyHealSkills.length > 0) {
+        return pickAllyHeal();
+      }
+      if (actor.hp <= actor.maxHp * 0.3 && selfHealSkills.length > 0) {
+        return selfHealSkills[0];
+      }
+
+      const rawCandidates = [...attackSkills];
+      if (lowestAllyRatio < 0.9 && allyHealSkills.length > 0) {
+        rawCandidates.push(...allyHealSkills);
+      }
+      if (actor.hp < actor.maxHp * 0.9 && selfHealSkills.length > 0) {
+        rawCandidates.push(...selfHealSkills);
+      }
+      const seenIds = new Set();
+      const candidates = rawCandidates.filter((s) => {
+        if (!s || s.id === "skill_basic_attack" || s.id === "skill_defend") return false;
+        if (seenIds.has(s.id)) return false;
+        seenIds.add(s.id);
+        return true;
+      });
+      if (candidates.length === 0) {
+        return basicAttack;
+      }
+
+      let pool = candidates;
+      if (actor.aiStrategy === "skill_train") {
+        const trainable = candidates.filter((s) => {
+          const meta = actor.skillMetaMap?.[s.id];
+          const isGrowable = meta?.source === "job" || meta?.source === "inherited";
+          const notMax = (meta?.level || 1) < SKILL_GROWTH_CONFIG.maxLevel;
+          return isGrowable && notMax;
+        });
+        if (trainable.length > 0) {
+          pool = trainable;
+        }
+      }
+
+      const counts = this.skillRotationCounts[actor.id] || {};
+      let bestSkill = pool[0];
+      let bestCount = counts[bestSkill.id] || 0;
+      for (let i = 1; i < pool.length; i++) {
+        const c = counts[pool[i].id] || 0;
+        if (c < bestCount) {
+          bestCount = c;
+          bestSkill = pool[i];
+        }
+      }
+      return bestSkill;
     }
 
     // 全力攻撃（aggressive）
