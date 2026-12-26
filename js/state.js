@@ -208,6 +208,7 @@ export function createInitialState() {
         innatePassiveId: "innate_allen_caravan_lead",
         innateAwakened: false,
         presets: [],
+        pinnedEquipSlots: {},
         row: "front", // 前衛（front） / 後衛（back）
         jobId: "warrior",
         level: 1,
@@ -471,6 +472,7 @@ function migrateState(state) {
       innatePassiveId,
       innateAwakened: Boolean(char.innateAwakened),
       presets: Array.isArray(char.presets) ? char.presets : [],
+      pinnedEquipSlots: char.pinnedEquipSlots ? { ...char.pinnedEquipSlots } : {},
       jobId,
       jobLevels,
       jobSkillLoadouts: char.jobSkillLoadouts ? { ...char.jobSkillLoadouts } : {},

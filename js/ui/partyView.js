@@ -570,9 +570,19 @@ export function renderPartyView(container, state, handlers = {}) {
       else if (mainHanded === "two_hand_gun") emptyText = "未装備（弾倉のみ装備可）";
     }
 
+    const isSlotPinned = Boolean(selectedChar.pinnedEquipSlots?.[slot.id]);
     return `
-      <div class="equip-slot-row">
-        <span class="equip-slot-name">${slot.label}</span>
+      <div class="equip-slot-row ${isSlotPinned ? "slot-pinned" : ""}">
+        <div class="equip-slot-label-wrap">
+          <span class="equip-slot-name">${slot.label}</span>
+          <button
+            type="button"
+            class="btn-slot-pin ${isSlotPinned ? "pinned" : ""}"
+            data-char-id="${selectedChar.id}"
+            data-slot-id="${slot.id}"
+            title="${isSlotPinned ? "固定解除（おすすめ装備の対象に戻す）" : "この部位を固定（おすすめ装備で変更しない）"}"
+          >📌${isSlotPinned ? "固定中" : ""}</button>
+        </div>
         <div class="equip-item-info">
           <div class="equip-item-head">
             <span class="equip-item-name ${item ? "rarity-" + item.rarity : "empty-slot"}">
@@ -1033,6 +1043,17 @@ export function renderPartyView(container, state, handlers = {}) {
         lastActionFeedback = "売却できる対象装備がありません。";
       }
       renderPartyView(container, state, handlers);
+    });
+  }
+
+  // 部位ごとの装備固定（おすすめ装備からの除外）
+  for (const btn of container.querySelectorAll(".btn-slot-pin")) {
+    btn.addEventListener("click", () => {
+      if (handlers.onToggleSlotPin) {
+        const res = handlers.onToggleSlotPin(btn.dataset.charId, btn.dataset.slotId);
+        lastActionFeedback = res?.message || "";
+        renderPartyView(container, state, handlers);
+      }
     });
   }
 

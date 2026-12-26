@@ -976,12 +976,44 @@ body {
   padding: 6px 8px;
   background-color: var(--bg-card-sub);
   border-radius: 6px;
+  border: 1px solid transparent;
   font-size: 12px;
+}
+
+.equip-slot-row.slot-pinned {
+  border-color: rgba(255, 209, 102, 0.55);
+  background-color: rgba(255, 209, 102, 0.08);
+}
+
+.equip-slot-label-wrap {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 3px;
+  flex-shrink: 0;
 }
 
 .equip-slot-name {
   color: var(--text-muted);
   flex-shrink: 0;
+}
+
+.btn-slot-pin {
+  padding: 1px 5px;
+  border-radius: 999px;
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  background-color: rgba(255, 255, 255, 0.04);
+  color: var(--text-muted);
+  font-size: 10px;
+  line-height: 1.3;
+  cursor: pointer;
+}
+
+.btn-slot-pin.pinned {
+  border-color: rgba(255, 209, 102, 0.8);
+  background-color: rgba(255, 209, 102, 0.22);
+  color: #ffe6a8;
+  font-weight: 700;
 }
 
 .equip-item-info {

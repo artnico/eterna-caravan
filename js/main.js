@@ -36,6 +36,7 @@ import {
   equipItem,
   unequipSlot,
   autoEquipBest,
+  toggleEquipSlotPin,
   toggleEquipmentLock,
   sellEquipment,
   sellByMaxRarity,
@@ -241,6 +242,11 @@ const partyHandlers = {
   },
   onToggleEquipLock: (itemUid) => {
     const res = toggleEquipmentLock(state, itemUid);
+    renderCurrentTab(battleEngine.getSnapshot());
+    return res;
+  },
+  onToggleSlotPin: (charId, slotId) => {
+    const res = toggleEquipSlotPin(state, charId, slotId);
     renderCurrentTab(battleEngine.getSnapshot());
     return res;
   },

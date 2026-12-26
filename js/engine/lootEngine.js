@@ -696,6 +696,42 @@ export function scoreEquipmentForCharacter(character, item) {
  * @param {string} charId
  * @returns {{ changedCount: number, message: string }}
  */
+/**
+ * キャラクターの部位ごとの装備固定（おすすめ装備の対象外化）を切り替える
+ * @param {object} state
+ * @param {string} charId
+ * @param {string} slotId
+ * @returns {{ ok: boolean, pinned?: boolean, message: string }}
+ */
+export function toggleEquipSlotPin(state, charId, slotId) {
+  const found = findMemberById(state, charId);
+  const char = found?.char;
+  if (!char) {
+    return { ok: false, message: "キャラクターが見つかりません。" };
+  }
+  const slotMeta = EQUIP_SLOTS.find((s) => s.id === slotId);
+  if (!slotMeta) {
+    return { ok: false, message: "指定された部位が見つかりません。" };
+  }
+  if (!char.pinnedEquipSlots || typeof char.pinnedEquipSlots !== "object") {
+    char.pinnedEquipSlots = {};
+  }
+  const nextPinned = !char.pinnedEquipSlots[slotId];
+  if (nextPinned) {
+    char.pinnedEquipSlots[slotId] = true;
+  } else {
+    delete char.pinnedEquipSlots[slotId];
+  }
+  saveState(state);
+  return {
+    ok: true,
+    pinned: nextPinned,
+    message: nextPinned
+      ? `📌 ${char.name} の「${slotMeta.label}」を固定しました（おすすめ装備で変更されません）。`
+      : `📍 ${char.name} の「${slotMeta.label}」の固定を解除しました。`
+  };
+}
+
 export function autoEquipBest(state, charId) {
   const found = findMemberById(state, charId);
   const char = found?.char;
@@ -710,77 +746,92 @@ export function autoEquipBest(state, charId) {
   }
 
   const list = state.inventory.equipment;
+  const pinned = char.pinnedEquipSlots || {};
+  const mainPinned = Boolean(pinned.main_weapon);
+  const subPinned = Boolean(pinned.sub_weapon);
+  const pinnedCount = EQUIP_SLOTS.filter((s) => Boolean(pinned[s.id])).length;
   let changedCount = 0;
 
-  // メイン武器＆サブ武器の最適互換ペアを探索（完全両手・弓＋矢筒・銃＋弾倉・片手＋サブ対応）
+  // メイン武器＆サブ武器の最適互換ペアを探索（部位固定中は固定側を維持）
   const curMain = char.equipment?.main_weapon || null;
   const curSub = char.equipment?.sub_weapon || null;
-  const job = getJobById(char.jobId);
-  const canJobEquipMain = (w) =>
-    Boolean(w && (!job || !Array.isArray(job.equip_weapons) || job.equip_weapons.includes(w.weapon_type)));
+  if (!(mainPinned && subPinned)) {
+    const job = getJobById(char.jobId);
+    const canJobEquipMain = (w) =>
+      Boolean(w && (!job || !Array.isArray(job.equip_weapons) || job.equip_weapons.includes(w.weapon_type)));
 
-  const mainCandidates = [null];
-  if (curMain && canJobEquipMain(curMain)) mainCandidates.push(curMain);
-  for (const item of list) {
-    if (item.slot === "main_weapon" && canJobEquipMain(item)) {
-      mainCandidates.push(item);
-    }
-  }
-  const subCandidates = [null];
-  if (curSub) subCandidates.push(curSub);
-  for (const item of list) {
-    if (item.slot === "sub_weapon") {
-      subCandidates.push(item);
-    }
-  }
-
-  let bestMain = curMain;
-  let bestSub = isSubWeaponCompatibleWithMain(curMain, curSub) ? curSub : null;
-  let bestPairScore =
-    (bestMain ? scoreEquipmentForCharacter(char, bestMain) : 0) +
-    (bestSub ? scoreEquipmentForCharacter(char, bestSub) : 0);
-
-  for (const m of mainCandidates) {
-    const mScore = m ? scoreEquipmentForCharacter(char, m) : 0;
-    let localBestSub = null;
-    let localBestSubScore = 0;
-    for (const s of subCandidates) {
-      if (!isSubWeaponCompatibleWithMain(m, s)) continue;
-      const sScore = s ? scoreEquipmentForCharacter(char, s) : 0;
-      if (sScore > localBestSubScore + 0.001) {
-        localBestSubScore = sScore;
-        localBestSub = s;
+    const mainCandidates = mainPinned ? [curMain] : [null];
+    if (!mainPinned) {
+      if (curMain && canJobEquipMain(curMain)) mainCandidates.push(curMain);
+      for (const item of list) {
+        if (item.slot === "main_weapon" && canJobEquipMain(item)) {
+          mainCandidates.push(item);
+        }
       }
     }
-    const pairScore = mScore + localBestSubScore;
-    if (pairScore > bestPairScore + 0.001) {
-      bestPairScore = pairScore;
-      bestMain = m;
-      bestSub = localBestSub;
+    const subCandidates = subPinned ? [curSub] : [null];
+    if (!subPinned) {
+      if (curSub) subCandidates.push(curSub);
+      for (const item of list) {
+        if (item.slot === "sub_weapon") {
+          subCandidates.push(item);
+        }
+      }
     }
-  }
 
-  if (bestMain !== curMain) {
-    if (curMain) list.push(curMain);
-    if (bestMain) {
-      const mIdx = list.indexOf(bestMain);
-      if (mIdx !== -1) list.splice(mIdx, 1);
+    let bestMain = curMain;
+    let bestSub =
+      subPinned || isSubWeaponCompatibleWithMain(curMain, curSub) ? curSub : null;
+    let bestPairScore =
+      (bestMain ? scoreEquipmentForCharacter(char, bestMain) : 0) +
+      (bestSub ? scoreEquipmentForCharacter(char, bestSub) : 0);
+
+    for (const m of mainCandidates) {
+      if (subPinned && !isSubWeaponCompatibleWithMain(m, curSub)) continue;
+      const mScore = m ? scoreEquipmentForCharacter(char, m) : 0;
+      let localBestSub = subPinned ? curSub : null;
+      let localBestSubScore = subPinned && curSub ? scoreEquipmentForCharacter(char, curSub) : 0;
+      if (!subPinned) {
+        for (const s of subCandidates) {
+          if (!isSubWeaponCompatibleWithMain(m, s)) continue;
+          const sScore = s ? scoreEquipmentForCharacter(char, s) : 0;
+          if (sScore > localBestSubScore + 0.001) {
+            localBestSubScore = sScore;
+            localBestSub = s;
+          }
+        }
+      }
+      const pairScore = mScore + localBestSubScore;
+      if (pairScore > bestPairScore + 0.001) {
+        bestPairScore = pairScore;
+        bestMain = m;
+        bestSub = localBestSub;
+      }
     }
-    char.equipment.main_weapon = bestMain || null;
-    changedCount += 1;
-  }
-  if (bestSub !== curSub) {
-    if (curSub) list.push(curSub);
-    if (bestSub) {
-      const sIdx = list.indexOf(bestSub);
-      if (sIdx !== -1) list.splice(sIdx, 1);
+
+    if (!mainPinned && bestMain !== curMain) {
+      if (curMain) list.push(curMain);
+      if (bestMain) {
+        const mIdx = list.indexOf(bestMain);
+        if (mIdx !== -1) list.splice(mIdx, 1);
+      }
+      char.equipment.main_weapon = bestMain || null;
+      changedCount += 1;
     }
-    char.equipment.sub_weapon = bestSub || null;
-    changedCount += 1;
+    if (!subPinned && bestSub !== curSub) {
+      if (curSub) list.push(curSub);
+      if (bestSub) {
+        const sIdx = list.indexOf(bestSub);
+        if (sIdx !== -1) list.splice(sIdx, 1);
+      }
+      char.equipment.sub_weapon = bestSub || null;
+      changedCount += 1;
+    }
   }
 
   for (const slot of EQUIP_SLOTS) {
     if (slot.id === "main_weapon" || slot.id === "sub_weapon") continue;
+    if (pinned[slot.id]) continue;
     const currentItem = char.equipment?.[slot.id] || null;
     const currentScore = currentItem ? scoreEquipmentForCharacter(char, currentItem) : -1;
 
@@ -809,10 +860,11 @@ export function autoEquipBest(state, charId) {
   }
 
   saveState(state);
+  const pinnedNote = pinnedCount > 0 ? `（固定中 ${pinnedCount} 部位は維持）` : "";
   const message =
     changedCount > 0
-      ? `${char.name} の装備を ${changedCount}箇所 おすすめに変更しました！`
-      : `${char.name} は現在すでに最適な装備を装着しています。`;
+      ? `${char.name} の装備を ${changedCount}箇所 おすすめに変更しました！${pinnedNote}`
+      : `${char.name} は現在すでに最適な装備を装着しています。${pinnedNote}`;
   return { changedCount, message };
 }
 

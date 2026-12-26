@@ -178,6 +178,7 @@ export function scoutOriginalCompanion(state, options = {}) {
     originRegionId: regionId,
     raceId: chosenRace.id,
     innatePassiveId: chosenTrait.id,
+    pinnedEquipSlots: {},
     row: starter.row || "front",
     jobId,
     level: targetLevel,

@@ -215,6 +215,7 @@ function createCompanionMember(compDef, targetLevel) {
     originRegionId: compDef.originRegionId || null,
     raceId: compDef.raceId || null,
     innatePassiveId: compDef.innatePassiveId || null,
+    pinnedEquipSlots: {},
     row: compDef.row || "back",
     jobId: compDef.jobId,
     level: targetLevel,
