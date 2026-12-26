@@ -1860,6 +1860,20 @@ body {
   border: 1px solid rgba(82, 165, 245, 0.28);
 }
 
+.mastery-summary-toggle {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  width: 100%;
+  padding: 0;
+  border: none;
+  background: transparent;
+  color: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
 .mastery-summary-passive {
   color: var(--accent-green);
   border-color: rgba(94, 214, 152, 0.38);

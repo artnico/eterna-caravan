@@ -49,6 +49,7 @@ let currentMasteryCategory = "combat";
 let masteryViewMode = "grid"; // grid | slim | detail
 let masterySortMode = "default"; // default | rank | exp_pct
 let masteryHideLocked = false;
+let masterySummaryExpanded = false;
 let selectedMasteryId = null;
 let lastJobFeedback = "";
 let currentJobDetailsExpanded = false;
@@ -508,11 +509,19 @@ export function renderJobView(container, state, handlers = {}) {
   const allSummaryChips = [...summaryStatChips, ...summaryPassiveChips];
   const masterySummaryHtml = `
     <div class="mastery-summary-box">
-      <div class="section-header-row" style="margin-bottom:4px;">
+      <button
+        type="button"
+        class="mastery-summary-toggle"
+        id="btn-toggle-mastery-summary"
+        aria-expanded="${masterySummaryExpanded}"
+      >
         <strong style="font-size:11.5px;">📊 熟練度の合計永続補正</strong>
-        <span class="hint-text" style="margin:0;">解放 ${totalUnlockedMasteries}/${MASTERIES.length} ／ 累計 Rank ${totalMasteryRanks}</span>
-      </div>
-      <div class="breakdown-chips">
+        <span class="collapsible-header-meta">
+          <span class="hint-text" style="margin:0;">解放 ${totalUnlockedMasteries}/${MASTERIES.length} ／ 累計 Rank ${totalMasteryRanks}</span>
+          <span class="collapsible-caret">${masterySummaryExpanded ? "▴ 閉じる" : "▾ 開く"}</span>
+        </span>
+      </button>
+      <div class="breakdown-chips" style="margin-top:6px;" ${masterySummaryExpanded ? "" : "hidden"}>
         ${
           allSummaryChips.length > 0
             ? allSummaryChips.join("")
@@ -889,6 +898,14 @@ export function renderJobView(container, state, handlers = {}) {
   for (const btn of container.querySelectorAll(".job-tier-btn")) {
     btn.addEventListener("click", () => {
       currentJobTierFilter = btn.dataset.tier;
+      renderJobView(container, state, handlers);
+    });
+  }
+
+  const toggleMasterySummaryBtn = container.querySelector("#btn-toggle-mastery-summary");
+  if (toggleMasterySummaryBtn) {
+    toggleMasterySummaryBtn.addEventListener("click", () => {
+      masterySummaryExpanded = !masterySummaryExpanded;
       renderJobView(container, state, handlers);
     });
   }
