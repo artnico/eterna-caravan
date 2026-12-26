@@ -63,21 +63,21 @@ const STAT_DESCRIPTIONS = {
 };
 
 const SPECIAL_DERIVED_DEFS = [
-  { prop: "assistExtraHits", modKey: "assist_extra_hits", capText: "上限+2回" },
+  { prop: "assistExtraHits", modKey: "assist_extra_hits", capKey: "assistExtraHits", capPrefix: "+", capUnit: "回" },
   { prop: "reactionDmgPct", modKey: "reaction_dmg_pct" },
-  { prop: "defPenPct", modKey: "def_pen_pct", cap: 60 },
+  { prop: "defPenPct", modKey: "def_pen_pct", cap: 60, capKey: "defPenPct" },
   { prop: "lifestealPct", modKey: "lifesteal_pct", cap: 35 },
-  { prop: "lifestealCapBonusPct", modKey: "lifesteal_cap_pct", cap: 32 },
+  { prop: "lifestealCapBonusPct", modKey: "lifesteal_cap_pct", cap: 32, capKey: "lifestealCapBonusPct" },
   { prop: "dmgCutPct", modKey: "dmg_cut_pct", cap: 55 },
   { prop: "statusResistPct", modKey: "status_resist_pct", cap: 85 },
-  { prop: "mpCostCutPct", modKey: "mp_cost_cut_pct", cap: 60 },
+  { prop: "mpCostCutPct", modKey: "mp_cost_cut_pct", cap: 60, capKey: "mpCostCutPct" },
   { prop: "initCtPct", modKey: "init_ct_pct", cap: 80 },
   { prop: "hpRegenPct", modKey: "hp_regen_pct", cap: 25 },
   { prop: "mpRegenFlat", modKey: "mp_regen_flat" },
   { prop: "counterPct", modKey: "counter_pct", cap: 60 },
-  { prop: "chainCounterPct", modKey: "chain_counter_pct", cap: 80 },
-  { prop: "coverPct", modKey: "cover_pct", cap: 60 },
-  { prop: "thornsPct", modKey: "thorns_pct", cap: 50 },
+  { prop: "chainCounterPct", modKey: "chain_counter_pct", cap: 80, capKey: "chainCounterPct" },
+  { prop: "coverPct", modKey: "cover_pct", cap: 60, capKey: "coverPct" },
+  { prop: "thornsPct", modKey: "thorns_pct", cap: 50, capKey: "thornsPct" },
   { prop: "bossDmgPct", modKey: "boss_dmg_pct" },
   { prop: "healPowerPct", modKey: "heal_power_pct" },
   { prop: "expGainPct", modKey: "exp_gain_pct", cap: 100 },
@@ -114,7 +114,11 @@ function renderStatBreakdown(statKey, stats) {
     const specialChips = SPECIAL_DERIVED_DEFS.filter((def) => (d[def.prop] || 0) > 0)
       .map((def) => {
         const val = d[def.prop];
-        const capLabel = def.capText || (def.cap ? `上限${def.cap}%` : "");
+        const dynCap = def.capKey && d.caps?.[def.capKey] !== undefined ? d.caps[def.capKey] : def.cap;
+        const capLabel =
+          dynCap !== undefined
+            ? `上限${def.capPrefix || ""}${dynCap}${def.capUnit || "%"}`
+            : "";
         return `<span class="chip">${formatModifierLabelValue(def.modKey, val)}${
           capLabel ? `<span class="hint-text">(${capLabel})</span>` : ""
         }</span>`;
@@ -139,7 +143,7 @@ function renderStatBreakdown(statKey, stats) {
           </div>
           <div class="breakdown-row">
             <span>追撃発生率</span>
-            <strong>${d.followUpPct}% <span class="hint-text">(上限80%)</span></strong>
+            <strong>${d.followUpPct}% <span class="hint-text">(上限${d.caps?.followUpPct || 80}%)</span></strong>
           </div>
           <div class="breakdown-row">
             <span>状態異常付与ボーナス</span>
@@ -652,11 +656,11 @@ export function renderPartyView(container, state, handlers = {}) {
           ${(raceDef.skills || [])
             .map((rs) => {
               const unlocked = (selectedChar.level || 1) >= rs.unlockLevel;
-              const isUlt = Boolean(rs.grant_skill_id);
+              const isCapstone = Boolean(rs.race_gimmick || rs.cap_bonuses);
               return `
                 <div class="race-skill-row ${unlocked ? "" : "locked"}">
                   <span class="race-skill-lv">${unlocked ? "✓" : "🔒"} Lv.${rs.unlockLevel}</span>
-                  <span class="race-skill-body"><strong>${rs.name}${isUlt ? "（奥義）" : ""}</strong>：${rs.description}</span>
+                  <span class="race-skill-body"><strong>${rs.name}${isCapstone ? "（極致）" : ""}</strong>：${rs.description}</span>
                 </div>
               `;
             })

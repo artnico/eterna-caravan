@@ -34,7 +34,9 @@ import {
   getRaceById,
   getDefaultRaceIdForRegion,
   getUnlockedRaceSkills,
-  getRaceUltimateSkillId
+  getRaceUltimateSkillId,
+  getUnlockedRaceGimmicks,
+  getRaceCapBonuses
 } from "../data/races.js";
 
 const NAMED_META_DEFAULTS = {
@@ -1051,7 +1053,8 @@ export function getEffectiveMpCost(actor, skill) {
   const meta = actor?.skillMetaMap?.[skill.id];
   const mpRed = meta ? getSkillMpReduction(meta.level, meta.growthScale) : 0;
   const baseCost = Math.max(1, raw - mpRed);
-  const cutPct = Math.min(60, Math.max(0, actor?.stats?.mpCostCutPct || 0));
+  const mpCutCap = actor?.stats?.caps?.mpCostCutPct || 60;
+  const cutPct = Math.min(mpCutCap, Math.max(0, actor?.stats?.mpCostCutPct || 0));
   return Math.max(1, Math.round(baseCost * (1 - cutPct / 100)));
 }
 
@@ -1377,30 +1380,51 @@ export function calculateCharacterStats(character) {
   finalStats.dropRatePct = Number((otherDropPct + lukDropPct).toFixed(1));
   finalStats.rarityUpPct = otherRarityUpPct + lukRarityUpPct;
   finalStats.rareMaterialPct = Number((otherRareMatPct + lukRareMatPct).toFixed(1));
-  finalStats.followUpPct = Math.min(80, Math.round(mods.follow_up_pct));
+  const raceCapBonuses = getRaceCapBonuses(character);
+  const raceGimmicks = Array.from(getUnlockedRaceGimmicks(character));
+  const caps = {
+    followUpPct: 80 + (raceCapBonuses.followUpPct || 0),
+    assistExtraHits: 2 + (raceCapBonuses.assistExtraHits || 0),
+    defPenPct: 60 + (raceCapBonuses.defPenPct || 0),
+    lifestealCapBonusPct: 32 + (raceCapBonuses.lifestealCapBonusPct || 0),
+    lifestealTotalCap: 40 + (raceCapBonuses.lifestealCapBonusPct || 0),
+    mpCostCutPct: 60 + (raceCapBonuses.mpCostCutPct || 0),
+    chainCounterPct: 80 + (raceCapBonuses.chainCounterPct || 0),
+    coverPct: 60 + (raceCapBonuses.coverPct || 0),
+    thornsPct: 50 + (raceCapBonuses.thornsPct || 0)
+  };
+
+  finalStats.followUpPct = Math.min(caps.followUpPct, Math.round(mods.follow_up_pct));
   finalStats.assistExtraHits = Math.min(
-    2,
+    caps.assistExtraHits,
     Math.floor((mods.assist_extra_hits || 0) + (uniqueEffects.assistExtraHits || 0))
   );
   finalStats.onKillHealPct = Math.round(mods.on_kill_heal_pct);
   finalStats.reactionDmgPct = Math.round(mods.reaction_dmg_pct || 0);
-  finalStats.defPenPct = Math.min(60, Math.round(mods.def_pen_pct || 0));
+  finalStats.defPenPct = Math.min(caps.defPenPct, Math.round(mods.def_pen_pct || 0));
   finalStats.lifestealPct = Math.min(35, Math.round(mods.lifesteal_pct || 0));
-  finalStats.lifestealCapBonusPct = Math.min(32, Math.round(mods.lifesteal_cap_pct || 0));
-  finalStats.lifestealCapPct = Math.min(40, 8 + finalStats.lifestealCapBonusPct);
+  finalStats.lifestealCapBonusPct = Math.min(
+    caps.lifestealCapBonusPct,
+    Math.round(mods.lifesteal_cap_pct || 0)
+  );
+  finalStats.lifestealCapPct = Math.min(
+    caps.lifestealTotalCap,
+    8 + finalStats.lifestealCapBonusPct
+  );
   finalStats.dmgCutPct = Math.min(55, Math.round(mods.dmg_cut_pct || 0));
   finalStats.statusResistPct = Math.min(85, Math.round(mods.status_resist_pct || 0));
-  finalStats.mpCostCutPct = Math.min(60, Math.round(mods.mp_cost_cut_pct || 0));
+  finalStats.mpCostCutPct = Math.min(caps.mpCostCutPct, Math.round(mods.mp_cost_cut_pct || 0));
   finalStats.initCtPct = Math.min(80, Math.round(mods.init_ct_pct || 0));
   finalStats.hpRegenPct = Math.min(25, Math.round(mods.hp_regen_pct || 0));
   finalStats.mpRegenFlat = Math.round(mods.mp_regen_flat || 0);
   finalStats.counterPct = Math.min(60, Math.round(mods.counter_pct || 0));
   finalStats.chainCounterPct = Math.min(
-    80,
+    caps.chainCounterPct,
     Math.round((mods.chain_counter_pct || 0) + (uniqueEffects.chainCounterChancePct || 0))
   );
-  finalStats.coverPct = Math.min(60, Math.round(mods.cover_pct || 0));
-  finalStats.thornsPct = Math.min(50, Math.round(mods.thorns_pct || 0));
+  finalStats.coverPct = Math.min(caps.coverPct, Math.round(mods.cover_pct || 0));
+  finalStats.thornsPct = Math.min(caps.thornsPct, Math.round(mods.thorns_pct || 0));
+  finalStats.caps = caps;
 
   // 追撃・反撃・守護拡張系ユニーク効果の最終クランプ
   uniqueEffects.assistPhysicalScalePct = Math.min(75, Math.round(uniqueEffects.assistPhysicalScalePct || 0));
@@ -1483,12 +1507,14 @@ export function calculateCharacterStats(character) {
     dropRatePct: finalStats.dropRatePct,
     rarityUpPct: finalStats.rarityUpPct,
     rareMaterialPct: finalStats.rareMaterialPct,
-    elementDmgPct: finalStats.elementDmgPct
+    elementDmgPct: finalStats.elementDmgPct,
+    caps
   };
   finalStats.breakdown = breakdown;
   finalStats.innatePassive = innateDef || null;
   finalStats.race = raceDef || null;
   finalStats.unlockedRaceSkills = unlockedRaceSkills;
+  finalStats.raceGimmicks = raceGimmicks;
   finalStats.uniqueEffects = uniqueEffects;
 
   return finalStats;

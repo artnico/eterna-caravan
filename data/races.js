@@ -47,9 +47,10 @@ export const RACES = [
       },
       {
         unlockLevel: 75,
-        name: "ブレイブ・リミット",
-        description: "種族奥義：確定会心の複合強撃＋自己CT+25（CT3T）",
-        grant_skill_id: "skill_race_human_limit"
+        name: "旅団の号令",
+        description: "【固有ギミック】連携・会心発動時に他味方全員のCT+12加速 ／ 連続反撃上限 80%→90%",
+        race_gimmick: "human_rally",
+        cap_bonuses: { chainCounterPct: 10 }
       }
     ]
   },
@@ -81,9 +82,10 @@ export const RACES = [
       },
       {
         unlockLevel: 75,
-        name: "精霊大共鳴",
-        description: "種族奥義：敵全体へ雷嵐魔導＋感電＆浸水付与（CT3T）",
-        grant_skill_id: "skill_race_elf_resonance"
+        name: "精霊の残響",
+        description: "【固有ギミック】属性・魔法攻撃時35%(連携時100%)でMP0の残響詠唱(威力50%) ／ MP軽減上限 60%→70%",
+        race_gimmick: "elf_echo",
+        cap_bonuses: { mpCostCutPct: 10 }
       }
     ]
   },
@@ -115,9 +117,10 @@ export const RACES = [
       },
       {
         unlockLevel: 75,
-        name: "ドワーヴン・フォートレス",
-        description: "種族奥義：DEF参照全体攻撃＋味方全体回復＆異常1浄化（CT3T）",
-        grant_skill_id: "skill_race_dwarf_fortress"
+        name: "城塞障壁",
+        description: "【固有ギミック】かばう・反撃時に最大HP12%の吸収障壁(上限30%)展開 ／ かばう上限70%・棘上限60%",
+        race_gimmick: "dwarf_shield",
+        cap_bonuses: { coverPct: 10, thornsPct: 10 }
       }
     ]
   },
@@ -150,9 +153,10 @@ export const RACES = [
       },
       {
         unlockLevel: 75,
-        name: "プロトコル・オーバードライブ",
-        description: "種族奥義：防御50%貫通＆確定会心の3連射＋自己CT+20（CT3T）",
-        grant_skill_id: "skill_race_automata_drive"
+        name: "解析ロックオン",
+        description: "【固有ギミック】同対象への連続攻撃で解析ロック蓄積(最大5段:与ダメ+40%・会心+30%) ／ 追撃上限 80%→90%",
+        race_gimmick: "automata_lockon",
+        cap_bonuses: { followUpPct: 10 }
       }
     ]
   },
@@ -185,9 +189,10 @@ export const RACES = [
       },
       {
         unlockLevel: 75,
-        name: "ビースト・ファングラッシュ",
-        description: "種族奥義：超高速5連撃＋吸血15%（CT3T）",
-        grant_skill_id: "skill_race_beast_rush"
+        name: "血月の渇望",
+        description: "【固有ギミック】吸血の余剰回復を血刃チャージ(上限HP25%)し次攻撃で防御無視放出 ／ 吸血上限 40%→50%",
+        race_gimmick: "beastkin_blood_blade",
+        cap_bonuses: { lifestealCapBonusPct: 10 }
       }
     ]
   },
@@ -220,9 +225,10 @@ export const RACES = [
       },
       {
         unlockLevel: 75,
-        name: "エンシェント・ドラゴンブレス",
-        description: "種族奥義：ATK+MATK複合の敵全体貫通竜ブレス＋炎上（CT3T）",
-        grant_skill_id: "skill_race_dragon_breath"
+        name: "逆鱗の覇圧",
+        description: "【固有ギミック】撃破時の余剰ダメ60%を他敵へ拡散＆不屈発動で即時CT100 ／ 貫通上限 60%→70%",
+        race_gimmick: "dragonkin_overkill",
+        cap_bonuses: { defPenPct: 10 }
       }
     ]
   },
@@ -254,9 +260,10 @@ export const RACES = [
       },
       {
         unlockLevel: 75,
-        name: "アストラル・ジャッジメント",
-        description: "種族奥義：敵全体聖属性貫通＋異常数比例特効（CT3T）",
-        grant_skill_id: "skill_race_astral_judgment"
+        name: "星環伝播",
+        description: "【固有ギミック】異常敵撃破で全敵へ異常伝播＆異常3種以上の敵へ確定『星光追討』(威力40%) ／ 援護回数上限 +2→+3回",
+        race_gimmick: "astral_contagion",
+        cap_bonuses: { assistExtraHits: 1 }
       }
     ]
   }
@@ -308,7 +315,7 @@ export function getUnlockedRaceSkills(character) {
 }
 
 /**
- * キャラクターが解放済みの種族奥義（アクティブ技）IDを返す
+ * キャラクターが解放済みの種族奥義（アクティブ技）IDを返す（互換用・現在は常にnull）
  * @param {object|null|undefined} character
  * @returns {string|null}
  */
@@ -316,4 +323,34 @@ export function getRaceUltimateSkillId(character) {
   const unlocked = getUnlockedRaceSkills(character);
   const ult = unlocked.find((s) => Boolean(s.grant_skill_id));
   return ult ? ult.grant_skill_id : null;
+}
+
+/**
+ * キャラクターが解放済みの種族固有ギミックID集合を返す
+ * @param {object|null|undefined} character
+ * @returns {Set<string>}
+ */
+export function getUnlockedRaceGimmicks(character) {
+  const set = new Set();
+  for (const s of getUnlockedRaceSkills(character)) {
+    if (s.race_gimmick) {
+      set.add(s.race_gimmick);
+    }
+  }
+  return set;
+}
+
+/**
+ * キャラクターが解放済みの種族上限突破ボーナス合算マップを返す
+ * @param {object|null|undefined} character
+ * @returns {Record<string, number>}
+ */
+export function getRaceCapBonuses(character) {
+  const bonuses = {};
+  for (const s of getUnlockedRaceSkills(character)) {
+    for (const [k, v] of Object.entries(s.cap_bonuses || {})) {
+      bonuses[k] = (bonuses[k] || 0) + (Number(v) || 0);
+    }
+  }
+  return bonuses;
 }

@@ -2003,6 +2003,10 @@ export class BattleEngine {
       statuses: [],
       defending: false,
       gutsUsed: false,
+      shield: 0,
+      lockOnTargetId: null,
+      lockOnStacks: 0,
+      bloodBladeCharge: 0,
       skillCooldowns: {},
       skills,
       skillMetaMap
@@ -2647,6 +2651,8 @@ export class BattleEngine {
     let totalDealtDmg = 0;
     let killedCount = 0;
     let triggeredCrit = false;
+    let triggeredReaction = false;
+    let triggeredStarPursuit = false;
     const hitCount = Math.max(1, Number(effectiveSkill.hits) || 1);
     const attackedTargets = [];
 
@@ -2681,8 +2687,10 @@ export class BattleEngine {
     for (const target of targets) {
       if (target.hp <= 0) continue;
       const wasAlive = target.hp > 0;
+      const statusesSnapshot = (target.statuses || []).map((s) => ({ ...s }));
       const coverMult = target.id === enemyCoveredId ? 0.8 : 1.0;
       const reaction = this._findReaction(target, effectiveSkill);
+      if (reaction) triggeredReaction = true;
       const result = this._calculateDamage(actor, target, effectiveSkill, reaction);
       if (coverMult < 1) {
         result.damage = Math.max(1, Math.round(result.damage * coverMult));
@@ -2707,7 +2715,30 @@ export class BattleEngine {
         target.hp = Math.max(0, target.hp - extraHit.damage);
         actualHits += 1;
       }
+
+      // 獣人Lv.75『血月の渇望』：蓄積された血刃チャージを防御無視ダメージとして放出
+      if (
+        actor.bloodBladeCharge > 0 &&
+        this._hasRaceGimmick(actor, "beastkin_blood_blade") &&
+        target.hp > 0
+      ) {
+        const bonusDmg = actor.bloodBladeCharge;
+        actor.bloodBladeCharge = 0;
+        const dealtBonus = Math.min(target.hp, bonusDmg);
+        targetTotalDmg += dealtBonus;
+        rawSumDmg += bonusDmg;
+        target.hp = Math.max(0, target.hp - bonusDmg);
+        recordDamageDealt(this.state, bonusDmg, actor.name, "血月放出", target.name);
+        appendBattleLog(
+          this.state,
+          `🩸【血月放出】${actor.name} の血刃が炸裂！ ${target.name} に防御無視 +${bonusDmg} ダメージ！（残HP:${target.hp}）`,
+          "special"
+        );
+      }
+
+      // 機人Lv.75『解析ロックオン』：蓄積更新
       if (targetTotalDmg > 0) {
+        this._updateAutomataLockOn(actor, target);
         attackedTargets.push({ target, dealt: targetTotalDmg });
       }
 
@@ -2834,6 +2865,10 @@ export class BattleEngine {
 
       if (wasAlive && target.hp <= 0) {
         killedCount += 1;
+        killedCount += this._handleRaceKillEffects(actor, target, {
+          statusesSnapshot,
+          overkillDmg: Math.max(0, rawSumDmg - targetTotalDmg)
+        });
       }
 
       // 状態異常付与判定（スキル固有の異常がなければ、武器付与属性の低確率5%異常を判定）
@@ -2851,6 +2886,41 @@ export class BattleEngine {
         const wStatus = WEAPON_ELEMENT_STATUS[effectiveSkill.element];
         if (wStatus) {
           this._tryApplyWeaponElementStatus(actor, target, wStatus);
+        }
+      }
+
+      // 星民Lv.75『星環伝播』：状態異常3種以上の敵へ確定『星光追討』（1行動1回）
+      if (
+        !triggeredStarPursuit &&
+        target.hp > 0 &&
+        this._hasRaceGimmick(actor, "astral_contagion") &&
+        (target.statuses || []).length >= 3
+      ) {
+        triggeredStarPursuit = true;
+        const pursuitSkill = {
+          ...effectiveSkill,
+          element: "holy",
+          stat_type: "MATK",
+          power_rate: (effectiveSkill.power_rate || 1.0) * 0.4
+        };
+        const pRes = this._calculateDamage(actor, target, pursuitSkill, null);
+        const pWasAlive = target.hp > 0;
+        const pSnap = (target.statuses || []).map((s) => ({ ...s }));
+        const pDealt = Math.min(target.hp, pRes.damage);
+        totalDealtDmg += pDealt;
+        target.hp = Math.max(0, target.hp - pRes.damage);
+        recordDamageDealt(this.state, pRes.damage, actor.name, "星光追討", target.name);
+        appendBattleLog(
+          this.state,
+          `✨【星光追討】${actor.name} の星の追討！ ${target.name} に ${pRes.damage} ダメージ！（残HP:${target.hp}）`,
+          "special"
+        );
+        if (pWasAlive && target.hp <= 0) {
+          killedCount += 1;
+          killedCount += this._handleRaceKillEffects(actor, target, {
+            statusesSnapshot: pSnap,
+            overkillDmg: Math.max(0, pRes.damage - pDealt)
+          });
         }
       }
 
@@ -2893,18 +2963,71 @@ export class BattleEngine {
       }
     }
 
-    // 装備OP「連撃手」などによる自己追撃判定（生存している主対象へ1回・上限80%）
+    // エルフLv.75『精霊の残響』：属性・魔法スキル使用時35%(連携時100%)でMP0残響詠唱(威力50%)
+    const isEchoEligible = Boolean(
+      effectiveSkill.stat_type === "MATK" ||
+        (effectiveSkill.element && effectiveSkill.element !== "none")
+    );
+    if (actor.hp > 0 && isEchoEligible && this._hasRaceGimmick(actor, "elf_echo")) {
+      const echoTargets =
+        effectiveSkill.target === "all"
+          ? targets.filter((t) => t.hp > 0)
+          : targets.filter((t) => t.hp > 0).slice(0, 1);
+      const echoChance = triggeredReaction ? 100 : 35;
+      if (echoTargets.length > 0 && Math.random() * 100 < echoChance) {
+        const echoSkill = {
+          ...effectiveSkill,
+          power_rate: (effectiveSkill.power_rate || 1.0) * 0.5
+        };
+        let echoSum = 0;
+        for (const et of echoTargets) {
+          if (et.hp <= 0) continue;
+          const eWasAlive = et.hp > 0;
+          const eSnap = (et.statuses || []).map((s) => ({ ...s }));
+          const eRes = this._calculateDamage(actor, et, echoSkill, null);
+          const eDealt = Math.min(et.hp, eRes.damage);
+          totalDealtDmg += eDealt;
+          echoSum += eRes.damage;
+          et.hp = Math.max(0, et.hp - eRes.damage);
+          recordDamageDealt(this.state, eRes.damage, actor.name, `${skill.name}(残響)`, et.name);
+          if (eWasAlive && et.hp <= 0) {
+            killedCount += 1;
+            killedCount += this._handleRaceKillEffects(actor, et, {
+              statusesSnapshot: eSnap,
+              overkillDmg: Math.max(0, eRes.damage - eDealt)
+            });
+          }
+        }
+        if (echoSum > 0) {
+          appendBattleLog(
+            this.state,
+            `🌿【精霊残響】${actor.name} の【${skill.name}】がもう一度木霊した！（計 ${echoSum} ダメージ）`,
+            "special"
+          );
+        }
+      }
+    }
+
+    // 装備OP「連撃手」などによる自己追撃判定（生存している主対象へ1回・種族上限突破対応）
     const followTarget = targets.find((t) => t.hp > 0);
-    const followUpPct = Math.min(80, actor.stats.followUpPct || 0);
+    const followCap = actor.stats?.caps?.followUpPct || 80;
+    const followUpPct = Math.min(followCap, actor.stats.followUpPct || 0);
     if (actor.hp > 0 && followTarget && followUpPct > 0 && Math.random() * 100 < followUpPct) {
       const followWasAlive = followTarget.hp > 0;
+      const followSnap = (followTarget.statuses || []).map((s) => ({ ...s }));
       const followSkill = { ...effectiveSkill, power_rate: (effectiveSkill.power_rate || 1.0) * 0.55 };
       const followRes = this._calculateDamage(actor, followTarget, followSkill, null);
       recordDamageDealt(this.state, followRes.damage, actor.name, `${skill.name}(追撃)`, followTarget.name);
-      totalDealtDmg += Math.min(followTarget.hp, followRes.damage);
+      const followDealt = Math.min(followTarget.hp, followRes.damage);
+      totalDealtDmg += followDealt;
       followTarget.hp = Math.max(0, followTarget.hp - followRes.damage);
+      this._updateAutomataLockOn(actor, followTarget);
       if (followWasAlive && followTarget.hp <= 0) {
         killedCount += 1;
+        killedCount += this._handleRaceKillEffects(actor, followTarget, {
+          statusesSnapshot: followSnap,
+          overkillDmg: Math.max(0, followRes.damage - followDealt)
+        });
       }
       const followAff = this._formatAffinityLogTag(followRes);
       appendBattleLog(
@@ -2914,21 +3037,40 @@ export class BattleEngine {
       );
     }
 
-    // 吸血OP・スキル固有吸血処理（1行動あたりの回復量に基礎8%＋吸血上限突破の上限あり）
+    // 吸血OP・スキル固有吸血処理（種族上限突破・獣人『血月の渇望』余剰チャージ対応）
     const lifestealPct = Math.min(60, (actor.stats?.lifestealPct || 0) + (skill.lifesteal_pct || 0));
-    if (totalDealtDmg > 0 && lifestealPct > 0 && actor.hp > 0 && actor.hp < actor.maxHp) {
-      const capPct = Math.min(40, actor.stats?.lifestealCapPct || 8);
+    const hasBloodBlade = this._hasRaceGimmick(actor, "beastkin_blood_blade");
+    if (
+      totalDealtDmg > 0 &&
+      lifestealPct > 0 &&
+      actor.hp > 0 &&
+      (actor.hp < actor.maxHp || hasBloodBlade)
+    ) {
+      const capMax = actor.stats?.caps?.lifestealTotalCap || 40;
+      const capPct = Math.min(capMax, actor.stats?.lifestealCapPct || 8);
       const maxDrain = Math.max(1, Math.round((actor.maxHp * capPct) / 100));
       const rawDrain = Math.max(1, Math.round((totalDealtDmg * lifestealPct) / 100));
       const cappedDrain = Math.min(rawDrain, maxDrain);
-      const drain = Math.min(actor.maxHp - actor.hp, cappedDrain);
-      actor.hp += drain;
-      const capNote = rawDrain > maxDrain ? `（上限${capPct}%）` : "";
-      appendBattleLog(
-        this.state,
-        `🩸 ${actor.name} の吸血！ HPを ${drain} 吸収した${capNote}（${actor.hp}/${actor.maxHp}）`,
-        "heal"
-      );
+      const drain = Math.min(Math.max(0, actor.maxHp - actor.hp), cappedDrain);
+      const overflow = Math.max(0, cappedDrain - drain);
+      if (drain > 0) {
+        actor.hp += drain;
+        const capNote = rawDrain > maxDrain ? `（上限${capPct}%）` : "";
+        appendBattleLog(
+          this.state,
+          `🩸 ${actor.name} の吸血！ HPを ${drain} 吸収した${capNote}（${actor.hp}/${actor.maxHp}）`,
+          "heal"
+        );
+      }
+      if (overflow > 0 && hasBloodBlade) {
+        const maxCharge = Math.max(1, Math.round(actor.maxHp * 0.25));
+        actor.bloodBladeCharge = Math.min(maxCharge, (actor.bloodBladeCharge || 0) + overflow);
+        appendBattleLog(
+          this.state,
+          `🩸【血刃チャージ】余剰吸血 ${overflow} を血刃へ蓄積！（蓄積:${actor.bloodBladeCharge}/${maxCharge}）`,
+          "special"
+        );
+      }
     }
 
     // 討伐時回復OP処理
@@ -3002,6 +3144,28 @@ export class BattleEngine {
         `↳ 会心の勢いで ${actor.name} の次行動CTが +${onCritCtBonus} 加速した！`,
         "system"
       );
+    }
+
+    // 人間Lv.75『旅団の号令』：連携・会心発動時に他味方全員のCT+12加速
+    if (
+      (triggeredCrit || triggeredReaction) &&
+      actor.hp > 0 &&
+      this._hasRaceGimmick(actor, "human_rally")
+    ) {
+      let boostedCount = 0;
+      for (const a of this.allies || []) {
+        if (a.id !== actor.id && a.hp > 0) {
+          a.ct = Math.min(95, (a.ct || 0) + 12);
+          boostedCount += 1;
+        }
+      }
+      if (boostedCount > 0) {
+        appendBattleLog(
+          this.state,
+          `🎺【旅団の号令】${actor.name} の一撃に鼓舞され、仲間全員のCTが +12 加速した！`,
+          "special"
+        );
+      }
     }
 
     // スキル固有の行動後CT加速
@@ -3093,7 +3257,8 @@ export class BattleEngine {
       if (!ally || ally.id === actor.id || ally.hp <= 0) continue;
       if ((ally.statuses || []).some((s) => s.id === "stun")) continue;
 
-      const baseFollowPct = Math.min(80, ally.stats?.followUpPct || 0);
+      const allyFollowCap = ally.stats?.caps?.followUpPct || 80;
+      const baseFollowPct = Math.min(allyFollowCap, ally.stats?.followUpPct || 0);
       if (baseFollowPct <= 0) continue;
 
       const livingTargets = targets.filter((t) => t.hp > 0);
@@ -3123,8 +3288,10 @@ export class BattleEngine {
       }
       if (bestScale <= 0) continue;
 
-      const triggerPct = Math.min(80, (baseFollowPct * Math.min(75, bestScale)) / 100);
-      const maxHits = 1 + Math.min(2, Math.floor(ally.stats?.assistExtraHits ?? u.assistExtraHits ?? 0));
+      const triggerPct = Math.min(allyFollowCap, (baseFollowPct * Math.min(75, bestScale)) / 100);
+      const extraHitCap = ally.stats?.caps?.assistExtraHits || 2;
+      const maxHits =
+        1 + Math.min(extraHitCap, Math.floor(ally.stats?.assistExtraHits ?? u.assistExtraHits ?? 0));
       const allyModel = this.state.party.find((c) => c.id === ally.id);
 
       for (let hitIdx = 0; hitIdx < maxHits; hitIdx++) {
@@ -3143,8 +3310,10 @@ export class BattleEngine {
         const res = this._calculateDamage(ally, target, assistSkill, null);
         const dealtDmg = Math.min(target.hp, res.damage);
         const wasAlive = target.hp > 0;
+        const aSnap = (target.statuses || []).map((s) => ({ ...s }));
         recordDamageDealt(this.state, res.damage, ally.name, "援護追撃", target.name);
         target.hp = Math.max(0, target.hp - res.damage);
+        this._updateAutomataLockOn(ally, target);
 
         const affText = this._formatAffinityLogTag(res);
         const critText = res.isCrit ? "【会心!】" : "";
@@ -3167,7 +3336,8 @@ export class BattleEngine {
 
         const lifestealPct = Math.min(35, ally.stats?.lifestealPct || 0);
         if (dealtDmg > 0 && lifestealPct > 0 && ally.hp > 0 && ally.hp < ally.maxHp) {
-          const capPct = Math.min(40, ally.stats?.lifestealCapPct || 8);
+          const capMax = ally.stats?.caps?.lifestealTotalCap || 40;
+          const capPct = Math.min(capMax, ally.stats?.lifestealCapPct || 8);
           const maxDrain = Math.max(1, Math.round((ally.maxHp * capPct) / 100));
           const rawDrain = Math.max(1, Math.round((dealtDmg * lifestealPct) / 100));
           const drain = Math.min(ally.maxHp - ally.hp, Math.min(rawDrain, maxDrain));
@@ -3175,6 +3345,10 @@ export class BattleEngine {
         }
 
         if (wasAlive && target.hp <= 0) {
+          this._handleRaceKillEffects(ally, target, {
+            statusesSnapshot: aSnap,
+            overkillDmg: Math.max(0, res.damage - dealtDmg)
+          });
           const onKillHealPct = ally.stats?.onKillHealPct || 0;
           if (onKillHealPct > 0 && ally.hp > 0 && ally.hp < ally.maxHp) {
             const killHeal = Math.min(
@@ -3186,6 +3360,153 @@ export class BattleEngine {
         }
       }
     }
+  }
+
+  /**
+   * 種族固有ギミックの所持判定
+   * @param {object} unit
+   * @param {string} gimmickId
+   * @returns {boolean}
+   */
+  _hasRaceGimmick(unit, gimmickId) {
+    return Boolean(
+      unit?.side === "ally" &&
+        Array.isArray(unit.stats?.raceGimmicks) &&
+        unit.stats.raceGimmicks.includes(gimmickId)
+    );
+  }
+
+  /**
+   * 味方ユニットへ一時吸収障壁（最大HP30%上限）を付与する
+   * @param {object} unit
+   * @param {number} amount
+   */
+  _grantAllyShield(unit, amount) {
+    if (!unit || unit.hp <= 0 || amount <= 0) return;
+    const maxShield = Math.max(1, Math.round(unit.maxHp * 0.3));
+    const before = unit.shield || 0;
+    unit.shield = Math.min(maxShield, before + Math.max(1, Math.round(amount)));
+    const gained = unit.shield - before;
+    if (gained > 0) {
+      appendBattleLog(
+        this.state,
+        `🛡️【城塞障壁】${unit.name} に吸収障壁 +${gained}（計:${unit.shield}）！`,
+        "special"
+      );
+    }
+  }
+
+  /**
+   * 吸収障壁を考慮して味方へのダメージを適用する
+   * @param {object} targetAlly
+   * @param {number} rawDmg
+   * @returns {{ hpDmg: number, absorbed: number }}
+   */
+  _applyDamageWithShield(targetAlly, rawDmg) {
+    let remaining = Math.max(0, Math.round(rawDmg));
+    let absorbed = 0;
+    if ((targetAlly.shield || 0) > 0 && remaining > 0) {
+      absorbed = Math.min(targetAlly.shield, remaining);
+      targetAlly.shield -= absorbed;
+      remaining -= absorbed;
+    }
+    if (remaining > 0) {
+      targetAlly.hp = Math.max(0, targetAlly.hp - remaining);
+    }
+    return { hpDmg: remaining, absorbed };
+  }
+
+  /**
+   * 不屈発動時のログおよび竜人Lv.75『逆鱗の覇圧』即時CT100処理
+   * @param {object} unit
+   */
+  _onAllyGutsTriggered(unit) {
+    appendBattleLog(
+      this.state,
+      `🔥【不屈発動！】${unit.name} は致命傷をHP1で踏みとどまった！`,
+      "special"
+    );
+    if (this._hasRaceGimmick(unit, "dragonkin_overkill")) {
+      unit.ct = 100;
+      appendBattleLog(
+        this.state,
+        `🐉【逆鱗覚醒】${unit.name} の怒りが頂点に達し、即座に行動可能になった！（CT:100）`,
+        "special"
+      );
+    }
+  }
+
+  /**
+   * 機人Lv.75『解析ロックオン』の蓄積更新
+   * @param {object} actor
+   * @param {object} target
+   */
+  _updateAutomataLockOn(actor, target) {
+    if (!actor || !target || !this._hasRaceGimmick(actor, "automata_lockon")) return;
+    if (actor.lockOnTargetId === target.id) {
+      const prev = actor.lockOnStacks || 0;
+      actor.lockOnStacks = Math.min(5, prev + 1);
+      if (prev < 5 && actor.lockOnStacks === 5) {
+        appendBattleLog(
+          this.state,
+          `🎯【解析ロック】${actor.name} の照準が ${target.name} を完全補足！（段階5/5：与ダメ+40%・会心+30%）`,
+          "special"
+        );
+      }
+    } else {
+      actor.lockOnTargetId = target.id;
+      actor.lockOnStacks = 1;
+    }
+  }
+
+  /**
+   * 撃破時の種族固有ギミック（竜人：オーバーキル拡散 / 星民：状態異常伝播）
+   * @param {object} actor
+   * @param {object} deadEnemy
+   * @param {{ statusesSnapshot?: Array, overkillDmg?: number }} [opts={}]
+   * @returns {number} 追加撃破数
+   */
+  _handleRaceKillEffects(actor, deadEnemy, { statusesSnapshot = [], overkillDmg = 0 } = {}) {
+    let extraKills = 0;
+    const otherLiving = (this.enemies || []).filter((e) => e.id !== deadEnemy.id && e.hp > 0);
+    if (otherLiving.length === 0) return 0;
+
+    if (this._hasRaceGimmick(actor, "dragonkin_overkill") && overkillDmg > 0) {
+      const splash = Math.max(1, Math.round(overkillDmg * 0.6));
+      const nextTarget = otherLiving[0];
+      const wasAlive = nextTarget.hp > 0;
+      nextTarget.hp = Math.max(0, nextTarget.hp - splash);
+      recordDamageDealt(this.state, splash, actor.name, "竜圧拡散", nextTarget.name);
+      appendBattleLog(
+        this.state,
+        `🐉【竜圧拡散】撃破の余波が ${nextTarget.name} に ${splash} ダメージ！（残HP:${nextTarget.hp}）`,
+        "special"
+      );
+      if (wasAlive && nextTarget.hp <= 0) {
+        extraKills += 1;
+      }
+    }
+
+    if (this._hasRaceGimmick(actor, "astral_contagion") && statusesSnapshot.length > 0) {
+      const livingAfter = (this.enemies || []).filter((e) => e.id !== deadEnemy.id && e.hp > 0);
+      if (livingAfter.length > 0) {
+        const names = [];
+        for (const st of statusesSnapshot) {
+          const meta = getStatusMeta(st.id);
+          names.push(meta ? meta.name : st.id);
+          const dur = st.id === "stun" ? 1 : Math.max(1, st.duration || 2);
+          for (const oe of livingAfter) {
+            this._applyStatusToUnit(oe, st.id, dur);
+          }
+        }
+        appendBattleLog(
+          this.state,
+          `✨【星環伝播】${deadEnemy.name} の状態異常（${names.join("・")}）が他の敵へ広がった！`,
+          "special"
+        );
+      }
+    }
+    return extraKills;
   }
 
   /**
@@ -3245,13 +3566,18 @@ export class BattleEngine {
     const lifestealPct = Math.min(35, counterUnit.stats?.lifestealPct || 0);
     if (dealtCounter > 0 && lifestealPct > 0 && counterUnit.hp < counterUnit.maxHp) {
       const counterCapPct = Math.min(
-        25,
+        30,
         5 + Math.floor((counterUnit.stats?.lifestealCapBonusPct || 0) * 0.5)
       );
       const maxDrain = Math.max(1, Math.round((counterUnit.maxHp * counterCapPct) / 100));
       const rawDrain = Math.max(1, Math.round((dealtCounter * lifestealPct) / 100));
       const drain = Math.min(counterUnit.maxHp - counterUnit.hp, Math.min(rawDrain, maxDrain));
       counterUnit.hp += drain;
+    }
+
+    // ドワーフLv.75『城塞障壁』：反撃成功時に吸収障壁展開
+    if (!isChain && this._hasRaceGimmick(counterUnit, "dwarf_shield")) {
+      this._grantAllyShield(counterUnit, Math.round(counterUnit.maxHp * 0.12));
     }
 
     if (enemyActor.hp <= 0) {
@@ -3288,7 +3614,7 @@ export class BattleEngine {
     const dmgCutMult = 1 - Math.min(65, (targetAlly.stats?.dmgCutPct || 0) + lowHpCut) / 100;
     const hpBefore = targetAlly.hp;
     const finalDmg = Math.max(1, Math.round(res.damage * defendMult * dmgCutMult));
-    targetAlly.hp = Math.max(0, targetAlly.hp - finalDmg);
+    const { absorbed } = this._applyDamageWithShield(targetAlly, finalDmg);
     let triggeredGuts = false;
     if (
       targetAlly.hp <= 0 &&
@@ -3301,17 +3627,14 @@ export class BattleEngine {
       triggeredGuts = true;
     }
     const affText = this._formatAffinityLogTag(res);
+    const shieldNote = absorbed > 0 ? `(障壁-${absorbed})` : "";
     appendBattleLog(
       this.state,
-      `⚔️【敵反撃】${enemyUnit.name} の反撃！ ${affText}${res.isCrit ? "【痛恨!】" : ""}${targetAlly.name} に ${finalDmg} ダメージ！（残HP:${targetAlly.hp}/${targetAlly.maxHp}）`,
+      `⚔️【敵反撃】${enemyUnit.name} の反撃！ ${affText}${res.isCrit ? "【痛恨!】" : ""}${targetAlly.name} に ${finalDmg}${shieldNote} ダメージ！（残HP:${targetAlly.hp}/${targetAlly.maxHp}）`,
       "enemy"
     );
     if (triggeredGuts) {
-      appendBattleLog(
-        this.state,
-        `🔥【不屈発動！】${targetAlly.name} は致命傷をHP1で踏みとどまった！`,
-        "special"
-      );
+      this._onAllyGutsTriggered(targetAlly);
     }
   }
 
@@ -3337,7 +3660,7 @@ export class BattleEngine {
     const dmgCutMult = 1 - Math.min(65, (targetAlly.stats?.dmgCutPct || 0) + lowHpCut) / 100;
     const hpBefore = targetAlly.hp;
     const finalDmg = Math.max(1, Math.round(res.damage * defendMult * dmgCutMult));
-    targetAlly.hp = Math.max(0, targetAlly.hp - finalDmg);
+    const { absorbed } = this._applyDamageWithShield(targetAlly, finalDmg);
     let triggeredGuts = false;
     if (
       targetAlly.hp <= 0 &&
@@ -3350,20 +3673,17 @@ export class BattleEngine {
       triggeredGuts = true;
     }
     const affText = this._formatAffinityLogTag(res);
+    const shieldNote = absorbed > 0 ? `(障壁-${absorbed})` : "";
     const headText = isAssist
       ? `🐺【敵・援護追撃】${enemyUnit.name} が ${leaderName} に呼応！`
       : `↳ ${enemyUnit.name} の追撃！`;
     appendBattleLog(
       this.state,
-      `${headText} ${affText}${res.isCrit ? "【痛恨!】" : ""}${targetAlly.name} に ${finalDmg} ダメージ！（残HP:${targetAlly.hp}/${targetAlly.maxHp}）`,
+      `${headText} ${affText}${res.isCrit ? "【痛恨!】" : ""}${targetAlly.name} に ${finalDmg}${shieldNote} ダメージ！（残HP:${targetAlly.hp}/${targetAlly.maxHp}）`,
       "enemy"
     );
     if (triggeredGuts) {
-      appendBattleLog(
-        this.state,
-        `🔥【不屈発動！】${targetAlly.name} は致命傷をHP1で踏みとどまった！`,
-        "special"
-      );
+      this._onAllyGutsTriggered(targetAlly);
     }
   }
 
@@ -3489,7 +3809,8 @@ export class BattleEngine {
           return b.hp / b.maxHp - a.hp / a.maxHp;
         });
       for (const guardian of coverCandidates) {
-        const cRate = Math.min(60, guardian.stats?.coverPct || 0);
+        const cCap = guardian.stats?.caps?.coverPct || 60;
+        const cRate = Math.min(cCap, guardian.stats?.coverPct || 0);
         if (Math.random() * 100 < cRate) {
           targets[0] = guardian;
           coveredAllyId = guardian.id;
@@ -3502,6 +3823,12 @@ export class BattleEngine {
             `🛡️【かばう】${guardian.name} が ${origTarget.name} をかばって攻撃を受け止めた！（被ダメ-${Math.round(coverMitigation * 100)}%）`,
             "special"
           );
+          if (this._hasRaceGimmick(guardian, "dwarf_shield")) {
+            this._grantAllyShield(guardian, Math.round(guardian.maxHp * 0.12));
+            if (origTarget.hp > 0) {
+              this._grantAllyShield(origTarget, Math.round(origTarget.maxHp * 0.12));
+            }
+          }
           break;
         }
       }
@@ -3533,7 +3860,7 @@ export class BattleEngine {
         1 - Math.min(65, (target.stats?.dmgCutPct || 0) + lowHpCut) / 100;
       const hpBeforeHit = target.hp;
       const finalDmg = Math.max(1, Math.round(result.damage * defendMult * dmgCutMult * coverMult));
-      target.hp = Math.max(0, target.hp - finalDmg);
+      const { absorbed: mainAbsorbed } = this._applyDamageWithShield(target, finalDmg);
       let triggeredGuts = false;
       if (
         target.hp <= 0 &&
@@ -3548,7 +3875,7 @@ export class BattleEngine {
 
       const affText = this._formatAffinityLogTag(result);
       const critText = result.isCrit ? "【痛恨!】" : "";
-      const defText = target.defending ? "[防御軽減]" : "";
+      const defText = `${target.defending ? "[防御軽減]" : ""}${mainAbsorbed > 0 ? `(障壁-${mainAbsorbed})` : ""}`;
       if (rawReaction) {
         if (rawReaction.consume_status && rawReaction.required_status) {
           target.statuses = (target.statuses || []).filter(
@@ -3580,7 +3907,7 @@ export class BattleEngine {
             );
             for (const other of otherAllies) {
               const otherBefore = other.hp;
-              other.hp = Math.max(0, other.hp - splashDmg);
+              this._applyDamageWithShield(other, splashDmg);
               if (
                 other.hp <= 0 &&
                 !other.gutsUsed &&
@@ -3589,11 +3916,7 @@ export class BattleEngine {
               ) {
                 other.hp = 1;
                 other.gutsUsed = true;
-                appendBattleLog(
-                  this.state,
-                  `🔥【不屈発動！】${other.name} は致命傷をHP1で踏みとどまった！`,
-                  "special"
-                );
+                this._onAllyGutsTriggered(other);
               }
             }
             appendBattleLog(
@@ -3608,7 +3931,7 @@ export class BattleEngine {
           const hitRes = this._calculateDamage(actor, target, hitSkill, null);
           const targetBeforeExtra = target.hp;
           const extraDmg = Math.max(1, Math.round(hitRes.damage * defendMult * dmgCutMult * coverMult));
-          target.hp = Math.max(0, target.hp - extraDmg);
+          this._applyDamageWithShield(target, extraDmg);
           if (
             target.hp <= 0 &&
             !target.gutsUsed &&
@@ -3617,11 +3940,7 @@ export class BattleEngine {
           ) {
             target.hp = 1;
             target.gutsUsed = true;
-            appendBattleLog(
-              this.state,
-              `🔥【不屈発動！】${target.name} は致命傷をHP1で踏みとどまった！`,
-              "special"
-            );
+            this._onAllyGutsTriggered(target);
           }
           appendBattleLog(
             this.state,
@@ -3637,11 +3956,7 @@ export class BattleEngine {
         );
       }
       if (triggeredGuts) {
-        appendBattleLog(
-          this.state,
-          `🔥【不屈発動！】${target.name} は致命傷をHP1で踏みとどまった！`,
-          "special"
-        );
+        this._onAllyGutsTriggered(target);
       }
       this._tryApplyStatus(actor, target, skill);
 
@@ -3653,8 +3968,9 @@ export class BattleEngine {
         target.stats = calculateCharacterStats(targetModel);
       }
 
-      // 味方の棘反射判定（軽減前ダメージ＋DEF参照）
-      const thornsPct = Math.min(50, target.stats?.thornsPct || 0);
+      // 味方の棘反射判定（軽減前ダメージ＋DEF参照・種族上限突破対応）
+      const thornsCap = target.stats?.caps?.thornsPct || 50;
+      const thornsPct = Math.min(thornsCap, target.stats?.thornsPct || 0);
       if (actor.hp > 0 && hpBeforeHit > 0 && thornsPct > 0) {
         const rawThorns = Math.max(
           1,
@@ -3698,7 +4014,8 @@ export class BattleEngine {
           isChain: false
         });
         if (didCounter && target.hp > 0 && actor.hp > 0) {
-          const chainRate = Math.min(80, target.stats?.chainCounterPct || 0);
+          const chainCap = target.stats?.caps?.chainCounterPct || 80;
+          const chainRate = Math.min(chainCap, target.stats?.chainCounterPct || 0);
           if (chainRate > 0 && Math.random() * 100 < chainRate) {
             this._performSingleCounter(target, actor, {
               isAssist: false,
@@ -3729,7 +4046,8 @@ export class BattleEngine {
               isChain: false
             });
             if (didAssistCounter && guard.hp > 0 && actor.hp > 0) {
-              const gChainRate = Math.min(80, guard.stats?.chainCounterPct || 0);
+              const gChainCap = guard.stats?.caps?.chainCounterPct || 80;
+              const gChainRate = Math.min(gChainCap, guard.stats?.chainCounterPct || 0);
               if (gChainRate > 0 && Math.random() * 100 < gChainRate) {
                 this._performSingleCounter(guard, actor, {
                   isAssist: true,
@@ -3977,7 +4295,13 @@ export class BattleEngine {
       attackStat += (attacker.stats?.DEF || 0) * defToAtkRate;
     }
 
-    const critChance = ((attacker.stats.critRate || 5) + (skill.crit_bonus_pct || 0)) / 100;
+    const lockOnStacks =
+      this._hasRaceGimmick(attacker, "automata_lockon") &&
+      attacker.lockOnTargetId === defender.id
+        ? Math.min(5, attacker.lockOnStacks || 0)
+        : 0;
+    const critChance =
+      ((attacker.stats.critRate || 5) + (skill.crit_bonus_pct || 0) + lockOnStacks * 6) / 100;
     const isCrit =
       Boolean(reaction?.guaranteed_crit || skill.guaranteed_crit) || Math.random() < critChance;
     const critMult = isCrit ? attacker.stats.critMult || 1.5 : 1.0;
@@ -3994,7 +4318,7 @@ export class BattleEngine {
       0.9,
       (skill.def_ignore_rate || 0) +
         (reaction?.def_ignore_rate || 0) +
-        Math.min(60, attacker.stats?.defPenPct || 0) / 100 +
+        Math.min(attacker.stats?.caps?.defPenPct || 60, attacker.stats?.defPenPct || 0) / 100 +
         critDefPenBonus +
         (skill._isNonElementalMastery ? NON_ELEMENTAL_WEAPON_CONFIG.pureDefIgnorePct / 100 : 0) +
         (attacker.side === "enemy" ? attacker.enemyDefIgnoreRate || 0 : 0)
@@ -4059,6 +4383,7 @@ export class BattleEngine {
       defender?.isBoss && (attacker.stats?.bossDmgPct || 0) > 0
         ? 1 + attacker.stats.bossDmgPct / 100
         : 1.0;
+    const lockOnDmgMult = lockOnStacks > 0 ? 1 + lockOnStacks * 0.08 : 1.0;
     const rand = 0.95 + Math.random() * 0.1;
 
     const finalDamage = Math.max(
@@ -4073,6 +4398,7 @@ export class BattleEngine {
           statusCountMult *
           lowHpMult *
           bossMult *
+          lockOnDmgMult *
           critMult *
           rand
       )

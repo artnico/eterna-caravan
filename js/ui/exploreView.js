@@ -970,7 +970,10 @@ export function createExploreView(container, handlers) {
         row.statusBarEl.innerHTML = renderStatusBadgesHtml(ally.statuses);
       }
 
-      row.hpTextEl.textContent = `${ally.hp}/${ally.maxHp}`;
+      row.hpTextEl.textContent =
+        (ally.shield || 0) > 0
+          ? `${ally.hp}/${ally.maxHp} (+${ally.shield})`
+          : `${ally.hp}/${ally.maxHp}`;
       row.hpBarEl.style.width = `${Math.max(0, Math.min(100, (ally.hp / ally.maxHp) * 100))}%`;
       row.mpTextEl.textContent = `${ally.mp}/${ally.maxMp}`;
       row.mpBarEl.style.width = `${Math.max(0, Math.min(100, (ally.mp / ally.maxMp) * 100))}%`;
