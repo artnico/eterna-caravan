@@ -10,6 +10,7 @@ import {
   getAllMembers,
   getCharacterMasteredJobs,
   getMaxSecretDepthCleared,
+  getBabelTowerState,
   hasKeyItem,
   appendBattleLog,
   saveState
@@ -106,6 +107,9 @@ export function getAchievementProgress(state, def) {
       break;
     case "max_secret_depth_cleared":
       current = getMaxSecretDepthCleared(state);
+      break;
+    case "babel_best_floor":
+      current = getBabelTowerState(state).bestFloor;
       break;
     default:
       current = 0;

@@ -21,6 +21,7 @@ import {
   getSubWeaponType
 } from "../data/items.js";
 import { REGIONS, SECRET_DEPTH_CONFIG } from "../data/regions.js";
+import { BABEL_TOWER_CONFIG } from "../data/babel.js";
 import { RELICS } from "../data/relics.js";
 import { getAchievementById } from "../data/achievements.js";
 import {
@@ -134,7 +135,7 @@ export function createInitialRecords() {
 
 export function createInitialState() {
   return {
-    version: 12,
+    version: 13,
     currentRegionId: "arcadia",
     currentSpotId: "arcadia_highway_1",
     gold: 0,
@@ -147,6 +148,11 @@ export function createInitialState() {
     newUnlockedSpots: [],
     clearedDungeons: [],
     secretDepths: {},
+    babelTower: {
+      bestFloor: 0,
+      claimedMilestones: [],
+      totalFloorsCleared: 0
+    },
     completedQuests: [],
     claimedAchievements: [],
     equippedTitleId: null,
@@ -284,7 +290,7 @@ function migrateState(state) {
   const merged = {
     ...base,
     ...state,
-    version: 12,
+    version: 13,
     unreadLootCount: state.unreadLootCount || 0,
     exploreBlessing:
       state.exploreBlessing && state.exploreBlessing.remainingBattles > 0
@@ -315,6 +321,19 @@ function migrateState(state) {
       }
       return out;
     })(),
+    babelTower: {
+      bestFloor: Math.max(0, Math.floor(Number(state.babelTower?.bestFloor) || 0)),
+      claimedMilestones: Array.isArray(state.babelTower?.claimedMilestones)
+        ? Array.from(
+            new Set(
+              state.babelTower.claimedMilestones
+                .map((f) => Math.floor(Number(f) || 0))
+                .filter((f) => f >= 1)
+            )
+          )
+        : [],
+      totalFloorsCleared: Math.max(0, Math.floor(Number(state.babelTower?.totalFloorsCleared) || 0))
+    },
     completedQuests: Array.isArray(state.completedQuests) ? state.completedQuests : [],
     claimedAchievements: Array.isArray(state.claimedAchievements)
       ? state.claimedAchievements
@@ -1776,4 +1795,29 @@ export function advanceSecretRealmDepth(state, spotId, clearedDepth, options = {
   result.newMaxDepth = cur.maxUnlocked;
   state.secretDepths[spotId] = cur;
   return result;
+}
+
+/**
+ * バベルの塔が解放済みか判定する（エテルナ最奥『星環の玉座』踏破またはデバッグモードON）
+ * @param {object} state
+ * @returns {boolean}
+ */
+export function isBabelTowerUnlocked(state) {
+  if (state?.settings?.debugMode) return true;
+  const reqSpot = BABEL_TOWER_CONFIG.unlockSpotId || "aeterna_throne";
+  return Array.isArray(state?.clearedDungeons) && state.clearedDungeons.includes(reqSpot);
+}
+
+/**
+ * バベルの塔の進行状態を安全に返す
+ * @param {object} state
+ * @returns {{ bestFloor: number, claimedMilestones: Array<number>, totalFloorsCleared: number }}
+ */
+export function getBabelTowerState(state) {
+  const raw = state?.babelTower || {};
+  return {
+    bestFloor: Math.max(0, Math.floor(Number(raw.bestFloor) || 0)),
+    claimedMilestones: Array.isArray(raw.claimedMilestones) ? [...raw.claimedMilestones] : [],
+    totalFloorsCleared: Math.max(0, Math.floor(Number(raw.totalFloorsCleared) || 0))
+  };
 }

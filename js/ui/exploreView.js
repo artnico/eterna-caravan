@@ -81,12 +81,21 @@ export function createExploreView(container, handlers) {
           <span class="hint-text" id="exp-dungeon-battle-hint">ダンジョン手動戦闘中（HP/MP引き継ぎ）</span>
           <button type="button" class="btn btn-small btn-danger" id="btn-retreat-battle">撤退して帰還</button>
         </div>
+        <div class="battle-controls babel-controls-row" id="exp-babel-controls" hidden>
+          <div class="btn-group">
+            <button type="button" class="btn btn-compact" id="btn-babel-auto-advance">自動登攀:ON</button>
+            <button type="button" class="btn btn-small btn-danger" id="btn-retreat-babel">撤退</button>
+          </div>
+        </div>
         <div class="blessing-bar" id="exp-blessing-bar" hidden></div>
         <div class="secret-depth-bar" id="exp-secret-depth-bar" hidden></div>
       </section>
 
       <!-- 手動ダンジョン進行・分岐選択／踏破サマリーパネル -->
       <section class="card dungeon-panel" id="exp-dungeon-panel" hidden></section>
+
+      <!-- バベルの塔：階層待機／敗北サマリーパネル -->
+      <section class="card dungeon-panel" id="exp-babel-panel" hidden></section>
 
       <!-- 戦闘ステージ（コンパクト2列グリッド） -->
       <section class="card battle-stage" id="exp-battle-stage">
@@ -136,6 +145,9 @@ export function createExploreView(container, handlers) {
   const fieldControlsEl = container.querySelector("#exp-field-controls");
   const dungeonBattleControlsEl = container.querySelector("#exp-dungeon-battle-controls");
   const dungeonBattleHintEl = container.querySelector("#exp-dungeon-battle-hint");
+  const babelControlsEl = container.querySelector("#exp-babel-controls");
+  const babelAutoBtnEl = container.querySelector("#btn-babel-auto-advance");
+  const retreatBabelBtnEl = container.querySelector("#btn-retreat-babel");
   const blessingBarEl = container.querySelector("#exp-blessing-bar");
   const secretDepthBarEl = container.querySelector("#exp-secret-depth-bar");
   const retreatBattleBtnEl = container.querySelector("#btn-retreat-battle");
@@ -145,6 +157,7 @@ export function createExploreView(container, handlers) {
   const speedBtns = Array.from(container.querySelectorAll(".btn-speed"));
 
   const dungeonPanelEl = container.querySelector("#exp-dungeon-panel");
+  const babelPanelEl = container.querySelector("#exp-babel-panel");
   const battleStageEl = container.querySelector("#exp-battle-stage");
   const targetHintEl = container.querySelector("#exp-target-hint");
   const enemiesListEl = container.querySelector("#exp-enemies-list");
@@ -199,6 +212,28 @@ export function createExploreView(container, handlers) {
     handlers.onRetreatDungeon?.();
   });
 
+  babelAutoBtnEl.addEventListener("click", () => {
+    handlers.onBabelToggleAuto?.();
+  });
+
+  retreatBabelBtnEl.addEventListener("click", () => {
+    handlers.onRetreatBabel?.();
+  });
+
+  babelPanelEl.addEventListener("click", (event) => {
+    if (event.target.closest("#btn-babel-next")) {
+      handlers.onBabelNextFloor?.();
+      return;
+    }
+    if (event.target.closest("#btn-babel-retry")) {
+      handlers.onBabelRetry?.();
+      return;
+    }
+    if (event.target.closest("#btn-babel-panel-retreat")) {
+      handlers.onRetreatBabel?.();
+    }
+  });
+
   secretDepthBarEl.addEventListener("click", (event) => {
     const btn = event.target.closest(".btn-exp-depth-step");
     if (!btn || btn.disabled) return;
@@ -251,6 +286,7 @@ export function createExploreView(container, handlers) {
   let lastLogSignature = "";
   let lastManualSignature = "";
   let lastDungeonPanelSignature = "";
+  let lastBabelPanelSignature = "";
 
   function ensureEnemyRow(enemy) {
     let row = enemyNodeMap.get(enemy.id);
@@ -596,13 +632,73 @@ export function createExploreView(container, handlers) {
     }
   }
 
+  function updateBabelPanel(state, babelSnapshot) {
+    if (!babelSnapshot || !babelSnapshot.active || babelSnapshot.phase === "in_battle") {
+      babelPanelEl.hidden = true;
+      lastBabelPanelSignature = "";
+      return;
+    }
+    babelPanelEl.hidden = false;
+    const summary = babelSnapshot.runSummary || {};
+    const sig = `${babelSnapshot.phase}:${babelSnapshot.currentFloor}:${babelSnapshot.autoAdvance}:${summary.floorsCleared}:${babelSnapshot.lastEventText}`;
+    if (sig === lastBabelPanelSignature) return;
+    lastBabelPanelSignature = sig;
+
+    const isCleared = babelSnapshot.phase === "floor_cleared";
+    const milestoneHtml = (summary.milestoneMessages || [])
+      .map((m) => `<div class="feedback-banner" style="margin-top:6px;">${m}</div>`)
+      .join("");
+    const dropsHtml =
+      Array.isArray(summary.towerDrops) && summary.towerDrops.length > 0
+        ? `<div class="hint-text" style="margin-top:4px;">💎 塔限定ドロップ：${summary.towerDrops.join(" / ")}</div>`
+        : "";
+    const partyBars = (state.party || [])
+      .map((c) => {
+        const r = babelSnapshot.partyResources?.[c.id] || { hp: 100, maxHp: 100, mp: 20, maxMp: 20 };
+        const hpPct = Math.round((r.hp / Math.max(1, r.maxHp)) * 100);
+        const mpPct = Math.round((r.mp / Math.max(1, r.maxMp)) * 100);
+        return `
+          <div class="dg-member-mini">
+            <div class="bar-label"><strong>${c.name}</strong><span>HP ${r.hp}/${r.maxHp} · MP ${r.mp}/${r.maxMp}</span></div>
+            <div class="bar-track bar-track-sm"><div class="bar-fill bar-hp" style="width:${hpPct}%"></div></div>
+            <div class="bar-track bar-track-sm" style="margin-top:3px;"><div class="bar-fill bar-mp" style="width:${mpPct}%"></div></div>
+          </div>
+        `;
+      })
+      .join("");
+
+    babelPanelEl.innerHTML = `
+      <div class="section-header-row">
+        <h2>${isCleared ? `🗼 バベルの塔（次：${babelSnapshot.currentFloor}F）` : `↩ バベルの塔 ${babelSnapshot.currentFloor}F で撤退`}</h2>
+        <span class="badge ${isCleared ? "badge-master" : "badge-paused"}">${isCleared ? "突破" : "挑戦終了"}</span>
+      </div>
+      <p class="spot-desc">${babelSnapshot.lastEventText}</p>
+      <div class="dg-party-box">${partyBars}</div>
+      <div class="inv-item-card" style="margin-top:6px;">
+        <div>今回突破階層：<strong>${summary.floorsCleared || 0} 層</strong>（最高記録：<strong>${babelSnapshot.bestFloor || 0} F</strong>）</div>
+        <div>獲得ゴールド：<strong>+${(summary.gainedGold || 0).toLocaleString()} G</strong> ／ 獲得装備：<strong>${summary.gainedItems || 0} 個</strong></div>
+        ${dropsHtml}
+      </div>
+      ${milestoneHtml}
+      <div class="btn-group" style="margin-top:10px;">
+        ${
+          isCleared
+            ? `<button type="button" class="btn btn-primary" id="btn-babel-next">▶ ${babelSnapshot.currentFloor}F へ進む</button>`
+            : `<button type="button" class="btn btn-primary" id="btn-babel-retry">🔁 チェックポイントから再挑戦</button>`
+        }
+        <button type="button" class="btn btn-small" id="btn-babel-panel-retreat">フィールド周回へ戻る</button>
+      </div>
+    `;
+  }
+
   /**
    * 状態変更時に探索・戦闘UIを差分更新する
    * @param {object} state
    * @param {object} snapshot
    * @param {object|null} [dungeonSnapshot]
+   * @param {object|null} [babelSnapshot]
    */
-  function update(state, snapshot, dungeonSnapshot = null) {
+  function update(state, snapshot, dungeonSnapshot = null, babelSnapshot = null) {
     if (snapshot.lastDiscovery) {
       discoveryBannerEl.hidden = false;
       discoveryMsgEl.textContent = `${snapshot.lastDiscovery.message}（《${snapshot.lastDiscovery.spotName}》が解放されました！）`;
@@ -612,14 +708,25 @@ export function createExploreView(container, handlers) {
 
     const inDungeonMenu =
       dungeonSnapshot && dungeonSnapshot.active && dungeonSnapshot.phase !== "in_battle";
+    const inBabelMenu =
+      babelSnapshot && babelSnapshot.active && babelSnapshot.phase !== "in_battle";
     const inDungeonBattle = snapshot.mode === "dungeon";
+    const inBabelBattle = snapshot.mode === "babel";
 
-    spotBannerEl.hidden = Boolean(inDungeonMenu);
-    battleStageEl.hidden = Boolean(inDungeonMenu);
+    spotBannerEl.hidden = Boolean(inDungeonMenu || inBabelMenu);
+    battleStageEl.hidden = Boolean(inDungeonMenu || inBabelMenu);
     fieldControlsEl.hidden = Boolean(inDungeonBattle);
+    toggleBtnEl.hidden = Boolean(inBabelBattle);
     dungeonBattleControlsEl.hidden = !inDungeonBattle;
+    babelControlsEl.hidden = !inBabelBattle;
+
+    if (babelAutoBtnEl && babelSnapshot) {
+      babelAutoBtnEl.textContent = babelSnapshot.autoAdvance ? "自動登攀:ON" : "自動登攀:OFF";
+      babelAutoBtnEl.classList.toggle("active", Boolean(babelSnapshot.autoAdvance));
+    }
 
     updateDungeonPanel(state, dungeonSnapshot);
+    updateBabelPanel(state, babelSnapshot);
 
     if (dungeonBattleHintEl && inDungeonBattle) {
       dungeonBattleHintEl.textContent = snapshot.isDungeonBoss
@@ -629,7 +736,11 @@ export function createExploreView(container, handlers) {
           : "ダンジョン手動戦闘中（HP/MP引き継ぎ）";
     }
 
-    if (inDungeonBattle && snapshot.dungeonSpot) {
+    if (inBabelBattle) {
+      regionNameEl.textContent = `無限試練塔 / ${snapshot.isBabelBoss ? "ボス階層" : "通常階層"}`;
+      spotNameEl.textContent = `🗼 バベルの塔 ${snapshot.babelFloor}F${snapshot.isBabelBoss ? "【BOSS】" : ""}`;
+      spotDescEl.textContent = "HP/MP引き継ぎ連戦。5Fクリアごとに全員全回復＆チェックポイント解放。";
+    } else if (inDungeonBattle && snapshot.dungeonSpot) {
       regionNameEl.textContent = `${snapshot.region ? snapshot.region.name : ""} / ${
         snapshot.isDungeonBoss
           ? "ダンジョンボス戦"
@@ -653,6 +764,8 @@ export function createExploreView(container, handlers) {
 
     statusBadgeEl.textContent = snapshot.waitingCommand
       ? "コマンド入力待ち"
+      : inBabelBattle
+      ? `バベル ${snapshot.babelFloor}F`
       : inDungeonBattle
       ? snapshot.dungeonAutoActive
         ? "迷宮オート中"
@@ -694,7 +807,7 @@ export function createExploreView(container, handlers) {
       blessingBarEl.innerHTML = "";
     }
 
-    if (!inDungeonBattle && snapshot.spot?.is_secret_realm && snapshot.secretDepthState) {
+    if (!inDungeonBattle && !inBabelBattle && snapshot.spot?.is_secret_realm && snapshot.secretDepthState) {
       const ds = snapshot.secretDepthState;
       const maxD = SECRET_DEPTH_CONFIG.maxDepth || 5;
       const limit = snapshot.debugMode ? maxD : ds.maxUnlocked;

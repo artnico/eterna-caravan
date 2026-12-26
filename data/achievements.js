@@ -224,6 +224,36 @@ export const ACHIEVEMENTS = [
     bonus: { expGainPct: 4, jobExpPct: 5, rarityUpPct: 8 }
   },
   {
+    id: "ach_babel_10",
+    category: "adventure",
+    name: "バベル登攀・第10層",
+    description: "バベルの塔で10Fを踏破する。",
+    awardTitle: "天塔の挑戦者",
+    condition: { type: "babel_best_floor", target: 10 },
+    rewards: { gold: 30000, protectStone: 1 },
+    bonus: { expGainPct: 2, dropRatePct: 2 }
+  },
+  {
+    id: "ach_babel_30",
+    category: "adventure",
+    name: "雲上の制覇者",
+    description: "バベルの塔で30Fを踏破する。",
+    awardTitle: "バベルを駆ける者",
+    condition: { type: "babel_best_floor", target: 30 },
+    rewards: { gold: 100000, protectStone: 2 },
+    bonus: { jobExpPct: 4, rarityUpPct: 5 }
+  },
+  {
+    id: "ach_babel_50",
+    category: "adventure",
+    name: "神域の塔頂",
+    description: "バベルの塔で50Fを踏破する。",
+    awardTitle: "バベル天頂の覇者",
+    condition: { type: "babel_best_floor", target: 50 },
+    rewards: { gold: 250000, protectStone: 4 },
+    bonus: { expGainPct: 5, jobExpPct: 6, rarityUpPct: 10 }
+  },
+  {
     id: "ach_town_lv7_1",
     category: "adventure",
     name: "街の大恩人",

@@ -33,6 +33,8 @@ import {
   getCharacterMasteredJobs,
   getAchievementBonuses,
   getEquippedTitleText,
+  getMaxSecretDepthCleared,
+  getBabelTowerState,
   hasKeyItem
 } from "../state.js";
 
@@ -498,6 +500,8 @@ function renderRecordsTab(state) {
     { label: "解放済みの国", value: `${unlockedRegions} / ${REGIONS.length} か国` },
     { label: "発見スポット", value: `${unlockedSpots} 箇所` },
     { label: "ダンジョン踏破", value: `${(rec.totalDungeonsCleared || 0).toLocaleString()} 回` },
+    { label: "秘境 最高覚醒深度", value: `深度 ${getMaxSecretDepthCleared(state)}` },
+    { label: "バベルの塔 最高踏破", value: `${getBabelTowerState(state).bestFloor} F` },
     { label: "遠征帰還回数", value: `${(rec.totalExpeditionsClaimed || 0).toLocaleString()} 回` },
     { label: "発見済みの素材", value: `${discoveredMats} 種` },
     { label: "鍛冶強化回数", value: `${(rec.totalEnhances || 0).toLocaleString()} 回` },

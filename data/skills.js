@@ -4437,6 +4437,61 @@ export const SKILLS = [
     tags: ["element:holy", "action:magic", "trigger:heavy_impact"],
     apply_status: { id: "burn", chance: 0.85, duration: 3 },
     description: "固有奥義：敵全体へ確定会心・魔防60%無視の4連創世光＋炎上付与＋味方全体CT+25。"
+  },
+
+  // === バベルの塔限定固有装備スキル 3種 ===
+  {
+    id: "skill_eq_babel_spire_slash",
+    name: "天塔一閃・バベルブレイク",
+    type: "active",
+    mp_cost: 24,
+    power_rate: 1.3,
+    hits: 3,
+    guaranteed_crit: true,
+    def_ignore_rate: 0.45,
+    self_ct_bonus: 25,
+    stat_type: "ATK",
+    element: "holy",
+    tags: ["weapon:sword", "element:holy", "action:melee", "trigger:heavy_impact"],
+    apply_status: null,
+    description: "固有奥義：確定会心・防御45%無視の聖光3連斬（重撃連携起爆可）＋自身CT+25。"
+  },
+  {
+    id: "skill_eq_babel_star_barrier",
+    name: "星塔の聖域光",
+    type: "active",
+    target: "all_allies",
+    is_heal: true,
+    mp_cost: 22,
+    heal_rate: 2.4,
+    hp_pct_heal: 0.36,
+    cleanse_status_count: 2,
+    party_ct_bonus: 18,
+    stat_type: "MATK",
+    element: "holy",
+    tags: ["element:holy", "action:heal", "action:support"],
+    apply_status: null,
+    description: "固有奥義：味方全体のHPを大回復（魔力2.4倍＋最大HP36%）＆異常2件浄化＋全体CT+18。"
+  },
+  {
+    id: "skill_eq_babel_zenith_nova",
+    name: "バベル天頂・創世ノヴァ",
+    type: "active",
+    target: "all",
+    mp_cost: 34,
+    power_rate: 1.35,
+    hits: 4,
+    guaranteed_crit: true,
+    def_ignore_rate: 0.6,
+    attack_party_heal_rate: 1.15,
+    attack_party_heal_hp_pct: 0.2,
+    attack_cleanse_count: 2,
+    party_ct_bonus: 20,
+    stat_type: "MATK",
+    element: "holy",
+    tags: ["element:holy", "action:magic", "action:heal", "trigger:heavy_impact"],
+    apply_status: null,
+    description: "固有奥義（攻癒一体）：敵全体へ確定会心・魔防60%無視の4連星光＋味方全体大回復＆異常2浄化＋全体CT+20。"
   }
 ];
 

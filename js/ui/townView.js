@@ -13,6 +13,10 @@ import {
   getSpotById,
   getCompanionById
 } from "../../data/regions.js";
+import {
+  getBabelCheckpoints,
+  getNextBabelMilestone
+} from "../../data/babel.js";
 import { getJobById } from "../../data/jobs.js";
 import { getMasteryById } from "../../data/masteries.js";
 import {
@@ -68,6 +72,8 @@ import {
   getAllMembers,
   getCompletedExpeditionCount,
   getSecretRealmDepthState,
+  isBabelTowerUnlocked,
+  getBabelTowerState,
   isMemberOnExpedition,
   isRelicActive,
   isTavernUnlocked
@@ -1889,6 +1895,48 @@ export function renderWorldMapView(container, state, handlers = {}) {
   const discoveredUniques = new Set(state.discoveredUniqueDrops || []);
   const gotUniques = uniqueList.filter((i) => discoveredUniques.has(i.id)).length;
 
+  const babelUnlocked = isBabelTowerUnlocked(state);
+  const babelState = getBabelTowerState(state);
+  const babelCheckpoints = getBabelCheckpoints(babelState.bestFloor);
+  const babelNextMs = getNextBabelMilestone(babelState.claimedMilestones);
+  const babelCardHtml = babelUnlocked
+    ? `
+      <section class="card babel-map-card">
+        <div class="section-header-row">
+          <div>
+            <strong>🗼 バベルの塔</strong>
+            <span class="badge badge-unique">無限試練</span>
+          </div>
+          <span class="badge badge-master">最高 ${babelState.bestFloor} F</span>
+        </div>
+        <div class="hint-text" style="margin:4px 0 6px;">
+          HP/MP引き継ぎ連戦・5Fごとに全回復＆チェックポイント解放！${
+            babelNextMs ? `<br>次の初到達報酬（${babelNextMs.floor}F）：${babelNextMs.label}` : "<br>全マイルストーン報酬達成済！"
+          }
+        </div>
+        <div class="babel-enter-row">
+          <select id="select-babel-start-floor" class="strategy-select" aria-label="開始階層">
+            ${babelCheckpoints
+              .map(
+                (f, idx) =>
+                  `<option value="${f}" ${idx === babelCheckpoints.length - 1 ? "selected" : ""}>${f}F から挑戦</option>`
+              )
+              .join("")}
+          </select>
+          <button type="button" class="btn btn-small btn-recommend" id="btn-enter-babel">🗼 挑む</button>
+        </div>
+      </section>
+    `
+    : `
+      <section class="card map-locked">
+        <div class="section-header-row">
+          <strong>🔒 バベルの塔（無限試練）</strong>
+          <span class="badge badge-paused">未解放</span>
+        </div>
+        <div class="hint-text" style="margin:4px 0 0;">エテルナ最奥『星環の玉座』を踏破すると挑戦が解放されます。</div>
+      </section>
+    `;
+
   container.innerHTML = `
     <div class="stack-layout">
       <section class="card info-strip">
@@ -1902,6 +1950,7 @@ export function renderWorldMapView(container, state, handlers = {}) {
         </div>
         <button type="button" class="btn btn-small btn-primary" id="btn-map-open-encyclopedia">開く</button>
       </section>
+      ${babelCardHtml}
       ${regionBlocks}
     </div>
   `;
@@ -1940,6 +1989,15 @@ export function renderWorldMapView(container, state, handlers = {}) {
     btn.addEventListener("click", () => {
       if (btn.disabled) return;
       handlers.onSetSecretDepth?.(btn.dataset.spotId, Number(btn.dataset.depth));
+    });
+  }
+
+  const enterBabelBtn = container.querySelector("#btn-enter-babel");
+  if (enterBabelBtn) {
+    enterBabelBtn.addEventListener("click", () => {
+      const sel = container.querySelector("#select-babel-start-floor");
+      const startFloor = sel ? Number(sel.value) || 1 : 1;
+      handlers.onEnterBabel?.(startFloor);
     });
   }
 }

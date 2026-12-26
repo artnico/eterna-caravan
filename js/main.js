@@ -22,6 +22,7 @@ import {
 } from "./state.js";
 import { BattleEngine } from "./engine/battleEngine.js";
 import { DungeonEngine } from "./engine/dungeonEngine.js";
+import { BabelEngine } from "./engine/babelEngine.js";
 import {
   changeCharacterJob,
   setJobSkillSlot,
@@ -109,6 +110,7 @@ const navButtons = Array.from(document.querySelectorAll(".nav-btn"));
 
 let battleEngine = null;
 let dungeonEngine = null;
+let babelEngine = null;
 
 const exploreView = createExploreView(tabPanels.explore, {
   onToggleRun: () => {
@@ -155,6 +157,18 @@ const exploreView = createExploreView(tabPanels.explore, {
       battleEngine.startNewBattle();
     }
     renderCurrentTab(battleEngine.getSnapshot());
+  },
+  onBabelNextFloor: () => {
+    if (babelEngine) babelEngine.proceedNextFloor();
+  },
+  onBabelToggleAuto: () => {
+    if (babelEngine) babelEngine.toggleAutoAdvance();
+  },
+  onBabelRetry: () => {
+    if (babelEngine) babelEngine.retryFromCheckpoint();
+  },
+  onRetreatBabel: () => {
+    if (babelEngine) babelEngine.retreatToField();
   }
 });
 
@@ -489,7 +503,9 @@ const townHandlers = {
 
 const mapHandlers = {
   onMoveSpot: (regionId, spotId) => {
-    if (dungeonEngine && dungeonEngine.active) {
+    if (babelEngine && babelEngine.active) {
+      babelEngine.retreatToField(regionId, spotId);
+    } else if (dungeonEngine && dungeonEngine.active) {
       dungeonEngine.retreatToField(regionId, spotId);
     } else if (battleEngine) {
       battleEngine.changeSpot(regionId, spotId);
@@ -497,8 +513,25 @@ const mapHandlers = {
     switchTab("explore");
   },
   onEnterDungeon: (regionId, spotId) => {
+    if (babelEngine && babelEngine.active) {
+      babelEngine.active = false;
+      babelEngine.phase = "idle";
+      babelEngine._clearAdvanceTimer?.();
+      battleEngine.exitBabelMode();
+    }
     if (dungeonEngine) {
       dungeonEngine.enterDungeon(regionId, spotId);
+    }
+    switchTab("explore");
+  },
+  onEnterBabel: (startFloor) => {
+    if (dungeonEngine && dungeonEngine.active) {
+      dungeonEngine.active = false;
+      dungeonEngine.phase = "idle";
+      battleEngine.exitDungeonMode();
+    }
+    if (babelEngine) {
+      babelEngine.enterTower(startFloor);
     }
     switchTab("explore");
   },
@@ -571,6 +604,7 @@ const settingsHandlers = {
     state = resetState();
     battleEngine.reset(state);
     if (dungeonEngine) dungeonEngine.reset(state);
+    if (babelEngine) babelEngine.reset(state);
     closeSettings();
     renderCurrentTab(battleEngine.getSnapshot());
   },
@@ -906,8 +940,9 @@ function updateTopBar() {
 function renderCurrentTab(snapshot) {
   updateTopBar();
   const dgSnap = dungeonEngine ? dungeonEngine.getSnapshot() : null;
+  const bbSnap = babelEngine ? babelEngine.getSnapshot() : null;
   if (activeTab === "explore") {
-    exploreView.update(state, snapshot, dgSnap);
+    exploreView.update(state, snapshot, dgSnap, bbSnap);
   } else if (activeTab === "party") {
     renderPartyView(tabPanels.party, state, partyHandlers);
   } else if (activeTab === "job") {
@@ -985,11 +1020,20 @@ battleEngine = new BattleEngine(state, (snapshot) => {
   updateTopBar();
   if (activeTab === "explore") {
     const dgSnap = dungeonEngine ? dungeonEngine.getSnapshot() : null;
-    exploreView.update(state, snapshot, dgSnap);
+    const bbSnap = babelEngine ? babelEngine.getSnapshot() : null;
+    exploreView.update(state, snapshot, dgSnap, bbSnap);
   }
 });
 
 dungeonEngine = new DungeonEngine(state, battleEngine, () => {
+  if (activeTab === "explore") {
+    renderCurrentTab(battleEngine.getSnapshot());
+  } else {
+    updateTopBar();
+  }
+});
+
+babelEngine = new BabelEngine(state, battleEngine, () => {
   if (activeTab === "explore") {
     renderCurrentTab(battleEngine.getSnapshot());
   } else {

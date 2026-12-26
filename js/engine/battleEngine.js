@@ -9,6 +9,7 @@ import {
   SECRET_DEPTH_CONFIG,
   getSecretDepthMultipliers
 } from "../../data/regions.js";
+import { getBabelFloorScaling } from "../../data/babel.js";
 import { getEnemyById } from "../../data/enemies.js";
 import { getJobById } from "../../data/jobs.js";
 import {
@@ -108,8 +109,9 @@ export class BattleEngine {
     this.controlMode = state.settings?.controlMode || "auto";
 
     this.phase = "idle"; // idle | exploring | fighting | waiting_command | victory_wait | defeat_wait
-    this.mode = "field"; // field | dungeon
+    this.mode = "field"; // field | dungeon | babel
     this.dungeonContext = null;
+    this.babelContext = null;
     this.lastDiscovery = null;
     this.pendingActorId = null;
     this.selectedTargetId = null;
@@ -468,6 +470,72 @@ export class BattleEngine {
   }
 
   /**
+   * バベルの塔の1階層戦闘を開始する（HP/MP引き継ぎ・倍速＆オート/手動リアルタイム切替可）
+   * @param {object} options
+   */
+  startBabelBattle(options) {
+    this._clearTimer();
+    this.mode = "babel";
+    this.dungeonContext = null;
+    this.babelContext = options;
+    this.state.battleCount += 1;
+    this.turn = 0;
+    this.phase = "fighting";
+    this.pendingActorId = null;
+
+    this.allies = this.state.party.map((char) => {
+      const runtime = this._createAllyRuntime(char);
+      const savedRes = options.partyResources?.[char.id];
+      if (savedRes) {
+        runtime.hp = Math.min(runtime.maxHp, Math.max(1, savedRes.hp));
+        runtime.mp = Math.min(runtime.maxMp, Math.max(0, savedRes.mp));
+      }
+      return runtime;
+    });
+
+    const isBoss = Boolean(options.isBoss);
+    const scaling = options.scaling || getBabelFloorScaling(options.floor || 1);
+    const templates = (options.templates || []).filter(Boolean);
+    this.enemies = this._instantiateEnemies(templates, {
+      idPrefix: "bbl",
+      isElite: false,
+      isBoss,
+      isDungeon: false,
+      isSecretRealm: false,
+      isBabel: true,
+      babelFloor: options.floor || 1,
+      targetLevel: scaling.targetLevel
+    });
+    this.selectedTargetId = this.enemies[0]?.id || null;
+
+    const enemySummary =
+      this.enemies.length === 1
+        ? `${this.enemies[0].name}(Lv.${this.enemies[0].level})`
+        : `${this.enemies.map((e) => e.name).join("・")}（${this.enemies.length}体）`;
+
+    appendBattleLog(
+      this.state,
+      `🗼［バベル ${options.floor}F］${enemySummary} が現れた！`,
+      isBoss ? "warning" : "system"
+    );
+
+    this.running = true;
+    this._scheduleNextTick();
+    this._emit();
+  }
+
+  /**
+   * バベルの塔モードを終了してフィールド自動周回モードへ戻る
+   */
+  exitBabelMode() {
+    this._clearTimer();
+    this.mode = "field";
+    this.babelContext = null;
+    this.pendingActorId = null;
+    this.phase = "idle";
+  }
+
+  /**
    * 手動コマンド待機中の味方にスキルまたはダンジョンポーションを実行させる
    * @param {string} skillId
    */
@@ -535,6 +603,7 @@ export class BattleEngine {
     this.state = newState;
     this.mode = "field";
     this.dungeonContext = null;
+    this.babelContext = null;
     this.lastDiscovery = null;
     this.running = Boolean(newState.settings?.autoBattleRunning);
     const unlocked = getUnlockedSpeeds(newState);
@@ -1618,6 +1687,9 @@ export class BattleEngine {
     const eliteMult = options.isElite ? 1.2 : 1.0;
     const isDungeon = Boolean(options.isDungeon);
     const isSecretRealm = Boolean(options.isSecretRealm);
+    const isBabel = Boolean(options.isBabel);
+    const babelFloor = isBabel ? Math.max(1, Number(options.babelFloor) || 1) : 0;
+    const babelScaling = isBabel ? getBabelFloorScaling(babelFloor) : null;
     const secretDepth = isSecretRealm
       ? Math.max(0, Math.min(SECRET_DEPTH_CONFIG.maxDepth, Number(options.secretDepth) || 0))
       : 0;
@@ -1718,6 +1790,54 @@ export class BattleEngine {
         exp = Math.round(exp * depthMults.expMult);
         gold = Math.round(gold * depthMults.goldMult);
         baseName = `[深${secretDepth}]${baseName}`;
+      }
+
+      // バベルの塔スケーリング（通常・中ボス・大ボス共通）
+      if (isBabel && babelScaling) {
+        effLv = babelScaling.targetLevel;
+        if (isBossUnit) {
+          const baseLv = Math.max(1, template.level || 1);
+          const lvBoost = Math.max(0.85, effLv / baseLv);
+          maxHp = Math.round(
+            Math.max(template.stats.HP * lvBoost, effLv * 680) * babelScaling.hpScale * 0.9
+          );
+          atk = Math.round(
+            Math.max(template.stats.ATK * Math.pow(lvBoost, 0.8), effLv * 11.2) *
+              babelScaling.offenseScale
+          );
+          matk = Math.round(
+            Math.max(template.stats.MATK * Math.pow(lvBoost, 0.8), effLv * 11.2) *
+              babelScaling.offenseScale
+          );
+          def = Math.round(
+            Math.max(template.stats.DEF * Math.pow(lvBoost, 0.72), effLv * 6.8) *
+              babelScaling.defenseScale
+          );
+          mdef = Math.round(
+            Math.max(template.stats.MDEF * Math.pow(lvBoost, 0.72), effLv * 6.6) *
+              babelScaling.defenseScale
+          );
+        } else {
+          maxHp = Math.round(Math.max(template.stats.HP, effLv * 85) * babelScaling.hpScale * 0.72);
+          const atkBase = Math.max(1, template.stats.ATK || 1);
+          const matkBase = Math.max(1, template.stats.MATK || 1);
+          const offMax = Math.max(atkBase, matkBase);
+          const targetOff = effLv * 11.5;
+          atk = Math.round(
+            Math.max(atkBase, targetOff * (atkBase / offMax)) * babelScaling.offenseScale
+          );
+          matk = Math.round(
+            Math.max(matkBase, targetOff * (matkBase / offMax)) * babelScaling.offenseScale
+          );
+          def = Math.round(Math.max(template.stats.DEF, effLv * 5.2) * babelScaling.defenseScale);
+          mdef = Math.round(Math.max(template.stats.MDEF, effLv * 5.0) * babelScaling.defenseScale);
+        }
+        spd = Math.max(template.stats.SPD || 10, Math.round(70 + effLv * 1.5 + babelScaling.spdAdd));
+        tec = Math.max(template.stats.TEC || 10, Math.round(30 + effLv * 0.7));
+        enemyDefIgnoreRate = Math.min(0.65, babelScaling.defIgnoreRate);
+        exp = Math.round(Math.max(template.exp || 50, effLv * (isBossUnit ? 85 : 22)) * babelScaling.expMult);
+        gold = Math.round(Math.max(template.gold || 40, effLv * (isBossUnit ? 70 : 18)) * babelScaling.goldMult);
+        baseName = `[塔${babelFloor}F]${template.name}`;
       }
 
       const eStats = {
@@ -1928,7 +2048,7 @@ export class BattleEngine {
         isRelicActive(this.state, "relic_dungeon_tactician");
       if (
         (this.mode === "dungeon" && !isDungeonAuto) ||
-        (this.mode === "field" && this.controlMode === "manual")
+        ((this.mode === "field" || this.mode === "babel") && this.controlMode === "manual")
       ) {
         this.phase = "waiting_command";
         this.pendingActorId = actor.id;
@@ -3472,10 +3592,17 @@ export class BattleEngine {
     const rareKillCount = this.enemies.filter((e) => e.isRare).length;
     addRegionContrib(this.state, currentRegionId, 1 + rareKillCount * 8);
 
+    const babelCtx = this.mode === "babel" ? this.babelContext : null;
     const spot =
       this.mode === "dungeon"
         ? this.dungeonContext?.spot
-        : getSpotById(this.state.currentSpotId);
+        : babelCtx
+          ? {
+              id: "babel_tower",
+              name: `バベルの塔 ${babelCtx.floor}F`,
+              rarity_bonus_pct: babelCtx.scaling?.rarityBonusPct || 220
+            }
+          : getSpotById(this.state.currentSpotId);
     const activeSecretDepth = spot?.is_secret_realm
       ? this.mode === "dungeon"
         ? this.dungeonContext?.secretDepth || 0
@@ -3486,6 +3613,9 @@ export class BattleEngine {
     if (depthMults) {
       totalDropBonus += depthMults.dropRatePctAdd || 0;
       totalRarityUp += depthMults.rarityBonusAdd || 0;
+    }
+    if (babelCtx?.scaling) {
+      totalDropBonus += babelCtx.scaling.dropRatePctAdd || 0;
     }
     const lootRes = processBattleLoot(this.state, this.enemies, spot, {
       dropRatePct: totalDropBonus,
@@ -3615,6 +3745,25 @@ export class BattleEngine {
 
     if (this.mode === "field") {
       saveState(this.state);
+      return;
+    }
+
+    if (this.mode === "babel") {
+      this.running = false;
+      this._clearTimer();
+      saveState(this.state);
+      if (this.babelContext?.onComplete) {
+        const cb = this.babelContext.onComplete;
+        this.babelContext = null;
+        cb({
+          outcome: "victory",
+          alliesState: this.allies,
+          gainedGold,
+          droppedCount: lootRes?.droppedCount || 0,
+          dropRatePct: totalDropBonus,
+          rarityUpPct: totalRarityUp
+        });
+      }
       return;
     }
 
@@ -3764,6 +3913,32 @@ export class BattleEngine {
       return;
     }
 
+    if (this.mode === "babel") {
+      this.running = false;
+      this._clearTimer();
+      const extraText =
+        defeated.length > 0
+          ? `撃破分 EXP +${heroGrantedExp} / ${partialGold} G を持ち帰り撤退します`
+          : `装備・獲得品はそのままで安全に撤退します`;
+      appendBattleLog(
+        this.state,
+        `🗼 バベルの塔で力尽きた……（${extraText}）`,
+        "lose"
+      );
+      saveState(this.state);
+      if (this.babelContext?.onComplete) {
+        const cb = this.babelContext.onComplete;
+        this.babelContext = null;
+        cb({
+          outcome: "defeat",
+          alliesState: this.allies,
+          gainedGold: partialGold,
+          droppedCount: 0
+        });
+      }
+      return;
+    }
+
     const fieldExtra =
       heroGrantedExp > 0
         ? `EXP +${heroGrantedExp}${partialGold > 0 ? ` / ${partialGold} G` : ""}・`
@@ -3872,6 +4047,9 @@ export class BattleEngine {
       potionsRemaining: this.dungeonContext?.potionsRef?.count ?? 0,
       dungeonSpot: this.dungeonContext?.spot || null,
       dungeonSecretDepth: this.dungeonContext?.secretDepth || 0,
+      babelFloor: this.mode === "babel" ? this.babelContext?.floor || 1 : 0,
+      isBabelBoss: Boolean(this.mode === "babel" && this.babelContext?.isBoss),
+      babelTitle: this.mode === "babel" ? this.babelContext?.title || "" : "",
       dungeonAutoActive:
         this.mode === "dungeon" &&
         !this.dungeonContext?.isBoss &&

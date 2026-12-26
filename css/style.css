@@ -3091,3 +3091,24 @@ body {
   opacity: 0.6;
   border-style: dashed !important;
 }
+
+/* 無限試練塔『バベルの塔』 */
+.babel-map-card {
+  border-color: rgba(245, 196, 81, 0.45);
+  background: linear-gradient(135deg, rgba(45, 34, 68, 0.72), rgba(20, 29, 49, 0.92));
+}
+
+.babel-enter-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.babel-enter-row .strategy-select {
+  flex: 1 1 auto;
+}
+
+.babel-controls-row {
+  justify-content: flex-end;
+  padding-top: 2px;
+}
