@@ -282,7 +282,7 @@ function migrateState(state) {
   const merged = {
     ...base,
     ...state,
-    version: 10,
+    version: 11,
     unreadLootCount: state.unreadLootCount || 0,
     exploreBlessing:
       state.exploreBlessing && state.exploreBlessing.remainingBattles > 0
@@ -402,7 +402,7 @@ function migrateState(state) {
       innatePassiveId = SCOUT_TRAIT_PASSIVES[hash % SCOUT_TRAIT_PASSIVES.length].id;
     }
 
-    return {
+    const normalized = {
       ...char,
       isNamed,
       originRegionId: char.originRegionId || namedDefaults?.originRegionId || null,
@@ -420,6 +420,17 @@ function migrateState(state) {
       masteries: { ...(char.masteries || {}) },
       equipment: equip
     };
+
+    // MASTER到達レベル変更などで消費BPが現在の獲得BPを超過した場合は安全にリセット
+    const bpSummary = getCharacterBpSummary(normalized);
+    if (bpSummary.spentBp > bpSummary.totalBp) {
+      normalized.masterBoosts = {};
+      if (Array.isArray(normalized.inheritedSkills) && normalized.inheritedSkills.length > 2) {
+        normalized.inheritedSkills = normalized.inheritedSkills.slice(0, 2);
+      }
+    }
+
+    return normalized;
   };
 
   merged.party = merged.party.map(normalizeCharacter);
@@ -1100,7 +1111,8 @@ export function calculateCharacterStats(character) {
     }
   }
 
-  // 3. 装備OP・パッシブスキル由来の％補正とドロップ率等を合算
+  // 3. 装備OP・パッシブスキル由来の％補正とドロップ率・ユニーク効果を合算
+  const uniqueEffects = { ...(innateDef?.uniqueEffects || {}) };
   equipPctMap.HP = mods.hp_pct;
   equipPctMap.ATK = mods.atk_pct;
   equipPctMap.DEF = mods.def_pct;
@@ -1137,6 +1149,17 @@ export function calculateCharacterStats(character) {
     for (const [mKey, mVal] of Object.entries(skill.modifiers || {})) {
       if (mods[mKey] !== undefined) {
         mods[mKey] += Math.round((Number(mVal) || 0) * passiveMult * 10) / 10;
+      }
+    }
+    for (const [uKey, uVal] of Object.entries(skill.unique_effects || {})) {
+      if (uKey === "gutsOnce") {
+        uniqueEffects.gutsOnce = Math.max(uniqueEffects.gutsOnce || 0, Math.floor(Number(uVal) || 0));
+      } else if (uKey === "healCleanseCount") {
+        uniqueEffects.healCleanseCount =
+          (uniqueEffects.healCleanseCount || 0) + Math.floor(Number(uVal) || 0);
+      } else {
+        uniqueEffects[uKey] =
+          Math.round(((uniqueEffects[uKey] || 0) + (Number(uVal) || 0) * passiveMult) * 10) / 10;
       }
     }
   }
@@ -1320,7 +1343,7 @@ export function calculateCharacterStats(character) {
   };
   finalStats.breakdown = breakdown;
   finalStats.innatePassive = innateDef || null;
-  finalStats.uniqueEffects = innateDef?.uniqueEffects || {};
+  finalStats.uniqueEffects = uniqueEffects;
 
   return finalStats;
 }
@@ -1335,9 +1358,22 @@ export function getPartyAuraBonuses(state) {
   let partyReactionDmgPct = 0;
   for (const char of state?.party || []) {
     const u = resolveInnatePassive(char)?.uniqueEffects;
-    if (!u) continue;
-    partyExpBonusPct += u.partyExpBonusPct || 0;
-    partyReactionDmgPct += u.partyReactionDmgPct || 0;
+    if (u) {
+      partyExpBonusPct += u.partyExpBonusPct || 0;
+      partyReactionDmgPct += u.partyReactionDmgPct || 0;
+    }
+    for (const spec of getCharacterActivePassiveSpecs(char)) {
+      const pu = spec.skill?.unique_effects;
+      if (!pu) continue;
+      const passiveMult =
+        1 + Math.max(0, spec.level - 1) * SKILL_GROWTH_CONFIG.passiveScalePerLv * spec.growthScale;
+      if (pu.partyExpBonusPct) {
+        partyExpBonusPct += Math.round(pu.partyExpBonusPct * passiveMult * 10) / 10;
+      }
+      if (pu.partyReactionDmgPct) {
+        partyReactionDmgPct += Math.round(pu.partyReactionDmgPct * passiveMult * 10) / 10;
+      }
+    }
   }
   return { partyExpBonusPct, partyReactionDmgPct };
 }

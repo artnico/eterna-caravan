@@ -52,10 +52,11 @@ let jobTreeExpanded = false;
 let reactionsExpanded = false;
 
 const JOB_TIER_TABS = [
-  { id: "1", label: "Tier 1 (基本)" },
-  { id: "2", label: "Tier 2 (上位)" },
-  { id: "3", label: "Tier 3 (複合)" },
-  { id: "4", label: "Tier 4 (極致)" }
+  { id: "1", num: "Tier 1", name: "基本" },
+  { id: "2", num: "Tier 2", name: "上位" },
+  { id: "3", num: "Tier 3", name: "複合" },
+  { id: "4", num: "Tier 4", name: "極致" },
+  { id: "5", num: "Tier 5", name: "神話" }
 ];
 
 const MASTERY_TABS = [
@@ -370,7 +371,8 @@ export function renderJobView(container, state, handlers = {}) {
         class="subtab-btn job-tier-btn ${tab.id === currentJobTierFilter ? "active" : ""}"
         data-tier="${tab.id}"
       >
-        ${tab.label}
+        <span class="tier-tab-num">${tab.num}</span>
+        <span class="tier-tab-name">${tab.name}</span>
       </button>
     `
   ).join("");
@@ -430,10 +432,10 @@ export function renderJobView(container, state, handlers = {}) {
       : `
         <div class="job-tree-card job-tree-locked">
           <div class="job-tree-top">
-            <strong>🔒 Tier 4（極致職）— 今後追加予定</strong>
+            <strong>🔒 Tier 5（神話職）— 今後追加予定</strong>
             <span class="badge badge-paused">Coming Soon</span>
           </div>
-          <p class="skill-desc">複合職（Tier 3）・上位熟練度・秘境踏破の先に解放される伝説の極致ジョブ群です。今後のアップデートで追加予定です！</p>
+          <p class="skill-desc">極致職（Tier 4）・上位複合熟練度・さらなる秘境踏破の先に解放される伝説の神話ジョブ群です。今後のアップデートで追加予定です！</p>
         </div>
       `;
 
@@ -551,7 +553,7 @@ export function renderJobView(container, state, handlers = {}) {
               `<span class="chip">👑 ${mj.name}（${mj.master_bonus?.summary || ""}）</span>`
           )
           .join("")
-      : `<p class="hint-text" style="margin:2px 0 0;">まだMASTER達成ジョブがありません（基本JLv.20 / 上位JLv.25 / 複合JLv.30で達成＆BP獲得！到達後もJLv上限なしで伸び続けます）。</p>`;
+      : `<p class="hint-text" style="margin:2px 0 0;">まだMASTER達成ジョブがありません（基本JLv.20 / 上位JLv.30 / 複合JLv.40 / 極致JLv.50で達成＆BP獲得！到達後もJLv上限なしで伸び続けます）。</p>`;
 
   container.innerHTML = `
     <div class="stack-layout">
@@ -640,7 +642,7 @@ export function renderJobView(container, state, handlers = {}) {
         </button>
         <div class="collapsible-body" ${jobTreeExpanded ? "" : "hidden"}>
           <p class="hint-text">転職しても各ジョブのレベルや熟練度ボーナスは引き継がれます。</p>
-          <div class="subtabs">${jobTierButtons}</div>
+          <div class="subtabs job-tier-subtabs">${jobTierButtons}</div>
           <div class="mastery-list">${jobTreeCards}</div>
         </div>
       </section>

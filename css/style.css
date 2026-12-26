@@ -1855,6 +1855,31 @@ body {
   color: var(--text-main);
 }
 
+.job-tier-subtabs {
+  display: grid;
+  grid-template-columns: repeat(5, 1fr);
+  gap: 4px;
+}
+
+.job-tier-btn {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: 6px 2px;
+  line-height: 1.2;
+}
+
+.tier-tab-num {
+  font-size: 10px;
+  opacity: 0.85;
+}
+
+.tier-tab-name {
+  font-size: 11px;
+  font-weight: 700;
+}
+
 .rumor-list {
   margin: 8px 0 0;
   padding-left: 16px;

@@ -1,13 +1,13 @@
 /**
- * ジョブツリー（Tier 1〜3 全32職）・成長傾向・解放条件・ジョブMASTER＆BP振り分けのマスターデータ
+ * ジョブツリー（Tier 1〜4 全42職）・成長傾向・解放条件・ジョブMASTER＆BP振り分けのマスターデータ
  */
 
 /**
  * ジョブMASTER到達レベル＆獲得BP設定（到達後もジョブLvは上限なしで伸び続ける）
  */
 export const JOB_MASTER_CONFIG = {
-  levelByTier: { 1: 20, 2: 25, 3: 30, 4: 35 },
-  bpByTier: { 1: 1, 2: 2, 3: 3, 4: 4 }
+  levelByTier: { 1: 20, 2: 30, 3: 40, 4: 50, 5: 60 },
+  bpByTier: { 1: 1, 2: 2, 3: 3, 4: 4, 5: 5 }
 };
 
 /**
@@ -35,7 +35,8 @@ export const JOB_TIER_EXP_MULT = {
   1: 1.0,
   2: 2.2,
   3: 4.0,
-  4: 6.5
+  4: 6.5,
+  5: 9.5
 };
 
 /**
@@ -1473,6 +1474,368 @@ export const JOBS = [
       { level: 4, skillId: "skill_fst_shockwave_palm" },
       { level: 7, skillId: "passive_fst_aura_body" },
       { level: 10, skillId: "skill_fst_ten_thousand_fists" }
+    ]
+  },
+
+  // === Tier 4（極致職 10職＝全42職） ===
+  {
+    id: "celestial_blade",
+    name: "星剣帝",
+    tier: 4,
+    master_bonus: { stat_pct_bonus: { ATK: 0.05, MATK: 0.04 }, modifiers: { crit_dmg_pct: 10, holy_dmg_pct: 8 }, summary: "ATK+5% / MATK+4% / 会心ダメ+10% / 聖属性+8%" },
+    role: "前衛・攻癒一体の聖剣極致",
+    description: "剣聖の絶斬と魔剣の星光を統合した究極の剣帝。敵を斬りながら味方全体を癒やす聖剣奥義を操る。",
+    unlock_conditions: {
+      jobs: { blade_saint: 25, magic_swordsman: 20 },
+      masteries: { sword_master_arts: 8, magic_swordsmanship: 8 }
+    },
+    stat_multipliers: {
+      HP: 1.32,
+      MP: 1.25,
+      ATK: 1.54,
+      DEF: 1.22,
+      MATK: 1.35,
+      MDEF: 1.20,
+      SPD: 1.44,
+      TEC: 1.42,
+      LUK: 1.20
+    },
+    level_up_growth: { HP: 16, MP: 5, ATK: 6, DEF: 3, MATK: 4, MDEF: 3, SPD: 5, TEC: 4, LUK: 2 },
+    equip_weapons: ["sword", "greatsword"],
+    fixed_skills: [
+      "skill_t4_cel_starlight_slash",
+      "skill_t4_cel_astral_combo",
+      "skill_t4_cel_holy_cleave",
+      "passive_t4_cel_star_stance"
+    ],
+    learnable_skills: [
+      { level: 4, skillId: "skill_t4_cel_nova_ray" },
+      { level: 7, skillId: "passive_t4_cel_sovereign_aura" },
+      { level: 10, skillId: "skill_t4_cel_eternal_judgement" }
+    ]
+  },
+  {
+    id: "abyss_overlord",
+    name: "終焉の覇王",
+    tier: 4,
+    master_bonus: { stat_pct_bonus: { HP: 0.06, ATK: 0.06 }, modifiers: { lifesteal_pct: 6, def_pen_pct: 6 }, summary: "HP/ATK+6% / 吸血+6% / 防御貫通+6%" },
+    role: "前衛・背水火力＆不屈の重覇王",
+    description: "自ら血を削り絶境で火力を跳ね上げる破壊の覇王。超吸血と一度限りの不屈で死線を支配する。",
+    unlock_conditions: {
+      jobs: { dark_knight: 25 },
+      masteries: { crimson_axe_arts: 8, earth_shatter_axe: 8, indomitable_spirit: 8 }
+    },
+    stat_multipliers: {
+      HP: 1.50,
+      MP: 1.15,
+      ATK: 1.58,
+      DEF: 1.32,
+      MATK: 1.15,
+      MDEF: 1.18,
+      SPD: 1.18,
+      TEC: 1.24,
+      LUK: 1.08
+    },
+    level_up_growth: { HP: 19, MP: 4, ATK: 7, DEF: 4, MATK: 2, MDEF: 3, SPD: 3, TEC: 3, LUK: 1 },
+    equip_weapons: ["greatsword", "axe"],
+    fixed_skills: [
+      "skill_t4_aby_blood_eclipse",
+      "skill_t4_aby_doom_cleave",
+      "skill_t4_aby_crimson_reap",
+      "passive_t4_aby_desperation"
+    ],
+    learnable_skills: [
+      { level: 4, skillId: "skill_t4_aby_cataclysm" },
+      { level: 7, skillId: "passive_t4_aby_undying_soul" },
+      { level: 10, skillId: "skill_t4_aby_final_requiem" }
+    ]
+  },
+  {
+    id: "dragon_emperor",
+    name: "蒼穹の竜帝",
+    tier: 4,
+    master_bonus: { stat_pct_bonus: { ATK: 0.05, SPD: 0.05 }, modifiers: { def_pen_pct: 6, boss_dmg_pct: 8 }, summary: "ATK/SPD+5% / 防御貫通+6% / ボス特効+8%" },
+    role: "前衛・蒼氷雷槍の天空竜騎士",
+    description: "竜騎兵と戦乙女を束ねる天空の覇者。多段竜撃・凍結浸水・CT加速・不屈の竜鱗で戦場を駆ける。",
+    unlock_conditions: {
+      jobs: { dragoon: 25, ice_valkyrie: 20 },
+      masteries: { sky_dragon_spear: 8, thunder_spear_arts: 8 }
+    },
+    stat_multipliers: {
+      HP: 1.40,
+      MP: 1.22,
+      ATK: 1.50,
+      DEF: 1.36,
+      MATK: 1.25,
+      MDEF: 1.32,
+      SPD: 1.38,
+      TEC: 1.34,
+      LUK: 1.15
+    },
+    level_up_growth: { HP: 17, MP: 5, ATK: 6, DEF: 4, MATK: 3, MDEF: 4, SPD: 4, TEC: 3, LUK: 2 },
+    equip_weapons: ["spear", "sword"],
+    fixed_skills: [
+      "skill_t4_drg_glacial_dive",
+      "skill_t4_drg_tempest_pierce",
+      "skill_t4_drg_azure_breath",
+      "passive_t4_drg_dragon_scales"
+    ],
+    learnable_skills: [
+      { level: 4, skillId: "skill_t4_drg_valkyrie_spear" },
+      { level: 7, skillId: "passive_t4_drg_sky_dominion" },
+      { level: 10, skillId: "skill_t4_drg_imperial_fang" }
+    ]
+  },
+  {
+    id: "astral_archsage",
+    name: "星辰の大賢者",
+    tier: 4,
+    master_bonus: { stat_pct_bonus: { MATK: 0.06, MP: 0.06 }, modifiers: { mp_regen_flat: 3, reaction_dmg_pct: 8 }, summary: "MATK/MP+6% / 毎TMP+3 / 連携+8%" },
+    role: "後衛・攻防癒すべてを統べる大魔導",
+    description: "星詠みと賢者の叡智を統合した万能大賢者。星辰の全体大魔法と大回復＆浄化を自在に操る。",
+    unlock_conditions: {
+      jobs: { sage: 25, star_weaver: 20 },
+      masteries: { archmage_arts: 8, grimoire_arts: 10 }
+    },
+    stat_multipliers: {
+      HP: 1.12,
+      MP: 1.60,
+      ATK: 0.85,
+      DEF: 1.05,
+      MATK: 1.58,
+      MDEF: 1.44,
+      SPD: 1.28,
+      TEC: 1.38,
+      LUK: 1.22
+    },
+    level_up_growth: { HP: 11, MP: 9, ATK: 1, DEF: 2, MATK: 7, MDEF: 5, SPD: 3, TEC: 4, LUK: 2 },
+    equip_weapons: ["staff", "wand"],
+    fixed_skills: [
+      "skill_t4_ast_meteor_storm",
+      "skill_t4_ast_sanctuary_nova",
+      "skill_t4_ast_void_lance",
+      "passive_t4_ast_infinite_library"
+    ],
+    learnable_skills: [
+      { level: 4, skillId: "skill_t4_ast_starlight_grace" },
+      { level: 7, skillId: "passive_t4_ast_omni_wisdom" },
+      { level: 10, skillId: "skill_t4_ast_genesis_star" }
+    ]
+  },
+  {
+    id: "shadow_monarch",
+    name: "終焉の影王",
+    tier: 4,
+    master_bonus: { stat_pct_bonus: { SPD: 0.06, TEC: 0.05 }, modifiers: { crit_rate_pct: 5, status_chance_pct: 8 }, summary: "SPD+6% / TEC+5% / 会心率+5% / 異常付与+8%" },
+    role: "前衛/後衛・状態異常数特効の処刑王",
+    description: "影と毒の連鎖で敵を蝕み、刻まれた状態異常の数に応じて威力が激増する暗殺の頂点。",
+    unlock_conditions: {
+      jobs: { shadow_binder: 25 },
+      masteries: { shadow_dagger_arts: 8, offhand_dagger_arts: 10 }
+    },
+    stat_multipliers: {
+      HP: 1.18,
+      MP: 1.22,
+      ATK: 1.48,
+      DEF: 1.08,
+      MATK: 1.18,
+      MDEF: 1.15,
+      SPD: 1.56,
+      TEC: 1.54,
+      LUK: 1.32
+    },
+    level_up_growth: { HP: 13, MP: 4, ATK: 5, DEF: 2, MATK: 2, MDEF: 2, SPD: 6, TEC: 6, LUK: 3 },
+    equip_weapons: ["dagger", "sword"],
+    fixed_skills: [
+      "skill_t4_shd_execution",
+      "skill_t4_shd_venom_eclipse",
+      "skill_t4_shd_phantom_step",
+      "passive_t4_shd_executioner"
+    ],
+    learnable_skills: [
+      { level: 4, skillId: "skill_t4_shd_soul_bind" },
+      { level: 7, skillId: "passive_t4_shd_night_lord" },
+      { level: 10, skillId: "skill_t4_shd_abyss_sentence" }
+    ]
+  },
+  {
+    id: "deus_machina",
+    name: "機神統括者",
+    tier: 4,
+    master_bonus: { stat_pct_bonus: { DEF: 0.06, HP: 0.05 }, modifiers: { dmg_cut_pct: 5, def_pen_pct: 6 }, summary: "DEF+6% / HP+5% / 被ダメ軽減+5% / 貫通+6%" },
+    role: "前衛・DEF参照装甲砲撃の絶対要塞",
+    description: "重装機神のさらに先へ至った機動要塞。自身の防御力をそのまま砲撃火力へ変換し敵軍を粉砕する。",
+    unlock_conditions: {
+      jobs: { aegis_machina: 25 },
+      masteries: { heavy_artillery_arts: 8, railgun_thunder_arts: 8, magazine_arts: 10 }
+    },
+    stat_multipliers: {
+      HP: 1.54,
+      MP: 1.18,
+      ATK: 1.40,
+      DEF: 1.60,
+      MATK: 1.24,
+      MDEF: 1.38,
+      SPD: 1.12,
+      TEC: 1.36,
+      LUK: 1.10
+    },
+    level_up_growth: { HP: 19, MP: 4, ATK: 4, DEF: 7, MATK: 3, MDEF: 4, SPD: 2, TEC: 4, LUK: 1 },
+    equip_weapons: ["gun", "sword"],
+    fixed_skills: [
+      "skill_t4_dmx_fortress_cannon",
+      "skill_t4_dmx_aegis_barrage",
+      "skill_t4_dmx_repair_protocol",
+      "passive_t4_dmx_armor_core"
+    ],
+    learnable_skills: [
+      { level: 4, skillId: "skill_t4_dmx_orbital_rail" },
+      { level: 7, skillId: "passive_t4_dmx_reactive_frame" },
+      { level: 10, skillId: "skill_t4_dmx_omega_buster" }
+    ]
+  },
+  {
+    id: "combat_deity",
+    name: "万象の闘神",
+    tier: 4,
+    master_bonus: { stat_pct_bonus: { SPD: 0.06, ATK: 0.05 }, modifiers: { follow_up_pct: 7, counter_pct: 7 }, summary: "SPD+6% / ATK+5% / 追撃+7% / 反撃+7%" },
+    role: "前衛・超手数連撃＆神反撃の闘神",
+    description: "拳聖を超越した武の到達点。5〜6連打の怒涛拳撃と高倍率カウンターで瞬く間に敵を葬る。",
+    unlock_conditions: {
+      jobs: { fist_saint: 25 },
+      masteries: { flash_martial_arts: 10, martial_arts: 15 }
+    },
+    stat_multipliers: {
+      HP: 1.38,
+      MP: 1.20,
+      ATK: 1.52,
+      DEF: 1.24,
+      MATK: 1.12,
+      MDEF: 1.22,
+      SPD: 1.58,
+      TEC: 1.48,
+      LUK: 1.22
+    },
+    level_up_growth: { HP: 16, MP: 4, ATK: 6, DEF: 3, MATK: 2, MDEF: 3, SPD: 6, TEC: 5, LUK: 2 },
+    equip_weapons: ["dagger", "spear"],
+    fixed_skills: [
+      "skill_t4_god_five_fists",
+      "skill_t4_god_shatter_palm",
+      "skill_t4_god_ki_burst",
+      "passive_t4_god_flash_combo"
+    ],
+    learnable_skills: [
+      { level: 4, skillId: "skill_t4_god_tempest_kick" },
+      { level: 7, skillId: "passive_t4_god_counter_god" },
+      { level: 10, skillId: "skill_t4_god_infinity_rush" }
+    ]
+  },
+  {
+    id: "astral_corsair",
+    name: "黄金の星海王",
+    tier: 4,
+    master_bonus: { stat_pct_bonus: { LUK: 0.08 }, modifiers: { drop_rate_pct: 7, rarity_up_pct: 10, gold_gain_pct: 10 }, summary: "LUK+8% / ドロップ+7% / レア度+10% / G+10%" },
+    role: "後衛・トレハン極振り＆多段砲撃王",
+    description: "星海を統べる黄金の海王。驚異的なドロップ・レア度・獲得G補正と多彩な連射技を兼ね備える。",
+    unlock_conditions: {
+      jobs: { pirate: 25, treasure_hunter: 20 },
+      masteries: { treasure_expedition_arts: 8, gale_bow_arts: 8 }
+    },
+    stat_multipliers: {
+      HP: 1.22,
+      MP: 1.24,
+      ATK: 1.42,
+      DEF: 1.15,
+      MATK: 1.18,
+      MDEF: 1.18,
+      SPD: 1.46,
+      TEC: 1.44,
+      LUK: 1.60
+    },
+    level_up_growth: { HP: 14, MP: 5, ATK: 5, DEF: 2, MATK: 2, MDEF: 2, SPD: 5, TEC: 4, LUK: 6 },
+    equip_weapons: ["bow", "gun", "sword"],
+    fixed_skills: [
+      "skill_t4_cor_golden_barrage",
+      "skill_t4_cor_lucky_snipe",
+      "skill_t4_cor_plunder_gale",
+      "passive_t4_cor_star_compass"
+    ],
+    learnable_skills: [
+      { level: 4, skillId: "skill_t4_cor_elixir_rum" },
+      { level: 7, skillId: "passive_t4_cor_bounty_hunter" },
+      { level: 10, skillId: "skill_t4_cor_el_dorado" }
+    ]
+  },
+  {
+    id: "star_seraph",
+    name: "星環の聖女",
+    tier: 4,
+    master_bonus: { stat_pct_bonus: { MDEF: 0.06, MP: 0.06 }, modifiers: { heal_power_pct: 10, status_resist_pct: 8 }, summary: "MDEF/MP+6% / 回復力+10% / 異常耐性+8%" },
+    role: "後衛・全体大回復＆浄化＆CT加速の極致",
+    description: "星環の祈りで味方を包み込む究極の聖女。大回復と異常浄化、全体CT加速、攻癒聖撃で旅団を不敗へ導く。",
+    unlock_conditions: {
+      jobs: { sage: 20, ice_valkyrie: 20 },
+      masteries: { astral_staff_arts: 8, paladin_holy_arts: 8, holy_healing: 15 }
+    },
+    stat_multipliers: {
+      HP: 1.28,
+      MP: 1.56,
+      ATK: 1.00,
+      DEF: 1.26,
+      MATK: 1.46,
+      MDEF: 1.58,
+      SPD: 1.32,
+      TEC: 1.34,
+      LUK: 1.28
+    },
+    level_up_growth: { HP: 14, MP: 8, ATK: 2, DEF: 3, MATK: 5, MDEF: 7, SPD: 4, TEC: 3, LUK: 3 },
+    equip_weapons: ["mace", "staff", "wand"],
+    fixed_skills: [
+      "skill_t4_ser_divine_hymn",
+      "skill_t4_ser_holy_judgement",
+      "skill_t4_ser_pure_grace",
+      "passive_t4_ser_angelic_wings"
+    ],
+    learnable_skills: [
+      { level: 4, skillId: "skill_t4_ser_radiant_spear" },
+      { level: 7, skillId: "passive_t4_ser_eternal_blessing" },
+      { level: 10, skillId: "skill_t4_ser_miracle_halo" }
+    ]
+  },
+  {
+    id: "elemental_creator",
+    name: "元素創世主",
+    tier: 4,
+    master_bonus: { stat_pct_bonus: { MATK: 0.06 }, modifiers: { reaction_dmg_pct: 12, status_chance_pct: 8, fire_dmg_pct: 5, ice_dmg_pct: 5, thunder_dmg_pct: 5, wind_dmg_pct: 5 }, summary: "MATK+6% / 連携+12% / 異常付与+8% / 4属性+5%" },
+    role: "後衛・多属性連携連発＆異常特効の創世主",
+    description: "万物の元素を同時に操り、多重状態異常とリアクション起爆で戦場を焼き尽くす究極の元素導師。",
+    unlock_conditions: {
+      jobs: { star_weaver: 25 },
+      masteries: { magma_burst_arts: 8, storm_thunder_arts: 8, tactics_combo_arts: 12 }
+    },
+    stat_multipliers: {
+      HP: 1.15,
+      MP: 1.54,
+      ATK: 0.88,
+      DEF: 1.06,
+      MATK: 1.60,
+      MDEF: 1.38,
+      SPD: 1.38,
+      TEC: 1.50,
+      LUK: 1.24
+    },
+    level_up_growth: { HP: 11, MP: 8, ATK: 1, DEF: 2, MATK: 8, MDEF: 4, SPD: 4, TEC: 5, LUK: 2 },
+    equip_weapons: ["staff", "wand"],
+    fixed_skills: [
+      "skill_t4_elm_tri_prism",
+      "skill_t4_elm_storm_detonate",
+      "skill_t4_elm_frost_flare",
+      "passive_t4_elm_cycle"
+    ],
+    learnable_skills: [
+      { level: 4, skillId: "skill_t4_elm_thunder_flood" },
+      { level: 7, skillId: "passive_t4_elm_genesis_core" },
+      { level: 10, skillId: "skill_t4_elm_world_alchemy" }
     ]
   }
 ];
