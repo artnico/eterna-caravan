@@ -29,72 +29,72 @@ export const NAMED_INNATE_PASSIVES = [
   {
     id: "innate_allen_caravan_lead",
     name: "旅団の旗手",
-    description: "剣・大剣ステ+20% / ATK+5% / PT全員EXP+5%・連携ダメ+5%",
+    description: "剣・大剣ステ+20% / ATK+5% / PT全員EXP+5%・連携ダメ+5%・連続反撃+15%",
     stat_pct_bonus: { ATK: 0.05 },
     modifiers: { exp_gain_pct: 5, reaction_dmg_pct: 5 },
     weaponAffinity: { types: ["sword", "greatsword"], bonusPct: 20, label: "剣・大剣" },
-    uniqueEffects: { partyExpBonusPct: 5, partyReactionDmgPct: 5 },
+    uniqueEffects: { partyExpBonusPct: 5, partyReactionDmgPct: 5, chainCounterChancePct: 15 },
     awakened: {
       name: "星環旅団の旗手・真",
-      description: "剣・大剣ステ+30% / ATK+10% / PT全員EXP+12%・連携+12% / 固有技『キャラバン・ユニティ』",
+      description: "剣・大剣ステ+30% / ATK+10% / PT全員EXP+12%・連携+12%・連続反撃+30% / 固有技『キャラバン・ユニティ』",
       stat_pct_bonus: { ATK: 0.1 },
       modifiers: { exp_gain_pct: 10, reaction_dmg_pct: 10 },
       weaponAffinity: { types: ["sword", "greatsword"], bonusPct: 30, label: "剣・大剣" },
-      uniqueEffects: { partyExpBonusPct: 12, partyReactionDmgPct: 12 },
+      uniqueEffects: { partyExpBonusPct: 12, partyReactionDmgPct: 12, chainCounterChancePct: 30 },
       grant_skill_id: "skill_innate_allen_unity"
     }
   },
   {
     id: "innate_lyra_thunder_insight",
     name: "雷鳴の閃き",
-    description: "杖・ワンド・魔導書ステ+20% / MATK+5% / 異常敵ダメ+10%・異常付与時MP+2",
+    description: "杖・ワンド・魔導書ステ+20% / MATK+5% / 異常敵ダメ+10%・異常付与時MP+2・属性援護追撃(追撃率×30%)",
     stat_pct_bonus: { MATK: 0.05 },
     modifiers: { thunder_dmg_pct: 10, status_chance_pct: 5 },
     weaponAffinity: { types: ["staff", "wand", "grimoire"], bonusPct: 20, label: "杖・ワンド・魔導書" },
-    uniqueEffects: { statusTargetDmgPct: 10, onStatusMpRecover: 2 },
+    uniqueEffects: { statusTargetDmgPct: 10, onStatusMpRecover: 2, assistMagicScalePct: 30 },
     awakened: {
       name: "蒼雷の閃き・真",
-      description: "杖・ワンド・魔導書ステ+30% / MATK+10% / 異常敵ダメ+22%・異常付与時MP+5 / 固有技『テンペスト・レゾナンス』",
+      description: "杖・ワンド・魔導書ステ+30% / MATK+10% / 異常敵ダメ+22%・異常付与時MP+5・属性援護追撃(追撃率×45%) / 固有技『テンペスト・レゾナンス』",
       stat_pct_bonus: { MATK: 0.1 },
       modifiers: { thunder_dmg_pct: 18, status_chance_pct: 10 },
       weaponAffinity: { types: ["staff", "wand", "grimoire"], bonusPct: 30, label: "杖・ワンド・魔導書" },
-      uniqueEffects: { statusTargetDmgPct: 22, onStatusMpRecover: 5 },
+      uniqueEffects: { statusTargetDmgPct: 22, onStatusMpRecover: 5, assistMagicScalePct: 45 },
       grant_skill_id: "skill_innate_lyra_tempest"
     }
   },
   {
     id: "innate_gald_gentle_prayer",
     name: "慈愛の祈り",
-    description: "メイス・盾ステ+25% / 回復+12% / 回復対象のCT+8加速",
+    description: "メイス・盾ステ+25% / 回復+12% / 回復対象のCT+8加速・援護反撃(反撃率×25%)",
     stat_pct_bonus: { MDEF: 0.06 },
     modifiers: { heal_power_pct: 12, status_resist_pct: 10 },
     weaponAffinity: { types: ["mace", "shield"], bonusPct: 25, label: "メイス・盾" },
-    uniqueEffects: { healTargetCtBonus: 8, healCleanseCount: 0 },
+    uniqueEffects: { healTargetCtBonus: 8, healCleanseCount: 0, assistCounterScalePct: 25 },
     awakened: {
       name: "慈愛の聖祈・真",
-      description: "メイス・盾ステ+35% / 回復+22% / 回復対象CT+16＆異常1浄化 / 固有技『サンクチュアリ・グレース』",
+      description: "メイス・盾ステ+35% / 回復+22% / 回復対象CT+16＆異常1浄化・援護反撃(反撃率×40%) / 固有技『サンクチュアリ・グレース』",
       stat_pct_bonus: { MDEF: 0.12, DEF: 0.08 },
       modifiers: { heal_power_pct: 22, status_resist_pct: 18 },
       weaponAffinity: { types: ["mace", "shield"], bonusPct: 35, label: "メイス・盾" },
-      uniqueEffects: { healTargetCtBonus: 16, healCleanseCount: 1 },
+      uniqueEffects: { healTargetCtBonus: 16, healCleanseCount: 1, assistCounterScalePct: 40 },
       grant_skill_id: "skill_innate_gald_sanctuary"
     }
   },
   {
     id: "innate_celes_clockwork_tune",
     name: "精密機構整備",
-    description: "銃・弓・弾倉・矢筒ステ+20% / ボス特効+8% / 会心時防御貫通+10%",
+    description: "銃・弓・弾倉・矢筒ステ+20% / ボス特効+8% / 会心時防御貫通+10%・物理援護追撃(追撃率×35%)",
     stat_pct_bonus: { TEC: 0.05 },
     modifiers: { def_pen_pct: 8, follow_up_pct: 5, boss_dmg_pct: 8 },
     weaponAffinity: { types: ["gun", "bow", "magazine", "quiver"], bonusPct: 20, label: "銃・弓・弾倉・矢筒" },
-    uniqueEffects: { critDefPenPct: 10 },
+    uniqueEffects: { critDefPenPct: 10, assistPhysicalScalePct: 35 },
     awakened: {
       name: "精密機構・極",
-      description: "銃・弓・弾倉・矢筒ステ+30% / ボス特効+18% / 会心時貫通+22% / 固有技『ゼロ距離・貫通レールバースト』",
+      description: "銃・弓・弾倉・矢筒ステ+30% / ボス特効+18% / 会心時貫通+22%・物理援護追撃(追撃率×50%・回数+1) / 固有技『ゼロ距離・貫通レールバースト』",
       stat_pct_bonus: { TEC: 0.1, SPD: 0.06 },
       modifiers: { def_pen_pct: 14, follow_up_pct: 10, boss_dmg_pct: 18 },
       weaponAffinity: { types: ["gun", "bow", "magazine", "quiver"], bonusPct: 30, label: "銃・弓・弾倉・矢筒" },
-      uniqueEffects: { critDefPenPct: 22 },
+      uniqueEffects: { critDefPenPct: 22, assistPhysicalScalePct: 50, assistExtraHits: 1 },
       grant_skill_id: "skill_innate_celes_railburst"
     }
   }

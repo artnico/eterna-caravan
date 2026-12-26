@@ -1068,6 +1068,7 @@ export function calculateCharacterStats(character) {
     rarity_up_pct: 0,
     rare_material_rate: 0,
     follow_up_pct: 0,
+    assist_extra_hits: 0,
     on_kill_heal_pct: 0,
     reaction_dmg_pct: 0,
     def_pen_pct: 0,
@@ -1080,6 +1081,7 @@ export function calculateCharacterStats(character) {
     hp_regen_pct: 0,
     mp_regen_flat: 0,
     counter_pct: 0,
+    chain_counter_pct: 0,
     boss_dmg_pct: 0,
     heal_power_pct: 0,
     exp_gain_pct: 0,
@@ -1120,9 +1122,10 @@ export function calculateCharacterStats(character) {
     }
   }
 
-  // 2. 装備固定値および装備モディファイアを合算（固有パッシブの武器カテゴリ適性倍率を適用）
+  // 2. 装備固定値・装備モディファイア・装備固有ユニーク効果を合算（固有パッシブの武器カテゴリ適性倍率を適用）
   const innateDef = resolveInnatePassive(character);
   const weaponAff = innateDef?.weaponAffinity || null;
+  const uniqueEffects = { ...(innateDef?.uniqueEffects || {}) };
 
   for (const rawEquip of Object.values(character.equipment || {})) {
     if (!rawEquip) continue;
@@ -1152,10 +1155,22 @@ export function calculateCharacterStats(character) {
       const numVal = Array.isArray(val) ? Math.round((val[0] + val[1]) / 2) : Number(val) || 0;
       mods[modKey] = (mods[modKey] || 0) + numVal;
     }
+
+    const equipUnique = item.unique_effect?.uniqueEffects;
+    if (equipUnique && typeof equipUnique === "object") {
+      for (const [uKey, uVal] of Object.entries(equipUnique)) {
+        if (uKey === "gutsOnce") {
+          uniqueEffects.gutsOnce = Math.max(uniqueEffects.gutsOnce || 0, Math.floor(Number(uVal) || 0));
+        } else if (uKey === "healCleanseCount" || uKey === "assistExtraHits") {
+          uniqueEffects[uKey] = (uniqueEffects[uKey] || 0) + Math.floor(Number(uVal) || 0);
+        } else {
+          uniqueEffects[uKey] = Math.round(((uniqueEffects[uKey] || 0) + (Number(uVal) || 0)) * 10) / 10;
+        }
+      }
+    }
   }
 
   // 3. 装備OP・パッシブスキル由来の％補正とドロップ率・ユニーク効果を合算
-  const uniqueEffects = { ...(innateDef?.uniqueEffects || {}) };
   equipPctMap.HP = mods.hp_pct;
   equipPctMap.ATK = mods.atk_pct;
   equipPctMap.DEF = mods.def_pct;
@@ -1197,9 +1212,9 @@ export function calculateCharacterStats(character) {
     for (const [uKey, uVal] of Object.entries(skill.unique_effects || {})) {
       if (uKey === "gutsOnce") {
         uniqueEffects.gutsOnce = Math.max(uniqueEffects.gutsOnce || 0, Math.floor(Number(uVal) || 0));
-      } else if (uKey === "healCleanseCount") {
-        uniqueEffects.healCleanseCount =
-          (uniqueEffects.healCleanseCount || 0) + Math.floor(Number(uVal) || 0);
+      } else if (uKey === "healCleanseCount" || uKey === "assistExtraHits") {
+        uniqueEffects[uKey] =
+          (uniqueEffects[uKey] || 0) + Math.floor(Number(uVal) || 0);
       } else {
         uniqueEffects[uKey] =
           Math.round(((uniqueEffects[uKey] || 0) + (Number(uVal) || 0) * passiveMult) * 10) / 10;
@@ -1303,7 +1318,11 @@ export function calculateCharacterStats(character) {
   finalStats.dropRatePct = Number((otherDropPct + lukDropPct).toFixed(1));
   finalStats.rarityUpPct = otherRarityUpPct + lukRarityUpPct;
   finalStats.rareMaterialPct = Number((otherRareMatPct + lukRareMatPct).toFixed(1));
-  finalStats.followUpPct = Math.round(mods.follow_up_pct);
+  finalStats.followUpPct = Math.min(80, Math.round(mods.follow_up_pct));
+  finalStats.assistExtraHits = Math.min(
+    2,
+    Math.floor((mods.assist_extra_hits || 0) + (uniqueEffects.assistExtraHits || 0))
+  );
   finalStats.onKillHealPct = Math.round(mods.on_kill_heal_pct);
   finalStats.reactionDmgPct = Math.round(mods.reaction_dmg_pct || 0);
   finalStats.defPenPct = Math.min(60, Math.round(mods.def_pen_pct || 0));
@@ -1317,6 +1336,18 @@ export function calculateCharacterStats(character) {
   finalStats.hpRegenPct = Math.min(25, Math.round(mods.hp_regen_pct || 0));
   finalStats.mpRegenFlat = Math.round(mods.mp_regen_flat || 0);
   finalStats.counterPct = Math.min(60, Math.round(mods.counter_pct || 0));
+  finalStats.chainCounterPct = Math.min(
+    80,
+    Math.round((mods.chain_counter_pct || 0) + (uniqueEffects.chainCounterChancePct || 0))
+  );
+
+  // 追撃・反撃拡張系ユニーク効果の最終クランプ
+  uniqueEffects.assistPhysicalScalePct = Math.min(75, Math.round(uniqueEffects.assistPhysicalScalePct || 0));
+  uniqueEffects.assistMagicScalePct = Math.min(75, Math.round(uniqueEffects.assistMagicScalePct || 0));
+  uniqueEffects.assistStatusScalePct = Math.min(75, Math.round(uniqueEffects.assistStatusScalePct || 0));
+  uniqueEffects.assistExtraHits = finalStats.assistExtraHits;
+  uniqueEffects.chainCounterChancePct = finalStats.chainCounterPct;
+  uniqueEffects.assistCounterScalePct = Math.min(60, Math.round(uniqueEffects.assistCounterScalePct || 0));
   finalStats.bossDmgPct = Math.round(mods.boss_dmg_pct || 0);
   finalStats.healPowerPct = Math.round(mods.heal_power_pct || 0);
   finalStats.expGainPct = Math.min(150, Math.round(mods.exp_gain_pct || 0));
@@ -1366,6 +1397,7 @@ export function calculateCharacterStats(character) {
     equipStatusChancePct,
     statusChanceBonusPct: finalStats.statusChanceBonusPct,
     followUpPct: finalStats.followUpPct,
+    assistExtraHits: finalStats.assistExtraHits,
     onKillHealPct: finalStats.onKillHealPct,
     reactionDmgPct: finalStats.reactionDmgPct,
     defPenPct: finalStats.defPenPct,
@@ -1379,6 +1411,7 @@ export function calculateCharacterStats(character) {
     hpRegenPct: finalStats.hpRegenPct,
     mpRegenFlat: finalStats.mpRegenFlat,
     counterPct: finalStats.counterPct,
+    chainCounterPct: finalStats.chainCounterPct,
     bossDmgPct: finalStats.bossDmgPct,
     healPowerPct: finalStats.healPowerPct,
     expGainPct: finalStats.expGainPct,

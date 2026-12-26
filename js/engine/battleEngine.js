@@ -2797,9 +2797,9 @@ export class BattleEngine {
       }
     }
 
-    // 装備OP「連撃手」などによる追撃判定（生存している主対象へ1回）
+    // 装備OP「連撃手」などによる自己追撃判定（生存している主対象へ1回・上限80%）
     const followTarget = targets.find((t) => t.hp > 0);
-    const followUpPct = actor.stats.followUpPct || 0;
+    const followUpPct = Math.min(80, actor.stats.followUpPct || 0);
     if (followTarget && followUpPct > 0 && Math.random() * 100 < followUpPct) {
       const followWasAlive = followTarget.hp > 0;
       const followSkill = { ...effectiveSkill, power_rate: (effectiveSkill.power_rate || 1.0) * 0.55 };
@@ -2849,6 +2849,9 @@ export class BattleEngine {
         "heal"
       );
     }
+
+    // 味方の攻撃に呼応する援護追撃（再連鎖なし・各キャラ1行動につき基礎1回＋拡張最大2回）
+    this._triggerAllyAssistFollowUps(actor, targets, effectiveSkill);
 
     // 攻癒一体スキル：攻撃後に生存中の味方全体を回復＆浄化
     if (skill.attack_party_heal_rate > 0 || skill.attack_party_heal_hp_pct > 0) {
@@ -2969,6 +2972,206 @@ export class BattleEngine {
   }
 
   /**
+   * 味方の攻撃に呼応する援護追撃処理（再連鎖なし・各キャラ1行動あたり基礎1回＋拡張最大2回）
+   * @param {object} actor
+   * @param {Array} targets
+   * @param {object} effectiveSkill
+   */
+  _triggerAllyAssistFollowUps(actor, targets, effectiveSkill) {
+    const livingInitial = targets.filter((t) => t.hp > 0);
+    if (livingInitial.length === 0) return;
+
+    const isMagicAttack = Boolean(
+      (effectiveSkill.element && effectiveSkill.element !== "none") ||
+        effectiveSkill.stat_type === "MATK"
+    );
+    const isPhysicalAttack = Boolean(effectiveSkill.stat_type !== "MATK" || !isMagicAttack);
+    const baseAttack = getSkillById("skill_basic_attack") || {
+      id: "skill_basic_attack",
+      name: "通常攻撃",
+      stat_type: "ATK",
+      element: "none"
+    };
+
+    for (const ally of this.allies || []) {
+      if (!ally || ally.id === actor.id || ally.hp <= 0) continue;
+      if ((ally.statuses || []).some((s) => s.id === "stun")) continue;
+
+      const baseFollowPct = Math.min(80, ally.stats?.followUpPct || 0);
+      if (baseFollowPct <= 0) continue;
+
+      const livingTargets = targets.filter((t) => t.hp > 0);
+      if (livingTargets.length === 0) break;
+      const statusTarget =
+        livingTargets.find((t) => Array.isArray(t.statuses) && t.statuses.length > 0) || null;
+
+      const u = ally.stats?.uniqueEffects || {};
+      let bestScale = 0;
+      let assistLabel = "";
+      let preferStatus = false;
+
+      if (isPhysicalAttack && (u.assistPhysicalScalePct || 0) > bestScale) {
+        bestScale = u.assistPhysicalScalePct;
+        assistLabel = "物理";
+        preferStatus = false;
+      }
+      if (isMagicAttack && (u.assistMagicScalePct || 0) > bestScale) {
+        bestScale = u.assistMagicScalePct;
+        assistLabel = "属性";
+        preferStatus = false;
+      }
+      if (statusTarget && (u.assistStatusScalePct || 0) > bestScale) {
+        bestScale = u.assistStatusScalePct;
+        assistLabel = "異常";
+        preferStatus = true;
+      }
+      if (bestScale <= 0) continue;
+
+      const triggerPct = Math.min(80, (baseFollowPct * Math.min(75, bestScale)) / 100);
+      const maxHits = 1 + Math.min(2, Math.floor(ally.stats?.assistExtraHits ?? u.assistExtraHits ?? 0));
+      const allyModel = this.state.party.find((c) => c.id === ally.id);
+
+      for (let hitIdx = 0; hitIdx < maxHits; hitIdx++) {
+        const curLiving = targets.filter((t) => t.hp > 0);
+        if (curLiving.length === 0) break;
+        const target =
+          (preferStatus
+            ? curLiving.find((t) => Array.isArray(t.statuses) && t.statuses.length > 0)
+            : null) || curLiving[0];
+        if (!target || Math.random() * 100 >= triggerPct) break;
+
+        const assistSkill = this._resolveAllyAttackSkill(allyModel, {
+          ...baseAttack,
+          power_rate: 0.65
+        });
+        const res = this._calculateDamage(ally, target, assistSkill, null);
+        const dealtDmg = Math.min(target.hp, res.damage);
+        const wasAlive = target.hp > 0;
+        recordDamageDealt(this.state, res.damage, ally.name, "援護追撃", target.name);
+        target.hp = Math.max(0, target.hp - res.damage);
+
+        const affText = this._formatAffinityLogTag(res);
+        const critText = res.isCrit ? "【会心!】" : "";
+        const headText =
+          hitIdx === 0
+            ? `🏹【援護追撃】${ally.name} が ${actor.name} の${assistLabel}攻撃に呼応！`
+            : `🏹【連続援護${hitIdx + 1}】${ally.name} の追撃！`;
+        appendBattleLog(
+          this.state,
+          `${headText} ${affText}${critText}${target.name} に ${res.damage} ダメージ！（残HP:${target.hp}）`,
+          "player"
+        );
+
+        if (assistSkill._isWeaponImbued && target.hp > 0) {
+          const wStatus = WEAPON_ELEMENT_STATUS[assistSkill.element];
+          if (wStatus) {
+            this._tryApplyWeaponElementStatus(ally, target, wStatus);
+          }
+        }
+
+        const lifestealPct = Math.min(35, ally.stats?.lifestealPct || 0);
+        if (dealtDmg > 0 && lifestealPct > 0 && ally.hp > 0 && ally.hp < ally.maxHp) {
+          const capPct = Math.min(40, ally.stats?.lifestealCapPct || 8);
+          const maxDrain = Math.max(1, Math.round((ally.maxHp * capPct) / 100));
+          const rawDrain = Math.max(1, Math.round((dealtDmg * lifestealPct) / 100));
+          const drain = Math.min(ally.maxHp - ally.hp, Math.min(rawDrain, maxDrain));
+          ally.hp += drain;
+        }
+
+        if (wasAlive && target.hp <= 0) {
+          const onKillHealPct = ally.stats?.onKillHealPct || 0;
+          if (onKillHealPct > 0 && ally.hp > 0 && ally.hp < ally.maxHp) {
+            const killHeal = Math.min(
+              ally.maxHp - ally.hp,
+              Math.max(1, Math.round((ally.maxHp * onKillHealPct) / 100))
+            );
+            ally.hp += killHeal;
+          }
+        }
+      }
+    }
+  }
+
+  /**
+   * 単発の反撃（通常・連続・援護）を実行する
+   * @param {object} counterUnit
+   * @param {object} enemyActor
+   * @param {{ isAssist?: boolean, isChain?: boolean }} [options={}]
+   * @returns {boolean} 反撃を実行したか
+   */
+  _performSingleCounter(counterUnit, enemyActor, { isAssist = false, isChain = false } = {}) {
+    if (!counterUnit || !enemyActor || counterUnit.hp <= 0 || enemyActor.hp <= 0) return false;
+    if ((counterUnit.statuses || []).some((s) => s.id === "stun")) return false;
+
+    const counterModel = this.state.party.find((c) => c.id === counterUnit.id);
+    if (counterModel && !isChain) {
+      processActionTags(this.state, counterModel, ["action:counter"], 1);
+      counterUnit.stats = calculateCharacterStats(counterModel);
+    }
+
+    const baseAttack = getSkillById("skill_basic_attack") || {
+      id: "skill_basic_attack",
+      name: "通常攻撃",
+      stat_type: "ATK",
+      element: "none"
+    };
+    const counterPowerBonusPct = counterUnit.stats?.uniqueEffects?.counterPowerBonusPct || 0;
+    const baseRate = isChain ? 0.7 : 0.75;
+    const counterSkill = this._resolveAllyAttackSkill(counterModel, {
+      ...baseAttack,
+      power_rate: baseRate * (1 + counterPowerBonusPct / 100)
+    });
+    const counterRes = this._calculateDamage(counterUnit, enemyActor, counterSkill, null);
+    const dealtCounter = Math.min(enemyActor.hp, counterRes.damage);
+    const logLabel = isChain ? "連続反撃" : isAssist ? "援護反撃" : "反撃";
+    recordDamageDealt(this.state, counterRes.damage, counterUnit.name, logLabel, enemyActor.name);
+    enemyActor.hp = Math.max(0, enemyActor.hp - counterRes.damage);
+
+    const counterAff = this._formatAffinityLogTag(counterRes);
+    const headText = isChain
+      ? `⚔️【連続反撃】${counterUnit.name} ${isAssist ? "が続けて踏み込む！" : "の二の太刀！"}`
+      : isAssist
+        ? `🛡️【援護反撃】${counterUnit.name} が味方をかばって反撃！`
+        : `⚔️ ${counterUnit.name} の反撃！`;
+    appendBattleLog(
+      this.state,
+      `${headText} ${counterAff}${counterRes.isCrit ? "【会心!】" : ""}${enemyActor.name} に ${counterRes.damage} ダメージ！（残HP:${enemyActor.hp}）`,
+      "player"
+    );
+
+    if (counterSkill._isWeaponImbued && enemyActor.hp > 0) {
+      const wStatus = WEAPON_ELEMENT_STATUS[counterSkill.element];
+      if (wStatus) {
+        this._tryApplyWeaponElementStatus(counterUnit, enemyActor, wStatus);
+      }
+    }
+
+    const lifestealPct = Math.min(35, counterUnit.stats?.lifestealPct || 0);
+    if (dealtCounter > 0 && lifestealPct > 0 && counterUnit.hp < counterUnit.maxHp) {
+      const counterCapPct = Math.min(
+        25,
+        5 + Math.floor((counterUnit.stats?.lifestealCapBonusPct || 0) * 0.5)
+      );
+      const maxDrain = Math.max(1, Math.round((counterUnit.maxHp * counterCapPct) / 100));
+      const rawDrain = Math.max(1, Math.round((dealtCounter * lifestealPct) / 100));
+      const drain = Math.min(counterUnit.maxHp - counterUnit.hp, Math.min(rawDrain, maxDrain));
+      counterUnit.hp += drain;
+    }
+
+    if (enemyActor.hp <= 0) {
+      const onKillHealPct = counterUnit.stats?.onKillHealPct || 0;
+      if (onKillHealPct > 0 && counterUnit.hp < counterUnit.maxHp) {
+        const killHeal = Math.min(
+          counterUnit.maxHp - counterUnit.hp,
+          Math.max(1, Math.round((counterUnit.maxHp * onKillHealPct) / 100))
+        );
+        counterUnit.hp += killHeal;
+      }
+    }
+    return true;
+  }
+
+  /**
    * 敵の行動を実行する（ボス大技予兆・チャージ技・全体攻撃に対応）
    * @param {object} actor
    * @param {Array} aliveAllies
@@ -3071,6 +3274,7 @@ export class BattleEngine {
             })()
           ];
 
+    const assistCounteredIds = new Set();
     for (const target of targets) {
       if (actor.hp <= 0) break;
       const rawReaction = canEnemyReact ? this._findReaction(target, skill) : null;
@@ -3213,7 +3417,7 @@ export class BattleEngine {
         target.stats = calculateCharacterStats(targetModel);
       }
 
-      // 反撃OP判定（味方・敵双方生存かつ非スタン時、1回反撃）
+      // 反撃OP判定（味方・敵双方生存かつ非スタン時、反撃＋連続反撃）
       const counterRate = Math.min(60, target.stats?.counterPct || 0);
       if (
         target.hp > 0 &&
@@ -3222,59 +3426,53 @@ export class BattleEngine {
         !(target.statuses || []).some((s) => s.id === "stun") &&
         Math.random() * 100 < counterRate
       ) {
-        if (targetModel) {
-          processActionTags(this.state, targetModel, ["action:counter"], 1);
-          target.stats = calculateCharacterStats(targetModel);
-        }
-        const baseAttack = getSkillById("skill_basic_attack") || {
-          id: "skill_basic_attack",
-          name: "通常攻撃",
-          stat_type: "ATK",
-          element: "none"
-        };
-        const counterPowerBonusPct = target.stats?.uniqueEffects?.counterPowerBonusPct || 0;
-        const counterSkill = this._resolveAllyAttackSkill(targetModel, {
-          ...baseAttack,
-          power_rate: 0.75 * (1 + counterPowerBonusPct / 100)
+        const didCounter = this._performSingleCounter(target, actor, {
+          isAssist: false,
+          isChain: false
         });
-        const counterRes = this._calculateDamage(target, actor, counterSkill, null);
-        const dealtCounter = Math.min(actor.hp, counterRes.damage);
-        actor.hp = Math.max(0, actor.hp - counterRes.damage);
-        const counterAff = this._formatAffinityLogTag(counterRes);
-        appendBattleLog(
-          this.state,
-          `⚔️ ${target.name} の反撃！ ${counterAff}${counterRes.isCrit ? "【会心!】" : ""}${actor.name} に ${counterRes.damage} ダメージ！（残HP:${actor.hp}）`,
-          "player"
-        );
-        if (counterSkill._isWeaponImbued && actor.hp > 0) {
-          const wStatus = WEAPON_ELEMENT_STATUS[counterSkill.element];
-          if (wStatus) {
-            this._tryApplyWeaponElementStatus(target, actor, wStatus);
+        if (didCounter && target.hp > 0 && actor.hp > 0) {
+          const chainRate = Math.min(80, target.stats?.chainCounterPct || 0);
+          if (chainRate > 0 && Math.random() * 100 < chainRate) {
+            this._performSingleCounter(target, actor, {
+              isAssist: false,
+              isChain: true
+            });
           }
         }
+        if (actor.hp <= 0) break;
+      }
 
-        const lifestealPct = Math.min(35, target.stats?.lifestealPct || 0);
-        if (dealtCounter > 0 && lifestealPct > 0 && target.hp < target.maxHp) {
-          const counterCapPct = Math.min(
-            25,
-            5 + Math.floor((target.stats?.lifestealCapBonusPct || 0) * 0.5)
-          );
-          const maxDrain = Math.max(1, Math.round((target.maxHp * counterCapPct) / 100));
-          const rawDrain = Math.max(1, Math.round((dealtCounter * lifestealPct) / 100));
-          const drain = Math.min(target.maxHp - target.hp, Math.min(rawDrain, maxDrain));
-          target.hp += drain;
-        }
-        if (actor.hp <= 0) {
-          const onKillHealPct = target.stats?.onKillHealPct || 0;
-          if (onKillHealPct > 0 && target.hp < target.maxHp) {
-            const killHeal = Math.min(
-              target.maxHp - target.hp,
-              Math.max(1, Math.round((target.maxHp * onKillHealPct) / 100))
-            );
-            target.hp += killHeal;
+      // 援護反撃判定（他の味方被弾時に1敵行動あたり各キャラ最大1回）
+      if (actor.hp > 0) {
+        for (const guard of this.allies || []) {
+          if (actor.hp <= 0) break;
+          if (!guard || guard.id === target.id || guard.hp <= 0) continue;
+          if (assistCounteredIds.has(guard.id)) continue;
+          if ((guard.statuses || []).some((s) => s.id === "stun")) continue;
+
+          const assistScale = Math.min(60, guard.stats?.uniqueEffects?.assistCounterScalePct || 0);
+          const guardCounterRate = Math.min(60, guard.stats?.counterPct || 0);
+          if (assistScale <= 0 || guardCounterRate <= 0) continue;
+
+          assistCounteredIds.add(guard.id);
+          const assistTriggerPct = (guardCounterRate * assistScale) / 100;
+          if (Math.random() * 100 < assistTriggerPct) {
+            const didAssistCounter = this._performSingleCounter(guard, actor, {
+              isAssist: true,
+              isChain: false
+            });
+            if (didAssistCounter && guard.hp > 0 && actor.hp > 0) {
+              const gChainRate = Math.min(80, guard.stats?.chainCounterPct || 0);
+              if (gChainRate > 0 && Math.random() * 100 < gChainRate) {
+                this._performSingleCounter(guard, actor, {
+                  isAssist: true,
+                  isChain: true
+                });
+              }
+            }
           }
-          break;
         }
+        if (actor.hp <= 0) break;
       }
     }
 

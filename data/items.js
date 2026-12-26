@@ -99,6 +99,7 @@ export const MODIFIER_LABELS = {
   drop_rate_pct: "ドロップ率",
   rarity_up_pct: "レア度UP",
   follow_up_pct: "追撃発生率",
+  assist_extra_hits: "援護追撃回数",
   on_kill_heal_pct: "討伐時回復",
   reaction_dmg_pct: "連携ダメ強化",
   def_pen_pct: "防御貫通",
@@ -111,6 +112,7 @@ export const MODIFIER_LABELS = {
   hp_regen_pct: "行動時HP再生",
   mp_regen_flat: "行動時MP再生",
   counter_pct: "反撃率",
+  chain_counter_pct: "連続反撃率",
   boss_dmg_pct: "ボス特効",
   heal_power_pct: "回復効果UP",
   exp_gain_pct: "獲得EXP UP",
@@ -128,7 +130,7 @@ export const MODIFIER_LABELS = {
 /**
  * ％ではなく固定値として表記するモディファイアキー集合
  */
-export const FLAT_MODIFIER_KEYS = new Set(["mp_regen_flat"]);
+export const FLAT_MODIFIER_KEYS = new Set(["mp_regen_flat", "assist_extra_hits"]);
 
 /**
  * モディファイア数値を単位付き文字列へ整形する
@@ -137,6 +139,7 @@ export const FLAT_MODIFIER_KEYS = new Set(["mp_regen_flat"]);
  * @returns {string}
  */
 export function formatModifierValue(modKey, value) {
+  if (modKey === "assist_extra_hits") return `+${value}回`;
   return FLAT_MODIFIER_KEYS.has(modKey) ? `+${value}` : `+${value}%`;
 }
 
@@ -189,6 +192,7 @@ export const EXTRA_OP_POOL = [
   { type: "mod", key: "hp_regen_pct", range: [2, 5], weight: 0.8 },
   { type: "mod", key: "mp_regen_flat", range: [1, 3], weight: 0.7 },
   { type: "mod", key: "counter_pct", range: [6, 15], weight: 0.8 },
+  { type: "mod", key: "chain_counter_pct", range: [12, 24], weight: 0.6 },
   { type: "mod", key: "boss_dmg_pct", range: [6, 16], weight: 0.9 },
   { type: "mod", key: "heal_power_pct", range: [6, 16], weight: 0.8 },
   { type: "mod", key: "exp_gain_pct", range: [6, 15], weight: 0.9 },
@@ -2904,6 +2908,38 @@ export const CRESTS = [
       id: "gold_sand_crest_blessing",
       description: "獲得G+20%・レア度UP+24%・防御貫通+10%、全体技『黄金砂塵嵐』付与"
     }
+  },
+  {
+    id: "crest_concert_star",
+    name: "連撃協奏の紋章",
+    slot: "crest",
+    sub_category: "紋章",
+    rarity: "legendary",
+    region_origin: "aeterna",
+    base_price: 740,
+    base_stats: { ATK: 26, MATK: 26, SPD: 22, TEC: 24 },
+    modifiers: { follow_up_pct: [12, 20], assist_extra_hits: 1 },
+    unique_effect: {
+      id: "concert_star_assist",
+      description: "物理・属性攻撃への援護追撃（自身の追撃率×40%）を解放し、援護追撃回数を+1回",
+      uniqueEffects: { assistPhysicalScalePct: 40, assistMagicScalePct: 40 }
+    }
+  },
+  {
+    id: "crest_dual_aegis",
+    name: "双反守護の紋章",
+    slot: "crest",
+    sub_category: "紋章",
+    rarity: "legendary",
+    region_origin: "nornheim",
+    base_price: 740,
+    base_stats: { HP: 130, DEF: 34, MDEF: 28, ATK: 18 },
+    modifiers: { counter_pct: [14, 24], chain_counter_pct: [25, 40] },
+    unique_effect: {
+      id: "dual_aegis_counter",
+      description: "味方被弾時の援護反撃（自身の反撃率×40%）を解放し、連続反撃ビルドを大幅強化",
+      uniqueEffects: { assistCounterScalePct: 40 }
+    }
   }
 ];
 
@@ -3203,6 +3239,22 @@ export const AFFIXES = [
     weight_by_region: { zahar: 1.9, beluga: 1.6, aeterna: 1.7, default: 1.0 },
     flat_stats: { HP: [12, 28] },
     modifiers: { lifesteal_pct: [3, 6], lifesteal_cap_pct: [4, 8] }
+  },
+  {
+    id: "suffix_twin_star",
+    type: "suffix",
+    name: "の連星",
+    weight_by_region: { beluga: 1.6, aeterna: 2.0, default: 1.0 },
+    flat_stats: { SPD: [3, 7] },
+    modifiers: { follow_up_pct: [6, 12], assist_extra_hits: 1 }
+  },
+  {
+    id: "suffix_dual_counter",
+    type: "suffix",
+    name: "の双反",
+    weight_by_region: { gearheim: 1.6, nornheim: 2.0, default: 1.0 },
+    flat_stats: { DEF: [3, 7] },
+    modifiers: { counter_pct: [6, 12], chain_counter_pct: [18, 32] }
   }
 ];
 

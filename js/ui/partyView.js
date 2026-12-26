@@ -62,6 +62,7 @@ const STAT_DESCRIPTIONS = {
 };
 
 const SPECIAL_DERIVED_DEFS = [
+  { prop: "assistExtraHits", modKey: "assist_extra_hits", capText: "上限+2回" },
   { prop: "reactionDmgPct", modKey: "reaction_dmg_pct" },
   { prop: "defPenPct", modKey: "def_pen_pct", cap: 60 },
   { prop: "lifestealPct", modKey: "lifesteal_pct", cap: 35 },
@@ -73,6 +74,7 @@ const SPECIAL_DERIVED_DEFS = [
   { prop: "hpRegenPct", modKey: "hp_regen_pct", cap: 25 },
   { prop: "mpRegenFlat", modKey: "mp_regen_flat" },
   { prop: "counterPct", modKey: "counter_pct", cap: 60 },
+  { prop: "chainCounterPct", modKey: "chain_counter_pct", cap: 80 },
   { prop: "bossDmgPct", modKey: "boss_dmg_pct" },
   { prop: "healPowerPct", modKey: "heal_power_pct" },
   { prop: "expGainPct", modKey: "exp_gain_pct", cap: 100 },
@@ -109,9 +111,9 @@ function renderStatBreakdown(statKey, stats) {
     const specialChips = SPECIAL_DERIVED_DEFS.filter((def) => (d[def.prop] || 0) > 0)
       .map((def) => {
         const val = d[def.prop];
-        const capText = def.cap ? ` / 上限${def.cap}%` : "";
+        const capLabel = def.capText || (def.cap ? `上限${def.cap}%` : "");
         return `<span class="chip">${formatModifierLabelValue(def.modKey, val)}${
-          capText ? `<span class="hint-text">(${capText.slice(3)})</span>` : ""
+          capLabel ? `<span class="hint-text">(${capLabel})</span>` : ""
         }</span>`;
       })
       .join("");
@@ -134,7 +136,7 @@ function renderStatBreakdown(statKey, stats) {
           </div>
           <div class="breakdown-row">
             <span>追撃発生率</span>
-            <strong>${d.followUpPct}%</strong>
+            <strong>${d.followUpPct}% <span class="hint-text">(上限80%)</span></strong>
           </div>
           <div class="breakdown-row">
             <span>状態異常付与ボーナス</span>

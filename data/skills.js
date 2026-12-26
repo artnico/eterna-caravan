@@ -1880,8 +1880,9 @@ export const SKILLS = [
     type: "passive",
     stat_pct_bonus: { DEF: 0.12, MDEF: 0.10 },
     modifiers: { dmg_cut_pct: 8, status_resist_pct: 12 },
+    unique_effects: { assistCounterScalePct: 30 },
     tags: [],
-    description: "パッシブ：DEF+12%、MDEF+10%、被ダメ軽減+8%、状態異常耐性+12%。"
+    description: "パッシブ：DEF+12%、MDEF+10%、被ダメ軽減+8%、状態異常耐性+12%。味方被弾時に援護反撃（反撃率×30%）。"
   },
   {
     id: "skill_pal_judgment_aegis",
@@ -1997,8 +1998,9 @@ export const SKILLS = [
     type: "passive",
     stat_pct_bonus: { TEC: 0.12 },
     modifiers: { crit_rate_pct: 10, follow_up_pct: 10, def_pen_pct: 8 },
+    unique_effects: { assistPhysicalScalePct: 35 },
     tags: [],
-    description: "パッシブ：TEC+12%、会心率+10%、追撃発生率+10%、防御貫通+8%。"
+    description: "パッシブ：TEC+12%、会心率+10%、追撃発生率+10%、防御貫通+8%。味方の物理攻撃に援護追撃（追撃率×35%）。"
   },
   {
     id: "skill_hnt_starfall_arrow",
@@ -2433,8 +2435,9 @@ export const SKILLS = [
     type: "passive",
     stat_pct_bonus: { SPD: 0.12, TEC: 0.12 },
     modifiers: { status_chance_pct: 18, crit_rate_pct: 12, dark_dmg_pct: 18 },
+    unique_effects: { assistStatusScalePct: 40 },
     tags: [],
-    description: "パッシブ：SPD/TEC+12%、異常付与+18%、会心率+12%、闇属性+18%。"
+    description: "パッシブ：SPD/TEC+12%、異常付与+18%、会心率+12%、闇属性+18%。状態異常の敵への攻撃に援護追撃（追撃率×40%）。"
   },
   {
     id: "skill_shb_abyss_execution",
@@ -2473,8 +2476,9 @@ export const SKILLS = [
     type: "passive",
     stat_pct_bonus: { HP: 0.16, DEF: 0.16 },
     modifiers: { dmg_cut_pct: 12, counter_pct: 18, status_resist_pct: 15 },
+    unique_effects: { assistCounterScalePct: 40, chainCounterChancePct: 25 },
     tags: [],
-    description: "パッシブ：HP/DEF+16%、被ダメ軽減+12%、反撃率+18%、異常耐性+15%。"
+    description: "パッシブ：HP/DEF+16%、被ダメ軽減+12%、反撃率+18%、異常耐性+15%。援護反撃（反撃率×40%）＆連続反撃+25%。"
   },
   {
     id: "skill_aeg_orbital_buster",
@@ -2548,8 +2552,9 @@ export const SKILLS = [
     type: "passive",
     stat_pct_bonus: { ATK: 0.12 },
     modifiers: { crit_dmg_pct: 22, follow_up_pct: 12 },
+    unique_effects: { chainCounterChancePct: 30 },
     tags: [],
-    description: "パッシブ：ATK+12%、会心ダメージ+22%、追撃発生率+12%。"
+    description: "パッシブ：ATK+12%、会心ダメージ+22%、追撃発生率+12%。反撃後に30%で連続反撃。"
   },
   {
     id: "skill_kengo_moon_sever",
@@ -2640,8 +2645,9 @@ export const SKILLS = [
     type: "passive",
     stat_pct_bonus: { ATK: 0.10, HP: 0.10 },
     modifiers: { counter_pct: 14, dmg_cut_pct: 6 },
+    unique_effects: { chainCounterChancePct: 30 },
     tags: [],
-    description: "パッシブ：ATK/HP+10%、反撃率+14%、被ダメ軽減+6%。"
+    description: "パッシブ：ATK/HP+10%、反撃率+14%、被ダメ軽減+6%。反撃後に30%で連続反撃。"
   },
   {
     id: "skill_monk_dragon_fist",
@@ -2726,8 +2732,9 @@ export const SKILLS = [
     type: "passive",
     stat_pct_bonus: { TEC: 0.10 },
     modifiers: { reaction_dmg_pct: 18, mp_regen_flat: 3, status_chance_pct: 10 },
+    unique_effects: { assistMagicScalePct: 35 },
     tags: [],
-    description: "パッシブ：TEC+10%、連携ダメ+18%、毎T MP+3、異常付与+10%。"
+    description: "パッシブ：TEC+10%、連携ダメ+18%、毎T MP+3、異常付与+10%。味方の属性攻撃に援護追撃（追撃率×35%）。"
   },
   {
     id: "skill_ele_grand_element",
@@ -2943,8 +2950,9 @@ export const SKILLS = [
     type: "passive",
     stat_pct_bonus: { TEC: 0.14 },
     modifiers: { counter_pct: 22, follow_up_pct: 16 },
+    unique_effects: { chainCounterChancePct: 45 },
     tags: [],
-    description: "パッシブ：TEC+14%、反撃率+22%、追撃発生率+16%。"
+    description: "パッシブ：TEC+14%、反撃率+22%、追撃発生率+16%。反撃後に45%で連続反撃。"
   },
   {
     id: "skill_bst_heaven_sever",
@@ -3328,8 +3336,9 @@ export const SKILLS = [
     type: "passive",
     stat_pct_bonus: { ATK: 0.14, HP: 0.14 },
     modifiers: { hp_regen_pct: 5, counter_pct: 18 },
+    unique_effects: { chainCounterChancePct: 45 },
     tags: [],
-    description: "パッシブ：ATK/HP+14%、毎T HP再生+5%、反撃率+18%。"
+    description: "パッシブ：ATK/HP+14%、毎T HP再生+5%、反撃率+18%。反撃後に45%で連続反撃。"
   },
   {
     id: "skill_fst_ten_thousand_fists",
@@ -3826,9 +3835,9 @@ export const SKILLS = [
     type: "passive",
     stat_pct_bonus: { ATK: 0.15, SPD: 0.15 },
     modifiers: { follow_up_pct: 22, crit_rate_pct: 15 },
-    unique_effects: { critDefPenPct: 18 },
+    unique_effects: { critDefPenPct: 18, assistStatusScalePct: 55, assistExtraHits: 1 },
     tags: [],
-    description: "パッシブ：ATK/SPD+15%、追撃+22%、会心率+15%。会心時の防御貫通+18%。"
+    description: "パッシブ：ATK/SPD+15%、追撃+22%、会心率+15%。会心時の防御貫通+18%、状態異常敵への援護追撃（追撃率×55%・回数+1）。"
   },
   {
     id: "skill_t4_shd_abyss_sentence",
@@ -3923,9 +3932,9 @@ export const SKILLS = [
     type: "passive",
     stat_pct_bonus: { DEF: 0.18, MDEF: 0.18 },
     modifiers: { counter_pct: 25, status_resist_pct: 25 },
-    unique_effects: { counterPowerBonusPct: 45 },
+    unique_effects: { counterPowerBonusPct: 45, assistCounterScalePct: 50, chainCounterChancePct: 45 },
     tags: [],
-    description: "パッシブ：DEF/MDEF+18%、反撃率+25%、異常耐性+25%。反撃ダメージ+45%。"
+    description: "パッシブ：DEF/MDEF+18%、反撃率+25%、異常耐性+25%。反撃ダメ+45%、援護反撃（反撃率×50%）＆連続反撃+45%。"
   },
   {
     id: "skill_t4_dmx_omega_buster",
@@ -4022,9 +4031,9 @@ export const SKILLS = [
     type: "passive",
     stat_pct_bonus: { ATK: 0.15, HP: 0.15 },
     modifiers: { counter_pct: 32, hp_regen_pct: 6 },
-    unique_effects: { counterPowerBonusPct: 60 },
+    unique_effects: { counterPowerBonusPct: 60, chainCounterChancePct: 60 },
     tags: [],
-    description: "パッシブ：ATK/HP+15%、反撃率+32%、HP再生+6%。反撃ダメージ+60%。"
+    description: "パッシブ：ATK/HP+15%、反撃率+32%、HP再生+6%。反撃ダメ+60%、反撃後に60%で連続反撃。"
   },
   {
     id: "skill_t4_god_infinity_rush",
@@ -4117,8 +4126,9 @@ export const SKILLS = [
     type: "passive",
     stat_pct_bonus: { ATK: 0.14, LUK: 0.2 },
     modifiers: { boss_dmg_pct: 20, crit_dmg_pct: 22, follow_up_pct: 20 },
+    unique_effects: { assistPhysicalScalePct: 50, assistExtraHits: 1 },
     tags: [],
-    description: "パッシブ：ATK+14%、LUK+20%、ボス特効+20%、会心ダメ+22%、追撃+20%。"
+    description: "パッシブ：ATK+14%、LUK+20%、ボス特効+20%、会心ダメ+22%、追撃+20%。物理攻撃への援護追撃（追撃率×50%・回数+1）。"
   },
   {
     id: "skill_t4_cor_el_dorado",
@@ -4316,9 +4326,9 @@ export const SKILLS = [
     type: "passive",
     stat_pct_bonus: { MATK: 0.18 },
     modifiers: { fire_dmg_pct: 14, ice_dmg_pct: 14, thunder_dmg_pct: 14, wind_dmg_pct: 14 },
-    unique_effects: { perStatusDmgPct: 16, onStatusMpRecover: 3 },
+    unique_effects: { perStatusDmgPct: 16, onStatusMpRecover: 3, assistMagicScalePct: 50, assistExtraHits: 1 },
     tags: [],
-    description: "パッシブ：MATK+18%、火氷雷風与ダメ+14%。敵の異常1種ごとに与ダメ+16%、異常付与時MP+3。"
+    description: "パッシブ：MATK+18%、火氷雷風与ダメ+14%。異常1種ごとに与ダメ+16%、異常付与時MP+3、属性援護追撃（追撃率×50%・回数+1）。"
   },
   {
     id: "skill_t4_elm_world_alchemy",

@@ -792,8 +792,9 @@ function renderCraftSubTab(state, region) {
               const modKeys = Object.keys(baseDef.modifiers || {})
                 .map((k) => {
                   const val = baseDef.modifiers[k];
+                  const unit = k === "mp_regen_flat" ? "" : k === "assist_extra_hits" ? "回" : "%";
                   return Array.isArray(val)
-                    ? `${formatModifierLabelValue(k, val[0]).replace(/\+\d+%?/, "")} +${val[0]}〜${val[1]}${k === "mp_regen_flat" ? "" : "%"}`
+                    ? `${formatModifierLabelValue(k, val[0]).replace(/\+\d+(%|回)?/, "")} +${val[0]}〜${val[1]}${unit}`
                     : formatModifierLabelValue(k, val);
                 })
                 .join(" / ");
