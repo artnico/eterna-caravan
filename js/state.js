@@ -30,26 +30,36 @@ import {
   TAVERN_UNLOCK_REGION_ID,
   SCOUT_TRAIT_PASSIVES
 } from "../data/companions.js";
+import {
+  getRaceById,
+  getDefaultRaceIdForRegion,
+  getUnlockedRaceSkills,
+  getRaceUltimateSkillId
+} from "../data/races.js";
 
 const NAMED_META_DEFAULTS = {
   hero_allen: {
     isNamed: true,
     originRegionId: "arcadia",
+    raceId: "human",
     innatePassiveId: "innate_allen_caravan_lead"
   },
   ally_lyra: {
     isNamed: true,
     originRegionId: "beluga",
+    raceId: "elf",
     innatePassiveId: "innate_lyra_thunder_insight"
   },
   ally_gald: {
     isNamed: true,
     originRegionId: "gearheim",
+    raceId: "dwarf",
     innatePassiveId: "innate_gald_gentle_prayer"
   },
   ally_celes: {
     isNamed: true,
     originRegionId: "zahar",
+    raceId: "automata",
     innatePassiveId: "innate_celes_clockwork_tune"
   }
 };
@@ -135,7 +145,7 @@ export function createInitialRecords() {
 
 export function createInitialState() {
   return {
-    version: 13,
+    version: 14,
     currentRegionId: "arcadia",
     currentSpotId: "arcadia_highway_1",
     gold: 0,
@@ -192,6 +202,7 @@ export function createInitialState() {
         name: "エテルナ",
         isNamed: true,
         originRegionId: "arcadia",
+        raceId: "human",
         innatePassiveId: "innate_allen_caravan_lead",
         innateAwakened: false,
         presets: [],
@@ -290,7 +301,7 @@ function migrateState(state) {
   const merged = {
     ...base,
     ...state,
-    version: 13,
+    version: 14,
     unreadLootCount: state.unreadLootCount || 0,
     exploreBlessing:
       state.exploreBlessing && state.exploreBlessing.remainingBattles > 0
@@ -444,10 +455,17 @@ function migrateState(state) {
       innatePassiveId = SCOUT_TRAIT_PASSIVES[hash % SCOUT_TRAIT_PASSIVES.length].id;
     }
 
+    const originRegionId = char.originRegionId || namedDefaults?.originRegionId || null;
+    const raceId =
+      char.raceId && getRaceById(char.raceId)
+        ? char.raceId
+        : namedDefaults?.raceId || getDefaultRaceIdForRegion(originRegionId);
+
     const normalized = {
       ...char,
       isNamed,
-      originRegionId: char.originRegionId || namedDefaults?.originRegionId || null,
+      originRegionId,
+      raceId,
       innatePassiveId,
       innateAwakened: Boolean(char.innateAwakened),
       presets: Array.isArray(char.presets) ? char.presets : [],
@@ -994,6 +1012,17 @@ export function getCharacterCombatSkillEntries(character) {
     });
   }
 
+  const raceUltId = getRaceUltimateSkillId(character);
+  if (raceUltId && !seen.has(raceUltId)) {
+    seen.add(raceUltId);
+    entries.push({
+      skillId: raceUltId,
+      source: "race",
+      level: 1,
+      growthScale: 0
+    });
+  }
+
   return entries;
 }
 
@@ -1238,6 +1267,34 @@ export function calculateCharacterStats(character) {
     }
   }
 
+  // 種族スキル（Lv.5 / Lv.25 / Lv.50 解放パッシブ）
+  const raceDef = getRaceById(character.raceId);
+  const unlockedRaceSkills = getUnlockedRaceSkills(character);
+  for (const rSkill of unlockedRaceSkills) {
+    if (rSkill.grant_skill_id) continue;
+    for (const [statKey, pct] of Object.entries(rSkill.stat_pct_bonus || {})) {
+      if (pctBonus[statKey] !== undefined) {
+        pctBonus[statKey] += pct;
+        passivePctMap[statKey] += Math.round(pct * 1000) / 10;
+      }
+    }
+    for (const [mKey, mVal] of Object.entries(rSkill.modifiers || {})) {
+      if (mods[mKey] !== undefined) {
+        mods[mKey] += Number(mVal) || 0;
+      }
+    }
+    for (const [uKey, uVal] of Object.entries(rSkill.unique_effects || {})) {
+      if (uKey === "gutsOnce") {
+        uniqueEffects.gutsOnce = Math.max(uniqueEffects.gutsOnce || 0, Math.floor(Number(uVal) || 0));
+      } else if (uKey === "healCleanseCount" || uKey === "assistExtraHits") {
+        uniqueEffects[uKey] = (uniqueEffects[uKey] || 0) + Math.floor(Number(uVal) || 0);
+      } else {
+        uniqueEffects[uKey] =
+          Math.round(((uniqueEffects[uKey] || 0) + (Number(uVal) || 0)) * 10) / 10;
+      }
+    }
+  }
+
   // ジョブMASTER永続ボーナス＆BPステータス/トレハン系
   const masteredJobs = getCharacterMasteredJobs(character);
   for (const mJob of masteredJobs) {
@@ -1430,6 +1487,8 @@ export function calculateCharacterStats(character) {
   };
   finalStats.breakdown = breakdown;
   finalStats.innatePassive = innateDef || null;
+  finalStats.race = raceDef || null;
+  finalStats.unlockedRaceSkills = unlockedRaceSkills;
   finalStats.uniqueEffects = uniqueEffects;
 
   return finalStats;

@@ -18,6 +18,7 @@ import {
 } from "../../data/masteries.js";
 import { getSkillById, REACTIONS, SKILL_GROWTH_CONFIG } from "../../data/skills.js";
 import { resolveInnatePassive } from "../../data/companions.js";
+import { getRaceById, getRaceUltimateSkillId } from "../../data/races.js";
 import {
   getAllMembers,
   getCharacterJobSkillLoadout,
@@ -321,9 +322,36 @@ export function renderJobView(container, state, handlers = {}) {
     `
     : "";
 
+  const raceDef = getRaceById(selectedChar.raceId);
+  const raceUltId = getRaceUltimateSkillId(selectedChar);
+  const raceUltSkill = raceUltId ? getSkillById(raceUltId) : null;
+  const raceUltEntry = (raceDef?.skills || []).find((s) => Boolean(s.grant_skill_id));
+  const raceSkillHtml = raceDef && raceUltEntry
+    ? raceUltSkill
+      ? `
+      <h3 class="sub-heading">🧬 種族奥義（常時使用可・成長不可）</h3>
+      <div class="skills-list">
+        <div class="skill-row">
+          <div class="skill-row-top">
+            <strong>${raceUltSkill.name}</strong>
+            <span class="collapsible-header-meta">
+              <span class="badge badge-race">${raceDef.icon} ${raceDef.name}</span>
+              <span class="badge badge-subtle">CD:${raceUltSkill.cooldown_turns || 3}T</span>
+              <span class="badge badge-subtle">MP:${raceUltSkill.mp_cost}</span>
+            </span>
+          </div>
+          ${buildSkillGrowthDetailsHtml(raceUltSkill, 0)}
+        </div>
+      </div>
+    `
+      : `
+      <div class="hint-text" style="margin:6px 0 2px;">🧬 種族奥義【${raceDef.icon} ${raceDef.name}：${raceUltEntry.name}】は Lv.${raceUltEntry.unlockLevel} で解放されます。</div>
+    `
+    : "";
+
   const uniqueSkillHtml =
-    equippedUniqueIds.length > 0 || innateSkillHtml
-      ? `${innateSkillHtml}${
+    equippedUniqueIds.length > 0 || innateSkillHtml || raceSkillHtml
+      ? `${innateSkillHtml}${raceSkillHtml}${
           equippedUniqueIds.length > 0
             ? `
         <h3 class="sub-heading">装備固有スキル（一点物・成長不可）</h3>

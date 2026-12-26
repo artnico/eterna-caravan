@@ -4,6 +4,7 @@
  */
 
 import { getJobById } from "../../data/jobs.js";
+import { getRaceById } from "../../data/races.js";
 import {
   EQUIP_SLOTS,
   RARITY_META,
@@ -636,9 +637,37 @@ export function renderPartyView(container, state, handlers = {}) {
       `;
     }
   }
+  const raceDef = getRaceById(selectedChar.raceId);
+  const raceBadgeHtml = raceDef
+    ? `<span class="badge badge-race">${raceDef.icon} ${raceDef.name}</span>`
+    : "";
+  const raceSkillsHtml = raceDef
+    ? `
+      <div class="race-skills-card">
+        <div class="section-header-row" style="margin-bottom:4px;">
+          <strong style="font-size:11.5px;">🧬 種族【${raceDef.icon} ${raceDef.name}】の段階特性</strong>
+          <span class="hint-text" style="margin:0;">Lv.5 / 25 / 50 / 75 解放</span>
+        </div>
+        <div class="race-skills-list">
+          ${(raceDef.skills || [])
+            .map((rs) => {
+              const unlocked = (selectedChar.level || 1) >= rs.unlockLevel;
+              const isUlt = Boolean(rs.grant_skill_id);
+              return `
+                <div class="race-skill-row ${unlocked ? "" : "locked"}">
+                  <span class="race-skill-lv">${unlocked ? "✓" : "🔒"} Lv.${rs.unlockLevel}</span>
+                  <span class="race-skill-body"><strong>${rs.name}${isUlt ? "（奥義）" : ""}</strong>：${rs.description}</span>
+                </div>
+              `;
+            })
+            .join("")}
+        </div>
+      </div>
+    `
+    : "";
   const innateHtml = stats.innatePassive
-    ? `<div class="innate-passive-banner">✦ ${awakenedTag}${passiveLabel}【${stats.innatePassive.name}】：${stats.innatePassive.description}</div>${episodeBannerHtml}${originLabel}`
-    : `${episodeBannerHtml}${originLabel}`;
+    ? `<div class="innate-passive-banner">✦ ${awakenedTag}${passiveLabel}【${stats.innatePassive.name}】：${stats.innatePassive.description}</div>${raceSkillsHtml}${episodeBannerHtml}${originLabel}`
+    : `${raceSkillsHtml}${episodeBannerHtml}${originLabel}`;
 
   let formationActionHtml = "";
   if (isOnExpedition) {
@@ -715,6 +744,7 @@ export function renderPartyView(container, state, handlers = {}) {
               <span class="party-char-lv">Lv.${selectedChar.level}</span>
             </div>
             <div class="party-char-job-line">
+              ${raceBadgeHtml}
               <span class="party-char-job">${job ? job.name : "冒険者"}</span>
               <span class="badge badge-job-lv">JLv.${currentJobLv}</span>
             </div>

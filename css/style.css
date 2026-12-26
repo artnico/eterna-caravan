@@ -2555,6 +2555,53 @@ body {
   color: #e2bfff;
 }
 
+.badge-race {
+  border-color: rgba(102, 217, 179, 0.6);
+  background-color: rgba(56, 189, 148, 0.16);
+  color: #a6f5dc;
+}
+
+.race-skills-card {
+  margin-top: 6px;
+  padding: 6px 8px;
+  border-radius: 8px;
+  border: 1px solid rgba(102, 217, 179, 0.32);
+  background-color: rgba(56, 189, 148, 0.08);
+}
+
+.race-skills-list {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.race-skill-row {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+  font-size: 11px;
+  line-height: 1.35;
+}
+
+.race-skill-row.locked {
+  opacity: 0.55;
+}
+
+.race-skill-lv {
+  flex: 0 0 auto;
+  font-weight: 700;
+  color: #a6f5dc;
+  min-width: 50px;
+}
+
+.race-skill-row.locked .race-skill-lv {
+  color: var(--text-muted, #9aa4b2);
+}
+
+.race-skill-body {
+  flex: 1 1 auto;
+}
+
 .alchemy-mode-tabs {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));

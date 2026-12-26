@@ -12,6 +12,7 @@ import {
 import { getBabelFloorScaling } from "../../data/babel.js";
 import { getEnemyById } from "../../data/enemies.js";
 import { getJobById } from "../../data/jobs.js";
+import { getRaceById } from "../../data/races.js";
 import {
   AFFIXES,
   RARITY_META,
@@ -2431,8 +2432,8 @@ export class BattleEngine {
       return Math.floor(Number(skill.cooldown_turns));
     }
     const meta = actor?.skillMetaMap?.[skill.id];
-    if (meta?.source === "unique" || meta?.source === "innate") {
-      return 2;
+    if (meta?.source === "unique" || meta?.source === "innate" || meta?.source === "race") {
+      return skill.cooldown_turns || 2;
     }
     return 0;
   }
@@ -4135,6 +4136,16 @@ export class BattleEngine {
         `★ ${char.name} は Lv.${char.level} に上がった！（${job ? job.name : "冒険者"}成長）`,
         "levelup"
       );
+      const raceDef = getRaceById(char.raceId);
+      for (const rSkill of raceDef?.skills || []) {
+        if (rSkill.unlockLevel === char.level) {
+          appendBattleLog(
+            this.state,
+            `🧬【種族スキル解放！】${char.name}（${raceDef.name}）は【${rSkill.name}】を習得した！（Lv.${char.level}）`,
+            "special"
+          );
+        }
+      }
     }
 
     grantJobExp(this.state, char, finalExp);

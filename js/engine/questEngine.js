@@ -213,6 +213,7 @@ function createCompanionMember(compDef, targetLevel) {
     name: compDef.name,
     isNamed: true,
     originRegionId: compDef.originRegionId || null,
+    raceId: compDef.raceId || null,
     innatePassiveId: compDef.innatePassiveId || null,
     row: compDef.row || "back",
     jobId: compDef.jobId,

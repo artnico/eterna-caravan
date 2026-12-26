@@ -18,6 +18,7 @@ import {
   getNextBabelMilestone
 } from "../../data/babel.js";
 import { getJobById } from "../../data/jobs.js";
+import { RACES, getRaceById, pickRandomRace } from "../../data/races.js";
 import { getMasteryById } from "../../data/masteries.js";
 import {
   PARTY_LIMITS,
@@ -106,6 +107,7 @@ const mapExpandedState = new Map();
 // 酒場・遠征フォーム状態
 let scoutNameDraft = "";
 let scoutJobDraft = "warrior";
+let scoutRaceDraft = "random";
 let scoutTraitDraft = "random";
 let expRegionDraft = null;
 let expSpotDraft = null;
@@ -1545,6 +1547,20 @@ export function renderTownView(container, state, handlers = {}) {
       scoutJobDraft = e.target.value;
     });
   }
+  const scoutRaceSel = container.querySelector("#select-scout-race");
+  if (scoutRaceSel) {
+    scoutRaceSel.addEventListener("change", (e) => {
+      scoutRaceDraft = e.target.value;
+      renderTownView(container, state, handlers);
+    });
+  }
+  const randomRaceBtn = container.querySelector("#btn-scout-random-race");
+  if (randomRaceBtn) {
+    randomRaceBtn.addEventListener("click", () => {
+      scoutRaceDraft = pickRandomRace().id;
+      renderTownView(container, state, handlers);
+    });
+  }
   const scoutTraitSel = container.querySelector("#select-scout-trait");
   if (scoutTraitSel) {
     scoutTraitSel.addEventListener("change", (e) => {
@@ -1567,11 +1583,13 @@ export function renderTownView(container, state, handlers = {}) {
           regionId: region.id,
           name: scoutNameDraft,
           jobId: scoutJobDraft,
+          raceId: scoutRaceDraft,
           traitId: scoutTraitDraft
         });
         lastTownFeedback = res?.message || "";
         if (res?.ok) {
           scoutNameDraft = "";
+          scoutRaceDraft = "random";
           scoutTraitDraft = "random";
         }
         renderTownView(container, state, handlers);
@@ -1879,6 +1897,28 @@ function renderTavernSubTab(state, region) {
       return `<option value="${jId}" ${jId === scoutJobDraft ? "selected" : ""}>${j ? j.name : jId}（${j ? j.role : ""}）</option>`;
     })
     .join("");
+  const raceOptions = [
+    `<option value="random" ${scoutRaceDraft === "random" ? "selected" : ""}>🎲 種族おまかせ（全${RACES.length}種ランダム）</option>`,
+    ...RACES.map(
+      (r) =>
+        `<option value="${r.id}" ${r.id === scoutRaceDraft ? "selected" : ""}>${r.icon} ${r.name}（${r.summary}）</option>`
+    )
+  ].join("");
+  const previewRace =
+    scoutRaceDraft && scoutRaceDraft !== "random" ? getRaceById(scoutRaceDraft) : null;
+  const racePreviewHtml = previewRace
+    ? `<div class="race-skills-card" style="margin-top:0;">
+        <div class="hint-text" style="margin:0 0 3px;"><strong>${previewRace.icon} ${previewRace.name}</strong>：${previewRace.summary}</div>
+        <div class="race-skills-list">
+          ${(previewRace.skills || [])
+            .map(
+              (rs) =>
+                `<div class="race-skill-row"><span class="race-skill-lv">Lv.${rs.unlockLevel}</span><span class="race-skill-body"><strong>${rs.name}</strong>：${rs.description}</span></div>`
+            )
+            .join("")}
+        </div>
+      </div>`
+    : `<div class="hint-text" style="margin:0;">※ 勧誘時に全${RACES.length}種族（人間・エルフ・ドワーフ・機人・獣人・竜人・星民）からランダム決定されます。</div>`;
   const traitOptions = [
     `<option value="random" ${scoutTraitDraft === "random" ? "selected" : ""}>🎲 ランダム（おまかせ）</option>`,
     ...SCOUT_TRAIT_PASSIVES.map(
@@ -1922,6 +1962,11 @@ function renderTavernSubTab(state, region) {
           <button type="button" class="btn btn-small" id="btn-scout-random-name">🎲 名前</button>
         </div>
         <select id="select-scout-job" class="strategy-select" style="width:100%;">${jobOptions}</select>
+        <div class="tavern-form-row">
+          <select id="select-scout-race" class="strategy-select" style="flex:1 1 180px;">${raceOptions}</select>
+          <button type="button" class="btn btn-small" id="btn-scout-random-race">🎲 種族</button>
+        </div>
+        ${racePreviewHtml}
         <div class="tavern-form-row">
           <select id="select-scout-trait" class="strategy-select" style="flex:1 1 180px;">${traitOptions}</select>
           <button type="button" class="btn btn-small" id="btn-scout-random-trait">🎲 素質</button>

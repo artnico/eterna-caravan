@@ -4,6 +4,7 @@
 
 import { REGIONS, getRegionById, getSpotById } from "../../data/regions.js";
 import { getJobById } from "../../data/jobs.js";
+import { getRaceById, pickRandomRace } from "../../data/races.js";
 import { AFFIXES, RARITY_META, getMaterialById } from "../../data/items.js";
 import {
   PARTY_LIMITS,
@@ -165,12 +166,17 @@ export function scoutOriginalCompanion(state, options = {}) {
     !options.traitId || options.traitId === "random"
       ? pickRandomScoutTrait()
       : SCOUT_TRAIT_PASSIVES.find((t) => t.id === options.traitId) || pickRandomScoutTrait();
+  const chosenRace =
+    !options.raceId || options.raceId === "random"
+      ? pickRandomRace()
+      : getRaceById(options.raceId) || pickRandomRace();
 
   const newMember = {
     id: `scout_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 6)}`,
     name: charName,
     isNamed: false,
     originRegionId: regionId,
+    raceId: chosenRace.id,
     innatePassiveId: chosenTrait.id,
     row: starter.row || "front",
     jobId,
@@ -207,7 +213,7 @@ export function scoutOriginalCompanion(state, options = {}) {
   }
 
   const placeLabel = placement === "party" ? "一軍パーティ" : "控えメンバー";
-  const msg = `🍻 ${profile.label}の【${job.name}】『${charName}』（Lv.${targetLevel} / 素質：${chosenTrait.name}）を勧誘し、${placeLabel}へ加えた！`;
+  const msg = `🍻 ${profile.label}の【${job.name}】『${charName}』（Lv.${targetLevel} / 種族：${chosenRace.icon}${chosenRace.name} / 素質：${chosenTrait.name}）を勧誘し、${placeLabel}へ加えた！`;
   appendBattleLog(state, msg, "levelup");
   saveState(state);
 
