@@ -661,9 +661,10 @@ export function resetMasterBoosts(state, character) {
  * ジョブの解放可否と各条件の達成状況を返す
  * @param {object} character
  * @param {object} jobDef
+ * @param {object|null} [state]
  * @returns {{ unlocked: boolean, requirements: Array<{ label: string, current: number, target: number, met: boolean }> }}
  */
-export function getJobUnlockStatus(character, jobDef) {
+export function getJobUnlockStatus(character, jobDef, state = getActiveStateRef()) {
   if (!jobDef || !jobDef.unlock_conditions) {
     return { unlocked: true, requirements: [] };
   }
@@ -684,7 +685,7 @@ export function getJobUnlockStatus(character, jobDef) {
   const condMasteries = jobDef.unlock_conditions.masteries || {};
   for (const [reqMasteryId, reqRank] of Object.entries(condMasteries)) {
     const reqMastery = getMasteryById(reqMasteryId);
-    const curRank = character.masteries?.[reqMasteryId]?.rank || 0;
+    const curRank = getMasteryRank(state, character, reqMasteryId);
     requirements.push({
       label: `熟練度【${reqMastery ? reqMastery.name : reqMasteryId}】Rank ${reqRank}`,
       current: curRank,
@@ -713,7 +714,7 @@ export function changeCharacterJob(state, character, newJobId) {
     return { ok: false, message: "すでにそのジョブに就いています。" };
   }
 
-  const status = getJobUnlockStatus(character, newJob);
+  const status = getJobUnlockStatus(character, newJob, state);
   if (!status.unlocked) {
     return { ok: false, message: "転職条件をまだ満たしていません。" };
   }

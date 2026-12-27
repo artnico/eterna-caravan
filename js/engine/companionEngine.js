@@ -943,7 +943,7 @@ export function applyCharacterPreset(state, charId, slotIndex) {
   let jobSkipped = false;
   if (preset.jobId && preset.jobId !== char.jobId) {
     const jobDef = getJobById(preset.jobId);
-    if (jobDef && getJobUnlockStatus(char, jobDef).unlocked) {
+    if (jobDef && getJobUnlockStatus(char, jobDef, state).unlocked) {
       changeCharacterJob(state, char, preset.jobId);
     } else {
       jobSkipped = true;

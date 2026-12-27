@@ -400,7 +400,7 @@ export function renderJobView(container, state, handlers = {}) {
     .join("");
 
   const unlockedJobCount = JOBS.filter(
-    (j) => selectedChar.jobId === j.id || getJobUnlockStatus(selectedChar, j).unlocked
+    (j) => selectedChar.jobId === j.id || getJobUnlockStatus(selectedChar, j, state).unlocked
   ).length;
 
   const filteredJobs = JOBS.filter((j) => String(j.tier) === currentJobTierFilter);
@@ -424,7 +424,7 @@ export function renderJobView(container, state, handlers = {}) {
           .map((jobDef) => {
             const isCurrent = selectedChar.jobId === jobDef.id;
             const jobProg = selectedChar.jobLevels?.[jobDef.id] || { level: 0, exp: 0 };
-            const status = getJobUnlockStatus(selectedChar, jobDef);
+            const status = getJobUnlockStatus(selectedChar, jobDef, state);
 
             const reqHtml =
               status.requirements.length > 0
