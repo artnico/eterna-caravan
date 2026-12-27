@@ -231,7 +231,10 @@ export const ENEMIES = [
     gold: 220,
     equip_drop_rate: 1.0,
     preferred_drops: { slots: ["body", "sub_weapon", "head"], label: "重鎧・盾・兜", weightRatio: 0.6 },
-    unique_drops: [{ item_id: "uniq_bardo_iron_armor", chance: 0.05, min_rarity: "magic" }],
+    unique_drops: [
+      { item_id: "uniq_bardo_iron_armor", chance: 0.05, min_rarity: "magic" },
+      { item_id: "uniq_baldo_magazine", chance: 0.06, min_rarity: "rare" }
+    ],
     material_drops: [{ material_id: "mat_ancient_shard", chance: 1.0 }],
     traits: { thorns_pct: 18, counter_pct: 16 },
     skills: ["skill_enemy_tackle", "skill_enemy_shock_sting"]
@@ -307,7 +310,10 @@ export const ENEMIES = [
     gold: 84,
     equip_drop_rate: 0.22,
     preferred_drops: { weapon_types: ["sword", "dagger"], slots: ["legs"], label: "剣・短剣・靴", weightRatio: 0.6 },
-    unique_drops: [{ item_id: "uniq_pirate_cutlass", chance: 0.008, min_rarity: "magic" }],
+    unique_drops: [
+      { item_id: "uniq_pirate_cutlass", chance: 0.008, min_rarity: "magic" },
+      { item_id: "uniq_pirate_wind_quiver", chance: 0.009, min_rarity: "magic" }
+    ],
     material_drops: [{ material_id: "mat_beluga_pearl", chance: 0.26 }],
     traits: { follow_up_pct: 18, assist_follow_pct: 18 },
     skills: ["skill_enemy_tackle", "skill_enemy_poison_fang"]
@@ -409,7 +415,10 @@ export const ENEMIES = [
     gold: 440,
     equip_drop_rate: 1.0,
     preferred_drops: { weapon_types: ["gun", "sword"], slots: ["body"], label: "魔導銃・剣・軽鎧", weightRatio: 0.6 },
-    unique_drops: [{ item_id: "uniq_admiral_coat", chance: 0.06, min_rarity: "magic" }],
+    unique_drops: [
+      { item_id: "uniq_admiral_coat", chance: 0.06, min_rarity: "magic" },
+      { item_id: "uniq_steam_admiral_gun", chance: 0.06, min_rarity: "rare" }
+    ],
     material_drops: [{ material_id: "mat_precision_gear", chance: 1.0 }],
     traits: { counter_pct: 20, follow_up_pct: 18 },
     skills: ["skill_enemy_tackle", "skill_enemy_fire_breath"]
@@ -582,6 +591,7 @@ export const ENEMIES = [
     gold: 820,
     equip_drop_rate: 1.0,
     preferred_drops: { weapon_types: ["axe", "greatsword"], slots: ["body", "arms"], label: "斧・大剣・重防具", weightRatio: 0.6 },
+    unique_drops: [{ item_id: "uniq_rail_colossus_shield", chance: 0.06, min_rarity: "rare" }],
     material_drops: [{ material_id: "mat_steam_core", chance: 1.0 }],
     traits: { thorns_pct: 24, counter_pct: 18 },
     skills: ["skill_enemy_tackle", "skill_enemy_fire_breath", "skill_enemy_crush_blow"]
@@ -675,7 +685,10 @@ export const ENEMIES = [
     gold: 365,
     equip_drop_rate: 0.24,
     preferred_drops: { slots: ["body", "arms"], label: "重鎧・腕防具", weightRatio: 0.6 },
-    unique_drops: [{ item_id: "uniq_worm_carapace_mail", chance: 0.008, min_rarity: "magic" }],
+    unique_drops: [
+      { item_id: "uniq_worm_carapace_mail", chance: 0.008, min_rarity: "magic" },
+      { item_id: "uniq_desert_mirage_charm", chance: 0.009, min_rarity: "rare" }
+    ],
     material_drops: [{ material_id: "mat_sun_amber", chance: 0.45 }],
     traits: { thorns_pct: 18 },
     skills: ["skill_enemy_crush_blow", "skill_enemy_sand_storm"]
@@ -754,6 +767,7 @@ export const ENEMIES = [
     gold: 1500,
     equip_drop_rate: 1.0,
     preferred_drops: { weapon_types: ["sword", "axe", "spear"], slots: ["body"], label: "剣・斧・槍・鎧", weightRatio: 0.6 },
+    unique_drops: [{ item_id: "uniq_sand_emperor_sword", chance: 0.06, min_rarity: "rare" }],
     material_drops: [{ material_id: "mat_sun_amber", chance: 1.0 }],
     traits: { follow_up_pct: 28, counter_pct: 22 },
     skills: ["skill_enemy_tackle", "skill_enemy_sand_storm", "skill_enemy_flare_burst"]
@@ -773,6 +787,7 @@ export const ENEMIES = [
     gold: 560,
     equip_drop_rate: 0.22,
     preferred_drops: { weapon_types: ["dagger", "bow"], slots: ["legs"], label: "短剣・弓・脚防具", weightRatio: 0.6 },
+    unique_drops: [{ item_id: "uniq_frost_wolf_dagger", chance: 0.009, min_rarity: "rare" }],
     material_drops: [{ material_id: "mat_eternal_ice", chance: 0.40 }],
     traits: { follow_up_pct: 24, assist_follow_pct: 28 },
     skills: ["skill_enemy_tackle", "skill_enemy_ice_shard"]
@@ -808,6 +823,7 @@ export const ENEMIES = [
     gold: 840,
     equip_drop_rate: 0.25,
     preferred_drops: { slots: ["body", "arms", "sub_weapon"], label: "胴・腕・盾", weightRatio: 0.6 },
+    unique_drops: [{ item_id: "uniq_glacier_wyvern_mace", chance: 0.009, min_rarity: "rare" }],
     material_drops: [
       { material_id: "mat_dragon_scale", chance: 0.40 },
       { material_id: "mat_eternal_ice", chance: 0.35 }
@@ -923,6 +939,7 @@ export const ENEMIES = [
     gold: 2600,
     equip_drop_rate: 1.0,
     preferred_drops: { weapon_types: ["gun", "spear"], slots: ["sub_weapon", "arms"], label: "魔導銃・槍・盾・腕", weightRatio: 0.6 },
+    unique_drops: [{ item_id: "uniq_sky_gatekeeper_gun", chance: 0.06, min_rarity: "epic" }],
     material_drops: [
       { material_id: "mat_dragon_scale", chance: 1.0 },
       { material_id: "mat_astral_crystal", chance: 0.8 }
@@ -962,6 +979,7 @@ export const ENEMIES = [
     gold: 1800,
     equip_drop_rate: 0.27,
     preferred_drops: { weapon_types: ["greatsword", "gun"], slots: ["head", "body"], label: "大剣・魔導銃・重防具", weightRatio: 0.6 },
+    unique_drops: [{ item_id: "uniq_void_construct_gun", chance: 0.009, min_rarity: "rare" }],
     material_drops: [{ material_id: "mat_astral_crystal", chance: 0.55 }],
     traits: { thorns_pct: 22 },
     skills: ["skill_enemy_dark_bolt", "skill_enemy_crush_blow", "skill_enemy_thunder_lance"]
@@ -1102,7 +1120,10 @@ export const ENEMIES = [
     gold: 780,
     equip_drop_rate: 1.0,
     preferred_drops: { slots: ["accessory_a", "accessory_b"], weapon_types: ["gun", "wand"], label: "装飾品・魔導銃・ワンド", weightRatio: 0.6 },
-    unique_drops: [{ item_id: "uniq_chronos_pocketwatch", chance: 0.06, min_rarity: "magic" }],
+    unique_drops: [
+      { item_id: "uniq_chronos_pocketwatch", chance: 0.06, min_rarity: "magic" },
+      { item_id: "uniq_chrono_greaves", chance: 0.06, min_rarity: "rare" }
+    ],
     material_drops: [
       { material_id: "mat_precision_gear", chance: 1.0 },
       { material_id: "mat_steam_core", chance: 1.0 }
@@ -1127,6 +1148,7 @@ export const ENEMIES = [
     gold: 1150,
     equip_drop_rate: 1.0,
     preferred_drops: { weapon_types: ["staff", "sword"], slots: ["sub_weapon", "arms"], label: "杖・剣・魔導書・腕", weightRatio: 0.6 },
+    unique_drops: [{ item_id: "uniq_mirage_ifrit_greatsword", chance: 0.06, min_rarity: "rare" }],
     material_drops: [
       { material_id: "mat_desert_spice", chance: 1.0 },
       { material_id: "mat_sun_amber", chance: 1.0 }
@@ -1151,6 +1173,7 @@ export const ENEMIES = [
     gold: 1450,
     equip_drop_rate: 1.0,
     preferred_drops: { weapon_types: ["wand", "staff", "dagger"], slots: ["head"], label: "ワンド・杖・短剣・兜", weightRatio: 0.6 },
+    unique_drops: [{ item_id: "uniq_anubis_offdagger", chance: 0.06, min_rarity: "rare" }],
     material_drops: [{ material_id: "mat_sun_amber", chance: 1.0 }],
     traits: { counter_pct: 22, follow_up_pct: 20 },
     skills: ["skill_enemy_dark_bolt", "skill_enemy_sand_storm"]
@@ -1172,6 +1195,7 @@ export const ENEMIES = [
     gold: 2100,
     equip_drop_rate: 1.0,
     preferred_drops: { weapon_types: ["spear", "sword"], slots: ["body", "legs"], label: "槍・剣・鎧・具足", weightRatio: 0.6 },
+    unique_drops: [{ item_id: "uniq_brunhilde_sword", chance: 0.06, min_rarity: "epic" }],
     material_drops: [
       { material_id: "mat_eternal_ice", chance: 1.0 },
       { material_id: "mat_dragon_scale", chance: 1.0 }
@@ -1196,6 +1220,7 @@ export const ENEMIES = [
     gold: 4200,
     equip_drop_rate: 1.0,
     preferred_drops: { weapon_types: ["greatsword", "axe"], slots: ["body", "accessory_b"], label: "大剣・斧・鎧・装飾品", weightRatio: 0.6 },
+    unique_drops: [{ item_id: "uniq_void_dragon_dagger", chance: 0.06, min_rarity: "epic" }],
     material_drops: [{ material_id: "mat_astral_crystal", chance: 1.0 }],
     traits: { follow_up_pct: 26, counter_pct: 22 },
     skills: ["skill_enemy_dark_bolt", "skill_enemy_shock_sting"]
