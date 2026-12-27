@@ -61,7 +61,7 @@ export function buildEnemyRegionIndex() {
   const map = new Map();
   const ensure = (enemyId) => {
     if (!map.has(enemyId)) {
-      map.set(enemyId, { regionIds: [], spotNames: [] });
+      map.set(enemyId, { regionIds: [], spotNames: [], spots: [] });
     }
     return map.get(enemyId);
   };
@@ -76,6 +76,16 @@ export function buildEnemyRegionIndex() {
         }
         if (spot.name && !entry.spotNames.includes(spot.name)) {
           entry.spotNames.push(spot.name);
+        }
+        if (spot.id && !entry.spots.some((s) => s.spotId === spot.id)) {
+          entry.spots.push({
+            regionId: region.id,
+            regionName: region.name,
+            spotId: spot.id,
+            spotName: spot.name || spot.id,
+            spotType: spot.type || "field",
+            isSecretRealm: Boolean(spot.is_secret_realm)
+          });
         }
       };
 
@@ -96,6 +106,26 @@ export function buildEnemyRegionIndex() {
     }
   }
   return map;
+}
+
+/**
+ * 指定モンスターが出現する解放済みスポットのうち、ワンタップ移動先（フィールド優先）を返す
+ * @param {object} state
+ * @param {string} enemyId
+ * @param {Map<string, object>} [regionIndex]
+ * @returns {{ regionId: string, regionName: string, spotId: string, spotName: string, spotType: string, isSecretRealm: boolean } | null}
+ */
+export function getJumpTargetForEnemy(state, enemyId, regionIndex = buildEnemyRegionIndex()) {
+  if (!enemyId) return null;
+  const entry = regionIndex.get(enemyId);
+  if (!entry?.spots?.length) return null;
+  const unlockedRegions = new Set(state?.unlockedRegions || ["arcadia"]);
+  const unlockedSpots = new Set(state?.unlockedSpots || []);
+  const avail = entry.spots.filter(
+    (s) => unlockedRegions.has(s.regionId) && unlockedSpots.has(s.spotId)
+  );
+  if (avail.length === 0) return null;
+  return avail.find((s) => s.spotType === "field") || avail[0];
 }
 
 /**

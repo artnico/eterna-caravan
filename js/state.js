@@ -160,7 +160,9 @@ export function createInitialRecords() {
     totalOvertuneBreaks: 0,
     maxEnhanceReached: 0,
     totalCrafts: 0,
-    totalExpeditionsClaimed: 0
+    totalCrestAlchemies: 0,
+    totalExpeditionsClaimed: 0,
+    recentDrops: []
   };
 }
 
@@ -592,6 +594,8 @@ function migrateState(state) {
       : [],
     discoveredChains: { ...(rawRec.discoveredChains || {}) },
     discoveredStrays: Array.isArray(rawRec.discoveredStrays) ? [...rawRec.discoveredStrays] : [],
+    recentDrops: Array.isArray(rawRec.recentDrops) ? rawRec.recentDrops.slice(0, 25) : [],
+    totalCrestAlchemies: Math.max(0, Math.floor(Number(rawRec.totalCrestAlchemies) || 0)),
     maxSingleDamage: {
       ...baseRec.maxSingleDamage,
       ...(rawRec.maxSingleDamage || {})
@@ -2050,4 +2054,34 @@ export function getBabelTowerState(state) {
     claimedMilestones: Array.isArray(raw.claimedMilestones) ? [...raw.claimedMilestones] : [],
     totalFloorsCleared: Math.max(0, Math.floor(Number(raw.totalFloorsCleared) || 0))
   };
+}
+
+/**
+ * 直近レアドロップ履歴へ1件追加する（最新25件を先頭保持）
+ * @param {object} state
+ * @param {{ name: string, rarity?: string, slot?: string, isUnique?: boolean, isAlchemized?: boolean, isCrest?: boolean, sourceName?: string, spotName?: string }} entry
+ */
+export function recordRecentDrop(state, entry) {
+  if (!state || !entry?.name) return;
+  if (!state.records) state.records = createInitialRecords();
+  if (!Array.isArray(state.records.recentDrops)) {
+    state.records.recentDrops = [];
+  }
+  const now = new Date();
+  const hh = String(now.getHours()).padStart(2, "0");
+  const mm = String(now.getMinutes()).padStart(2, "0");
+  state.records.recentDrops.unshift({
+    name: entry.name,
+    rarity: entry.rarity || "rare",
+    slot: entry.slot || "",
+    isUnique: Boolean(entry.isUnique),
+    isAlchemized: Boolean(entry.isAlchemized),
+    isCrest: Boolean(entry.isCrest),
+    sourceName: entry.sourceName || "",
+    spotName: entry.spotName || "",
+    time: `${hh}:${mm}`
+  });
+  if (state.records.recentDrops.length > 25) {
+    state.records.recentDrops.length = 25;
+  }
 }

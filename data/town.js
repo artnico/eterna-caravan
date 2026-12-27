@@ -1154,6 +1154,42 @@ export const CREST_FUSION_RECIPES = [
       { materialId: "mat_dragon_scale", count: 16 },
       { materialId: "mat_astral_crystal", count: 16 }
     ]
+  },
+  {
+    id: "fusion_crescendo",
+    name: "連撃漸増の紋章",
+    description: "手数を重ねるほど与ダメが跳ね上がる（最大5段+40%）ギミック紋章（錬成OP2枠確定）。",
+    requiredCrestIds: ["crest_gear_core", "crest_beluga_storm"],
+    outputCrestId: "crest_fusion_crescendo",
+    goldCost: 2800,
+    materials: [
+      { materialId: "mat_precision_gear", count: 14 },
+      { materialId: "mat_astral_crystal", count: 10 }
+    ]
+  },
+  {
+    id: "fusion_resonance_bell",
+    name: "共鳴鐘楼の紋章",
+    description: "味方の連携起爆時に全員のHP10%＆MP+4回復を響かせるギミック紋章（錬成OP2枠確定）。",
+    requiredCrestIds: ["crest_aqua_drop", "crest_green_wind"],
+    outputCrestId: "crest_fusion_resonance_bell",
+    goldCost: 2400,
+    materials: [
+      { materialId: "mat_beluga_pearl", count: 12 },
+      { materialId: "mat_eternal_ice", count: 12 }
+    ]
+  },
+  {
+    id: "fusion_chrono_hourglass",
+    name: "逆転砂時計の紋章",
+    description: "会心CT短縮＆危機時の全浄化自動障壁を備えた逆転ギミック紋章（錬成OP2枠確定）。",
+    requiredCrestIds: ["crest_void_star", "crest_ancient_knight"],
+    outputCrestId: "crest_fusion_chrono_hourglass",
+    goldCost: 3400,
+    materials: [
+      { materialId: "mat_steam_core", count: 14 },
+      { materialId: "mat_astral_crystal", count: 14 }
+    ]
   }
 ];
 

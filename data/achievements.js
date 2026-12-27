@@ -436,6 +436,98 @@ export const ACHIEVEMENTS = [
     condition: { type: "total_crafts", target: 10 },
     rewards: { gold: 2500, shardCount: 2 },
     bonus: { goldGainPct: 2, masteryExpBonusPct: 3 }
+  },
+
+  // === ✨ 新要素・やりこみ拡張（9件：計50種） ===
+  {
+    id: "ach_unique_70",
+    category: "treasure",
+    name: "固有装備蒐集・達人",
+    description: "固有レアドロップ装備を70種発見する。",
+    awardTitle: "秘宝の賢者",
+    condition: { type: "unique_drops", target: 70 },
+    rewards: { gold: 30000, protectStone: 2 },
+    bonus: { dropRatePct: 2, rarityUpPct: 4 }
+  },
+  {
+    id: "ach_unique_100",
+    category: "treasure",
+    name: "万象蒐集の覇者",
+    description: "固有レアドロップ装備を100種発見する。",
+    awardTitle: "エテルナ大蒐集王",
+    condition: { type: "unique_drops", target: 100 },
+    rewards: { gold: 80000, protectStone: 4 },
+    bonus: { dropRatePct: 3, rarityUpPct: 6 }
+  },
+  {
+    id: "ach_escort_10",
+    category: "battle",
+    name: "親衛隊の撃破者",
+    description: "ボス専用お供（親衛・従者）を累計10体撃破する。",
+    awardTitle: "護衛破りの豪傑",
+    condition: { type: "escort_kills", target: 10 },
+    rewards: { gold: 4500, shardCount: 2 },
+    bonus: { goldGainPct: 2, expPct: 2 }
+  },
+  {
+    id: "ach_escort_30",
+    category: "battle",
+    name: "王座の掃除人",
+    description: "ボス専用お供（親衛・従者）を累計30体撃破する。",
+    awardTitle: "親衛殺しの勇者",
+    condition: { type: "escort_kills", target: 30 },
+    rewards: { gold: 12000, protectStone: 1 },
+    bonus: { dropRatePct: 2, jobExpPct: 3 }
+  },
+  {
+    id: "ach_alchemy_5",
+    category: "treasure",
+    name: "紋章練成の入門者",
+    description: "魔導クレスト練成炉（ガチャ／確定融合）を累計5回実行する。",
+    awardTitle: "錬金紋章士",
+    condition: { type: "total_crest_alchemies", target: 5 },
+    rewards: { gold: 4000, shardCount: 2 },
+    bonus: { goldGainPct: 2 }
+  },
+  {
+    id: "ach_alchemy_25",
+    category: "treasure",
+    name: "至高の紋章錬金師",
+    description: "魔導クレスト練成炉（ガチャ／確定融合）を累計25回実行する。",
+    awardTitle: "大紋章錬成師",
+    condition: { type: "total_crest_alchemies", target: 25 },
+    rewards: { gold: 20000, protectStone: 2 },
+    bonus: { rarityUpPct: 4, masteryExpBonusPct: 3 }
+  },
+  {
+    id: "ach_mastery_unlock_40",
+    category: "growth",
+    name: "百芸の探求者",
+    description: "全60種の熟練度のうち40種以上を解放する。",
+    awardTitle: "万芸の探求者",
+    condition: { type: "unlocked_masteries", target: 40 },
+    rewards: { gold: 8000, shardCount: 2 },
+    bonus: { masteryExpBonusPct: 4 }
+  },
+  {
+    id: "ach_mastery_unlock_60",
+    category: "growth",
+    name: "全熟練度制覇",
+    description: "全60種の熟練度すべてを解放する。",
+    awardTitle: "全能の武芸者",
+    condition: { type: "unlocked_masteries", target: 60 },
+    rewards: { gold: 35000, protectStone: 3 },
+    bonus: { masteryExpBonusPct: 6, jobExpPct: 4 }
+  },
+  {
+    id: "ach_shared_mastery_80",
+    category: "adventure",
+    name: "旅団の叡智",
+    description: "キャラバン共有熟練度の合計Rankを80に到達させる。",
+    awardTitle: "博識なる旅団長",
+    condition: { type: "shared_mastery_rank_sum", target: 80 },
+    rewards: { gold: 15000, protectStone: 1 },
+    bonus: { expPct: 3, dropRatePct: 2 }
   }
 ];
 

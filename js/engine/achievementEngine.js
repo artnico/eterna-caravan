@@ -3,6 +3,8 @@
  */
 
 import { ACHIEVEMENTS, getAchievementById } from "../../data/achievements.js";
+import { ENEMIES } from "../../data/enemies.js";
+import { MASTERIES } from "../../data/masteries.js";
 import { RELICS } from "../../data/relics.js";
 import { AFFIXES } from "../../data/items.js";
 import { SKILL_GROWTH_CONFIG } from "../../data/skills.js";
@@ -113,6 +115,30 @@ export function getAchievementProgress(state, def) {
       break;
     case "babel_best_floor":
       current = getBabelTowerState(state).bestFloor;
+      break;
+    case "escort_kills":
+      current = ENEMIES.filter((e) => e.is_boss_escort).reduce(
+        (sum, e) => sum + (Number(rec.enemyKills?.[e.id]) || 0),
+        0
+      );
+      break;
+    case "total_crest_alchemies":
+      current = rec.totalCrestAlchemies || 0;
+      break;
+    case "unlocked_masteries": {
+      const members = getAllMembers(state);
+      current = MASTERIES.filter((m) =>
+        m.shared
+          ? (state?.sharedMasteries?.[m.id]?.rank || 0) >= 1
+          : members.some((c) => (c.masteries?.[m.id]?.rank || 0) >= 1)
+      ).length;
+      break;
+    }
+    case "shared_mastery_rank_sum":
+      current = Object.values(state?.sharedMasteries || {}).reduce(
+        (sum, m) => sum + (Number(m?.rank) || 0),
+        0
+      );
       break;
     default:
       current = 0;

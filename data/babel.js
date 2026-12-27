@@ -116,8 +116,11 @@ export const BABEL_MILESTONES = [
 export const BABEL_TOWER_DROPS = [
   { minFloor: 10, itemId: "uniq_babel_spire_sword", chance: 0.04, minRarity: "epic" },
   { minFloor: 20, itemId: "uniq_babel_star_robe", chance: 0.035, minRarity: "epic" },
+  { minFloor: 25, itemId: "crest_fusion_resonance_bell", chance: 0.025, minRarity: "legendary" },
   { minFloor: 30, itemId: "uniq_babel_infinity_orb", chance: 0.03, minRarity: "legendary" },
-  { minFloor: 50, itemId: "uniq_babel_zenith_crest", chance: 0.025, minRarity: "legendary" }
+  { minFloor: 40, itemId: "crest_fusion_crescendo", chance: 0.025, minRarity: "legendary" },
+  { minFloor: 50, itemId: "uniq_babel_zenith_crest", chance: 0.025, minRarity: "legendary" },
+  { minFloor: 60, itemId: "crest_fusion_chrono_hourglass", chance: 0.025, minRarity: "legendary" }
 ];
 
 /**

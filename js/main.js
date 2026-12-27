@@ -878,6 +878,14 @@ function refreshEncyclopediaModal() {
       const res = setEquippedTitle(state, achId);
       updateTopBar();
       return res;
+    },
+    onJumpToSpot: (regionId, spotId, spotType) => {
+      closeEncyclopedia();
+      if (spotType === "field") {
+        mapHandlers.onMoveSpot(regionId, spotId);
+      } else {
+        mapHandlers.onEnterDungeon(regionId, spotId);
+      }
     }
   });
 }

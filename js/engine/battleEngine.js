@@ -2039,6 +2039,9 @@ export class BattleEngine {
       lockOnTargetId: null,
       lockOnStacks: 0,
       bloodBladeCharge: 0,
+      actionCount: 0,
+      crescendoStacks: 0,
+      hourglassBarrierUsed: false,
       skillCooldowns: {},
       skills,
       skillMetaMap
@@ -2347,6 +2350,21 @@ export class BattleEngine {
           actor.mp = Math.min(actor.maxMp, actor.mp + mpRec);
         }
       }
+    } else if (
+      target.side === "ally" &&
+      target.hp > 0 &&
+      actor.hp > 0 &&
+      (target.stats?.uniqueEffects?.statusResistCounter || 0) > 0 &&
+      !(target.statuses || []).some((s) => s.id === "stun")
+    ) {
+      // ギミック紋章『鏡面呪返し』：敵の状態異常を弾いた時に即時反撃＆CT+15加速
+      target.ct = Math.min(95, (target.ct || 0) + 15);
+      appendBattleLog(
+        this.state,
+        `🪞【鏡面呪返し】${target.name} は異常を弾き返し、CT+15加速して反撃！`,
+        "special"
+      );
+      this._performSingleCounter(target, actor, { isAssist: false, isChain: false });
     }
   }
 
@@ -2426,10 +2444,32 @@ export class BattleEngine {
   _formatAffinityLogTag(result) {
     if (!result) return "";
     let tag = "";
+    if (result.isPrismAdapted) tag += "🔮【弱点変換】";
     if (result.isResonance) tag += "【共鳴】";
     if (result.affinity === "weak") tag += "【弱点!】";
     else if (result.affinity === "resist") tag += "【耐性】";
     return tag;
+  }
+
+  /**
+   * ギミック紋章『連撃漸増』：スタックを加算する
+   * @param {object} unit
+   */
+  _incrementCrescendo(unit) {
+    if (!unit || unit.side !== "ally" || unit.hp <= 0) return;
+    const per = unit.stats?.uniqueEffects?.crescendoDmgPct || 0;
+    const maxStacks = unit.stats?.uniqueEffects?.crescendoMaxStacks || 5;
+    if (per <= 0 || maxStacks <= 0) return;
+    const prev = unit.crescendoStacks || 0;
+    if (prev >= maxStacks) return;
+    unit.crescendoStacks = Math.min(maxStacks, prev + 1);
+    if (unit.crescendoStacks === maxStacks) {
+      appendBattleLog(
+        this.state,
+        `🎵【漸増MAX】${unit.name} の連撃漸増が最大（与ダメ+${maxStacks * per}%）に到達！`,
+        "special"
+      );
+    }
   }
 
   /**
@@ -2494,6 +2534,26 @@ export class BattleEngine {
       const cd = this._getSkillCooldownTurns(actor, usedSkill);
       if (cd > 0) {
         actor.skillCooldowns[usedSkill.id] = cd;
+      }
+    }
+    // ギミック紋章『星壁パルス結界』：指定行動数ごとに味方全員へ吸収障壁を展開
+    actor.actionCount = (actor.actionCount || 0) + 1;
+    const pulseEvery = Math.floor(actor.stats?.uniqueEffects?.pulseShieldEvery || 0);
+    const pulsePct = actor.stats?.uniqueEffects?.pulseShieldPct || 0;
+    if (pulseEvery > 0 && pulsePct > 0 && actor.actionCount % pulseEvery === 0 && actor.hp > 0) {
+      let shielded = 0;
+      for (const a of this.allies || []) {
+        if (a.hp > 0) {
+          this._grantAllyShield(a, Math.round(a.maxHp * (pulsePct / 100)));
+          shielded += 1;
+        }
+      }
+      if (shielded > 0) {
+        appendBattleLog(
+          this.state,
+          `💠【星壁パルス】${actor.name} の紋章が共鳴し、味方全員へ吸収障壁を展開した！`,
+          "special"
+        );
       }
     }
   }
@@ -2644,12 +2704,28 @@ export class BattleEngine {
       return;
     }
 
-    const effectiveSkill = this._resolveAllyAttackSkill(charModel, skill);
+    let effectiveSkill = this._resolveAllyAttackSkill(charModel, skill);
 
     const targets =
       effectiveSkill.target === "all"
         ? aliveEnemies.filter((e) => e.hp > 0)
         : [this._pickAllyTarget(aliveEnemies, effectiveSkill, Boolean(forcedSkill))];
+
+    // ギミック紋章『万華鏡プリズム』：無属性攻撃を敵の弱点属性へ自動変換
+    if (
+      (actor.stats?.uniqueEffects?.weaknessAdapt || 0) > 0 &&
+      (!skill.element || skill.element === "none") &&
+      targets[0]?.weaknesses?.length > 0
+    ) {
+      const weakEl = targets[0].weaknesses[0];
+      effectiveSkill = {
+        ...effectiveSkill,
+        element: weakEl,
+        tags: Array.from(new Set([...(effectiveSkill.tags || []), `element:${weakEl}`])),
+        _isPrismAdapted: true,
+        _isNonElementalMastery: false
+      };
+    }
 
     const mpGain = (skill.mp_recover || 0) + 1;
     actor.mp = Math.min(actor.maxMp, actor.mp + mpGain);
@@ -2684,6 +2760,7 @@ export class BattleEngine {
     let killedCount = 0;
     let triggeredCrit = false;
     let triggeredReaction = false;
+    let triggeredBellHeal = false;
     let triggeredStarPursuit = false;
     const hitCount = Math.max(1, Number(effectiveSkill.hits) || 1);
     const attackedTargets = [];
@@ -2768,9 +2845,10 @@ export class BattleEngine {
         );
       }
 
-      // 機人Lv.75『解析ロックオン』：蓄積更新
+      // 機人Lv.75『解析ロックオン』＆ギミック紋章『連撃漸増』：蓄積更新
       if (targetTotalDmg > 0) {
         this._updateAutomataLockOn(actor, target);
+        this._incrementCrescendo(actor);
         attackedTargets.push({ target, dealt: targetTotalDmg });
       }
 
@@ -2783,6 +2861,27 @@ export class BattleEngine {
         recordStatIncrement(this.state, "totalReactions", 1);
         if (charModel) {
           processActionTags(this.state, charModel, ["action:reaction"], 1);
+        }
+        // ギミック紋章『共鳴鐘楼』：連携起爆時に味方全体のHP・MP回復（1行動1回）
+        if (!triggeredBellHeal) {
+          const bellHolder = (this.allies || []).find(
+            (a) => a.hp > 0 && (a.stats?.uniqueEffects?.onReactionPartyHealPct || 0) > 0
+          );
+          if (bellHolder) {
+            triggeredBellHeal = true;
+            const hPct = bellHolder.stats.uniqueEffects.onReactionPartyHealPct || 0;
+            const mpFlat = bellHolder.stats.uniqueEffects.onReactionPartyMpFlat || 0;
+            for (const a of this.allies || []) {
+              if (a.hp <= 0) continue;
+              a.hp = Math.min(a.maxHp, a.hp + Math.max(1, Math.round(a.maxHp * (hPct / 100))));
+              if (mpFlat > 0) a.mp = Math.min(a.maxMp, a.mp + mpFlat);
+            }
+            appendBattleLog(
+              this.state,
+              `🔔【共鳴鐘楼】連携の響きで味方全員のHP+${hPct}%${mpFlat > 0 ? `＆MP+${mpFlat}` : ""}回復した！`,
+              "heal"
+            );
+          }
         }
         const reactCtBonus = Math.round(actor.stats?.uniqueEffects?.onReactionCtBonus || 0);
         if (reactCtBonus > 0 && actor.hp > 0) {
@@ -3066,6 +3165,7 @@ export class BattleEngine {
       totalDealtDmg += followDealt;
       followTarget.hp = Math.max(0, followTarget.hp - followRes.damage);
       this._updateAutomataLockOn(actor, followTarget);
+      this._incrementCrescendo(actor);
       if (followWasAlive && followTarget.hp <= 0) {
         killedCount += 1;
         killedCount += this._handleRaceKillEffects(actor, followTarget, {
@@ -3200,6 +3300,30 @@ export class BattleEngine {
         `↳ 会心の勢いで ${actor.name} の次行動CTが +${onCritCtBonus} 加速した！`,
         "system"
       );
+    }
+
+    // ギミック紋章『逆転砂時計』：会心時に固有技などのクールタイムを1短縮
+    if (
+      triggeredCrit &&
+      actor.hp > 0 &&
+      (actor.stats?.uniqueEffects?.cdAccelerateOnCrit || 0) > 0 &&
+      actor.skillCooldowns
+    ) {
+      let reduced = 0;
+      for (const [skId, rem] of Object.entries(actor.skillCooldowns)) {
+        if (rem > 0) {
+          reduced += 1;
+          if (rem <= 1) delete actor.skillCooldowns[skId];
+          else actor.skillCooldowns[skId] = rem - 1;
+        }
+      }
+      if (reduced > 0) {
+        appendBattleLog(
+          this.state,
+          `⏳【逆転砂時計】会心の閃きで ${actor.name} のクールタイムが1短縮された！`,
+          "special"
+        );
+      }
     }
 
     // 人間Lv.75『旅団の号令』：連携・会心発動時に他味方全員のCT+12加速
@@ -3374,6 +3498,7 @@ export class BattleEngine {
         recordDamageDealt(this.state, res.damage, ally.name, "援護追撃", target.name);
         target.hp = Math.max(0, target.hp - res.damage);
         this._updateAutomataLockOn(ally, target);
+        this._incrementCrescendo(ally);
         if (allyModel) {
           processActionTags(this.state, allyModel, ["action:assist_follow"], 1, { silentGainLog: true });
           ally.stats = calculateCharacterStats(allyModel);
@@ -3642,6 +3767,7 @@ export class BattleEngine {
     const logLabel = isChain ? "連続反撃" : isAssist ? "援護反撃" : "反撃";
     recordDamageDealt(this.state, counterRes.damage, counterUnit.name, logLabel, enemyActor.name);
     enemyActor.hp = Math.max(0, enemyActor.hp - counterRes.damage);
+    this._incrementCrescendo(counterUnit);
 
     const counterAff = this._formatAffinityLogTag(counterRes);
     const headText = isChain
@@ -4061,6 +4187,23 @@ export class BattleEngine {
       }
       if (triggeredGuts) {
         this._onAllyGutsTriggered(target);
+      }
+      // ギミック紋章『逆転砂時計』：HP35%以下で1戦1回の全浄化＆吸収障壁展開
+      const autoBarrierPct = target.stats?.uniqueEffects?.lowHpAutoBarrierPct || 0;
+      if (
+        target.hp > 0 &&
+        target.hp <= target.maxHp * 0.35 &&
+        !target.hourglassBarrierUsed &&
+        autoBarrierPct > 0
+      ) {
+        target.hourglassBarrierUsed = true;
+        target.statuses = [];
+        this._grantAllyShield(target, Math.round(target.maxHp * (autoBarrierPct / 100)));
+        appendBattleLog(
+          this.state,
+          `⏳【逆転砂時計】危機を察知し ${target.name} の状態異常を浄化＆吸収障壁を展開！`,
+          "special"
+        );
       }
       this._tryApplyStatus(actor, target, skill);
 
@@ -4492,6 +4635,12 @@ export class BattleEngine {
         ? 1 + attacker.stats.bossDmgPct / 100
         : 1.0;
     const lockOnDmgMult = lockOnStacks > 0 ? 1 + lockOnStacks * 0.08 : 1.0;
+    const crescendoPer =
+      attacker.side === "ally" ? attacker.stats?.uniqueEffects?.crescendoDmgPct || 0 : 0;
+    const crescendoMult =
+      attacker.side === "ally" && attacker.crescendoStacks > 0 && crescendoPer > 0
+        ? 1 + (attacker.crescendoStacks * crescendoPer) / 100
+        : 1.0;
     const rand = 0.95 + Math.random() * 0.1;
 
     const finalDamage = Math.max(
@@ -4507,6 +4656,7 @@ export class BattleEngine {
           lowHpMult *
           bossMult *
           lockOnDmgMult *
+          crescendoMult *
           critMult *
           rand
       )
@@ -4517,6 +4667,7 @@ export class BattleEngine {
       isCrit,
       elementMult,
       affinity,
+      isPrismAdapted: Boolean(skill._isPrismAdapted),
       isResonance: Boolean(skill._isResonance),
       isNonElementalBonus: Boolean(skill._isNonElementalMastery)
     };

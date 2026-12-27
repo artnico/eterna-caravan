@@ -3487,6 +3487,106 @@ export const CRESTS = [
       description: "敵の異常1種ごとに与ダメ+14%・会心時防御貫通+16%・全能の創世紋章",
       uniqueEffects: { perStatusDmgPct: 14, critDefPenPct: 16 }
     }
+  },
+  // === 特殊ギミック付与・変則ビルド紋章 6種（ステ控えめ・戦闘ギミック特化） ===
+  {
+    id: "crest_gimmick_prism_lens",
+    name: "万華鏡プリズムの紋章",
+    slot: "crest",
+    sub_category: "紋章",
+    rarity: "epic",
+    region_origin: "gearheim",
+    base_price: 520,
+    base_stats: { MATK: 14, TEC: 16, SPD: 12 },
+    modifiers: { reaction_dmg_pct: [8, 14] },
+    unique_effect: {
+      id: "gimmick_prism_lens",
+      description: "【ギミック】通常攻撃・無属性技が敵の弱点属性へ自動変化する",
+      uniqueEffects: { weaknessAdapt: 1 }
+    }
+  },
+  {
+    id: "crest_gimmick_aegis_pulse",
+    name: "星壁パルス結界の紋章",
+    slot: "crest",
+    sub_category: "紋章",
+    rarity: "epic",
+    region_origin: "nornheim",
+    base_price: 540,
+    base_stats: { HP: 75, DEF: 18, MDEF: 18 },
+    modifiers: { dmg_cut_pct: [4, 7] },
+    unique_effect: {
+      id: "gimmick_aegis_pulse",
+      description: "【ギミック】3行動ごとに味方全員へ最大HP12%の吸収障壁を展開",
+      uniqueEffects: { pulseShieldEvery: 3, pulseShieldPct: 12 }
+    }
+  },
+  {
+    id: "crest_gimmick_mirror_ward",
+    name: "鏡面呪返しの紋章",
+    slot: "crest",
+    sub_category: "紋章",
+    rarity: "epic",
+    region_origin: "zahar",
+    base_price: 540,
+    base_stats: { MDEF: 20, SPD: 14, TEC: 14 },
+    modifiers: { status_resist_pct: [16, 26] },
+    unique_effect: {
+      id: "gimmick_mirror_ward",
+      description: "【ギミック】敵の状態異常を弾いた瞬間、即時反撃＆自身のCT+15加速",
+      uniqueEffects: { statusResistCounter: 1 }
+    }
+  },
+  {
+    id: "crest_fusion_crescendo",
+    name: "連撃漸増の紋章",
+    slot: "crest",
+    sub_category: "紋章",
+    rarity: "legendary",
+    region_origin: "aeterna",
+    fusion_only: true,
+    base_price: 1350,
+    base_stats: { ATK: 24, MATK: 24, SPD: 22 },
+    modifiers: { follow_up_pct: [10, 16] },
+    unique_effect: {
+      id: "fusion_crescendo",
+      description: "【ギミック】攻撃・追撃・反撃のたびに漸増スタック+1（最大5段：与ダメ最大+40%）",
+      uniqueEffects: { crescendoDmgPct: 8, crescendoMaxStacks: 5 }
+    }
+  },
+  {
+    id: "crest_fusion_resonance_bell",
+    name: "共鳴鐘楼の紋章",
+    slot: "crest",
+    sub_category: "紋章",
+    rarity: "legendary",
+    region_origin: "beluga",
+    fusion_only: true,
+    base_price: 1300,
+    base_stats: { HP: 90, MP: 45, SPD: 20, TEC: 20 },
+    modifiers: { reaction_dmg_pct: [16, 24], init_ct_pct: [15, 25] },
+    unique_effect: {
+      id: "fusion_resonance_bell",
+      description: "【ギミック】味方の属性・異常連携起爆時に味方全員のHP10%＆MP+4回復",
+      uniqueEffects: { onReactionPartyHealPct: 10, onReactionPartyMpFlat: 4 }
+    }
+  },
+  {
+    id: "crest_fusion_chrono_hourglass",
+    name: "逆転砂時計の紋章",
+    slot: "crest",
+    sub_category: "紋章",
+    rarity: "legendary",
+    region_origin: "aeterna",
+    fusion_only: true,
+    base_price: 1400,
+    base_stats: { HP: 95, DEF: 22, MDEF: 22, SPD: 24 },
+    modifiers: { mp_cost_cut_pct: [10, 16] },
+    unique_effect: {
+      id: "fusion_chrono_hourglass",
+      description: "【ギミック】会心時に固有技CT-1短縮＆HP35%以下で1戦1回『全浄化＋最大HP22%障壁』",
+      uniqueEffects: { cdAccelerateOnCrit: 1, lowHpAutoBarrierPct: 22 }
+    }
   }
 ];
 

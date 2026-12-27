@@ -29,7 +29,8 @@ import {
   saveState,
   recordItemDiscovered,
   recordMaterialDiscovered,
-  recordStatIncrement
+  recordStatIncrement,
+  recordRecentDrop
 } from "../state.js";
 import { processPartyActionTags } from "./growthEngine.js";
 
@@ -534,6 +535,16 @@ export function processBattleLoot(state, defeatedEnemies, spot, partyBonus) {
           state.inventory.equipment.push(dropped);
           state.unreadLootCount = (state.unreadLootCount || 0) + 1;
           droppedCount += 1;
+          if (rMeta.order >= RARITY_META.rare.order || dropped.slot === "crest") {
+            recordRecentDrop(state, {
+              name: dropped.name,
+              rarity: dropped.rarity,
+              slot: dropped.slot,
+              isCrest: dropped.slot === "crest",
+              sourceName: enemy.name || "",
+              spotName: spot?.name || ""
+            });
+          }
           appendBattleLog(
             state,
             `【ドロップ】${rMeta.label}『${dropped.name}』を獲得した！`,
@@ -569,6 +580,15 @@ export function processBattleLoot(state, defeatedEnemies, spot, partyBonus) {
           state.discoveredUniqueDrops.push(uDrop.item_id);
         }
         const uMeta = RARITY_META[uItem.rarity] || RARITY_META.rare;
+        recordRecentDrop(state, {
+          name: uItem.name,
+          rarity: uItem.rarity,
+          slot: uItem.slot,
+          isUnique: true,
+          isCrest: uItem.slot === "crest",
+          sourceName: enemy.name || "",
+          spotName: spot?.name || ""
+        });
         appendBattleLog(
           state,
           `💎【固有ドロップ！】★${uMeta.label}『${uItem.name}』を獲得した！（${enemy.name}）`,

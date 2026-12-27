@@ -3477,3 +3477,42 @@ body {
   line-height: 1.45;
   color: #e0f2fe;
 }
+
+/* 図鑑ワンタップ移動・直近レアドロップ履歴 */
+.btn-enc-jump {
+  max-width: 100%;
+  white-space: normal;
+  text-align: left;
+  border-color: rgba(245, 196, 81, 0.45);
+  color: #fde68a;
+}
+
+.recent-drop-list {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.recent-drop-row {
+  padding: 6px 8px;
+  border-radius: 7px;
+  border: 1px solid var(--border-color);
+  background-color: var(--bg-card-sub);
+}
+
+.recent-drop-top,
+.recent-drop-meta {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+}
+
+.recent-drop-top {
+  font-size: 12px;
+}
+
+.recent-drop-meta {
+  margin-top: 2px;
+  font-size: 10.5px;
+}

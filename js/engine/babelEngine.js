@@ -18,7 +18,8 @@ import {
   saveState,
   recordItemDiscovered,
   recordMaterialDiscovered,
-  recordStatIncrement
+  recordStatIncrement,
+  recordRecentDrop
 } from "../state.js";
 import { rollUniqueDropInstance } from "./lootEngine.js";
 
@@ -255,6 +256,15 @@ export class BabelEngine {
         this.runSummary.gainedItems += 1;
         this.runSummary.towerDrops.push(uItem.name);
         const rLabel = RARITY_META[uItem.rarity]?.label || uItem.rarity;
+        recordRecentDrop(this.state, {
+          name: uItem.name,
+          rarity: uItem.rarity,
+          slot: uItem.slot,
+          isUnique: true,
+          isCrest: uItem.slot === "crest",
+          sourceName: `バベル ${clearedFloor}F`,
+          spotName: "バベルの塔"
+        });
         appendBattleLog(
           this.state,
           `💎【塔限定ドロップ！】★${rLabel}『${uItem.name}』を獲得した！（${clearedFloor}F）`,
@@ -304,6 +314,15 @@ export class BabelEngine {
           this.state.unreadLootCount = (this.state.unreadLootCount || 0) + 1;
           this.runSummary.gainedItems += 1;
           const rLabel = RARITY_META[uItem.rarity]?.label || uItem.rarity;
+          recordRecentDrop(this.state, {
+            name: uItem.name,
+            rarity: uItem.rarity,
+            slot: uItem.slot,
+            isUnique: true,
+            isCrest: uItem.slot === "crest",
+            sourceName: `${clearedFloor}F初到達報酬`,
+            spotName: "バベルの塔"
+          });
           notes.push(`★${rLabel}『${uItem.name}』`);
         }
       }

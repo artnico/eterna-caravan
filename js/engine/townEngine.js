@@ -39,7 +39,8 @@ import {
   saveState,
   recordItemDiscovered,
   recordStatIncrement,
-  recordMaxEnhance
+  recordMaxEnhance,
+  recordRecentDrop
 } from "../state.js";
 import {
   getMasteryById,
@@ -1713,6 +1714,17 @@ export function executeCrestGacha(state, crestUids, catalystMaterialId) {
   state.inventory.equipment.push(created);
   recordItemDiscovered(state, created.baseId);
   recordStatIncrement(state, "totalCrafts", 1);
+  recordStatIncrement(state, "totalCrestAlchemies", 1);
+  recordRecentDrop(state, {
+    name: created.name,
+    rarity: created.rarity,
+    slot: created.slot,
+    isUnique: Boolean(picked.fusion_only),
+    isAlchemized: true,
+    isCrest: true,
+    sourceName: "紋章ガチャ",
+    spotName: "魔導クレスト練成炉"
+  });
   processPartyActionTags(state, state.party || [], ["adventure:craft", "adventure:crest_alchemy"], 1);
   const fusionTag = picked.fusion_only ? "✨融合限定！" : "";
   const msg = `⚗️【紋章ガチャ】${fusionTag}『${created.name}』（錬成OP×${extraOpCount}）を生み出した！`;
@@ -1824,6 +1836,17 @@ export function executeCrestFusion(state, recipeId) {
   state.inventory.equipment.push(created);
   recordItemDiscovered(state, created.baseId);
   recordStatIncrement(state, "totalCrafts", 1);
+  recordStatIncrement(state, "totalCrestAlchemies", 1);
+  recordRecentDrop(state, {
+    name: created.name,
+    rarity: created.rarity,
+    slot: created.slot,
+    isUnique: true,
+    isAlchemized: true,
+    isCrest: true,
+    sourceName: "紋章確定融合",
+    spotName: "魔導クレスト練成炉"
+  });
   processPartyActionTags(state, state.party || [], ["adventure:craft", "adventure:crest_alchemy"], 2);
   const msg = `✨【確定融合】至高の紋章『${created.name}』（錬成OP×2）を練成した！`;
   appendBattleLog(state, msg, "loot");

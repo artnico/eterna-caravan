@@ -17,6 +17,7 @@ import {
   getMonsterAnalysisStage,
   buildEnemyRegionIndex,
   buildUniqueDropSourceIndex,
+  getJumpTargetForEnemy,
   computePartyDropRates
 } from "../../data/encyclopedia.js";
 import {
@@ -42,6 +43,7 @@ let activeEncTab = "monsters"; // monsters | items | events | records | achievem
 let activeMonsterRegion = "all"; // all | arcadia..aeterna | rare_special
 let activeMonsterCat = "all"; // all | normal | boss | rare
 let activeItemSub = "unique"; // unique | crest | craft
+let onlyMissingItems = false;
 let activeAchCategory = "all"; // all | battle | adventure | growth | treasure
 let lastAchFeedback = "";
 const expandedEnemyIds = new Set();
@@ -265,6 +267,10 @@ function renderMonstersTab(state) {
         `
         : `<div class="hint-text" style="margin:4px 0 0;">※ 使用スキル・予兆情報は討伐 ${analysis.thresholds[2]}体 で開示されます</div>`;
 
+      const monsterJump = getJumpTargetForEnemy(state, enemy.id, regionIndex);
+      const monsterJumpHtml = monsterJump
+        ? `<button type="button" class="btn btn-mini btn-enc-jump" data-jump-region="${monsterJump.regionId}" data-jump-spot="${monsterJump.spotId}" data-jump-type="${monsterJump.spotType}">${monsterJump.spotType === "field" ? "🧭 狩場へ移動" : "🚪 ダンジョンへ"}（${monsterJump.spotName}）</button>`
+        : "";
       return `
         <div class="enc-monster-card">
           <button type="button" class="enc-card-toggle" data-enc-enemy-id="${enemy.id}" aria-expanded="${isExpanded}">
@@ -285,6 +291,7 @@ function renderMonstersTab(state) {
             <div class="hint-text" style="margin:0 0 4px;">出現：${regionNames || "特殊イベント・各地"}${
               locInfo?.spotNames?.length ? `（${locInfo.spotNames.slice(0, 3).join("・")}）` : ""
             } ／ EXP:${enemy.exp || 0} / G:${enemy.gold || 0}</div>
+            ${monsterJumpHtml ? `<div style="margin:4px 0;">${monsterJumpHtml}</div>` : ""}
             ${statsHtml}
             ${affinityHtml}
             <div class="enc-drop-box">
@@ -325,6 +332,7 @@ function renderItemsTab(state) {
   const discoveredItems = new Set(state.records?.discoveredItems || []);
   const enemyKills = state.records?.enemyKills || {};
   const uniqueSources = buildUniqueDropSourceIndex();
+  const regionIndex = buildEnemyRegionIndex();
   const dropRates = computePartyDropRates(state);
 
   const uniqueItems = BASE_ITEMS.filter((i) => i.unique_drop);
@@ -356,13 +364,27 @@ function renderItemsTab(state) {
 
   const ownedCount = list.filter((i) => ownedSet.has(i.id)).length;
   const pct = list.length > 0 ? Math.floor((ownedCount / list.length) * 100) : 0;
+  const visibleList = onlyMissingItems ? list.filter((i) => !ownedSet.has(i.id)) : list;
 
-  const cards = list
+  const cards = visibleList
     .map((item) => {
       const got = ownedSet.has(item.id);
       const rMeta = RARITY_META[item.rarity] || RARITY_META.rare;
       const skill = item.grant_skill_id ? getSkillById(item.grant_skill_id) : null;
       const srcList = uniqueSources.get(item.id) || [];
+      let itemJumpTarget = null;
+      if (activeItemSub === "unique" && srcList.length > 0) {
+        for (const s of srcList) {
+          const cand = getJumpTargetForEnemy(state, s.enemy.id, regionIndex);
+          if (cand) {
+            itemJumpTarget = cand;
+            if (cand.spotType === "field") break;
+          }
+        }
+      }
+      const itemJumpHtml = itemJumpTarget
+        ? `<div style="margin-top:4px;"><button type="button" class="btn btn-mini btn-enc-jump" data-jump-region="${itemJumpTarget.regionId}" data-jump-spot="${itemJumpTarget.spotId}" data-jump-type="${itemJumpTarget.spotType}">${itemJumpTarget.spotType === "field" ? "🧭 狩場へ移動" : "🚪 ダンジョンへ"}（${itemJumpTarget.spotName}）</button></div>`
+        : "";
 
       const sourceHtml =
         activeItemSub === "unique" && srcList.length > 0
@@ -373,7 +395,7 @@ function renderItemsTab(state) {
                 const rateText = seen || got ? `（${fmtEffectivePct(s.chance, dropRates.dropRateMult, 0, 0.5)}）` : "";
                 return `${eName}${rateText}`;
               })
-              .join(" / ")}</div>`
+              .join(" / ")}</div>${itemJumpHtml}`
           : activeItemSub === "craft"
             ? `<div class="hint-text" style="margin:3px 0 0;">入手先：ご当地クラフト限定</div>`
             : item.fusion_only
@@ -402,14 +424,14 @@ function renderItemsTab(state) {
 
   return `
     <div class="subtabs" style="margin-bottom:6px;">${subBtns}</div>
+    <div class="section-header-row" style="margin-bottom:6px;">
+      <span class="hint-text" style="margin:0;">収集進捗：<strong>${ownedCount} / ${list.length} (${pct}%)</strong></span>
+      <button type="button" class="btn btn-mini ${onlyMissingItems ? "active" : ""}" id="btn-enc-toggle-missing">${onlyMissingItems ? "✓ " : ""}未取得のみ</button>
+    </div>
     <div class="bar-wrap bar-compact" style="margin-bottom:8px;">
-      <div class="bar-label">
-        <span>収集進捗</span>
-        <span>${ownedCount} / ${list.length} (${pct}%)</span>
-      </div>
       <div class="bar-track bar-track-sm"><div class="bar-fill bar-exp" style="width:${pct}%"></div></div>
     </div>
-    <div class="enc-list">${cards}</div>
+    <div class="enc-list">${cards || `<p class="hint-text">未取得のアイテムはありません！</p>`}</div>
   `;
 }
 
@@ -518,8 +540,39 @@ function renderRecordsTab(state) {
     { label: "最高強化値", value: `+${rec.maxEnhanceReached || 0}` },
     { label: "OT成功 / 破損", value: `${rec.totalOvertuneSuccess || 0} / ${rec.totalOvertuneBreaks || 0}` },
     { label: "クラフト回数", value: `${(rec.totalCrafts || 0).toLocaleString()} 回` },
+    { label: "紋章練成回数", value: `${(rec.totalCrestAlchemies || 0).toLocaleString()} 回` },
     { label: "延べジョブMASTER", value: `${totalMasteredJobs} 職` }
   ];
+
+  const recentDrops = Array.isArray(rec.recentDrops) ? rec.recentDrops : [];
+  const recentDropsHtml =
+    recentDrops.length > 0
+      ? `
+        <div class="recent-drop-list">
+          ${recentDrops
+            .map((d) => {
+              const badges = [];
+              if (d.isUnique) badges.push(`<span class="badge badge-eq-skill">★固有</span>`);
+              if (d.isAlchemized) badges.push(`<span class="badge badge-alchemy">⚗️錬成</span>`);
+              else if (d.isCrest) badges.push(`<span class="badge badge-subtle">✦紋章</span>`);
+              const srcParts = [d.sourceName, d.spotName].filter(Boolean).join("・");
+              return `
+                <div class="recent-drop-row">
+                  <div class="recent-drop-top">
+                    <strong class="rarity-${d.rarity || "rare"}">${d.name}</strong>
+                    <span class="hint-text" style="margin:0;">${d.time || ""}</span>
+                  </div>
+                  <div class="recent-drop-meta">
+                    <span class="collapsible-header-meta">${badges.join("")}</span>
+                    <span class="hint-text" style="margin:0;">${srcParts || "ドロップ"}</span>
+                  </div>
+                </div>
+              `;
+            })
+            .join("")}
+        </div>
+      `
+      : `<p class="hint-text">まだレア以上・固有ドロップの記録がありません。</p>`;
 
   const equippedTitle = getEquippedTitleText(state);
   return `
@@ -549,6 +602,8 @@ function renderRecordsTab(state) {
         )
         .join("")}
     </div>
+    <h3 class="sub-heading" style="margin-top:12px;">🎁 直近レアドロップ履歴（最新25件）</h3>
+    ${recentDropsHtml}
   `;
 }
 
@@ -758,6 +813,22 @@ export function renderEncyclopediaModal(container, state, handlers = {}) {
     btn.addEventListener("click", () => {
       activeItemSub = btn.dataset.encItemSub;
       renderEncyclopediaModal(container, state, handlers);
+    });
+  }
+
+  const toggleMissingBtn = container.querySelector("#btn-enc-toggle-missing");
+  if (toggleMissingBtn) {
+    toggleMissingBtn.addEventListener("click", () => {
+      onlyMissingItems = !onlyMissingItems;
+      renderEncyclopediaModal(container, state, handlers);
+    });
+  }
+
+  for (const btn of container.querySelectorAll(".btn-enc-jump")) {
+    btn.addEventListener("click", () => {
+      if (handlers.onJumpToSpot) {
+        handlers.onJumpToSpot(btn.dataset.jumpRegion, btn.dataset.jumpSpot, btn.dataset.jumpType);
+      }
     });
   }
 
