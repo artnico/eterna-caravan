@@ -788,8 +788,8 @@ export const MASTERIES = [
     trigger_tags_all: [],
     trigger_tags_any: ["adventure:crest_alchemy"],
     stat_per_rank: {},
-    passive_bonus_per_rank: { crest_double_op_pct: 0.6, crest_fusion_rate_pct: 0.3 },
-    passive_caps: { crest_double_op_pct: 12, crest_fusion_rate_pct: 6 },
+    passive_bonus_per_rank: { crest_double_op_pct: 0.6, crest_fusion_rate_pct: 0.15 },
+    passive_caps: { crest_double_op_pct: 12, crest_fusion_rate_pct: 3 },
     description: "【共有】鍛冶学と鑑定学がRank5で解放。魔導クレスト練成炉の使用で成長し、OP2枠率と融合限定排出率を高める。"
   },
 

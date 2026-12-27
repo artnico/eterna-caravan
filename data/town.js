@@ -1028,8 +1028,8 @@ export function getTownShopItemById(shopItemId) {
 export const CREST_GACHA_CONFIG = {
   goldCostByCrestCount: { 2: 600, 3: 1200 },
   regionBiasMult: 2.5,
-  aeternaFusionBonusPct: 6,
-  maxFusionPct: 85,
+  aeternaFusionBonusPct: 2,
+  maxFusionPct: 30,
   catalystTiers: {
     normal: {
       label: "通常素材",
@@ -1041,14 +1041,14 @@ export const CREST_GACHA_CONFIG = {
     specialty: {
       label: "特産品",
       requiredCount: 8,
-      fusionBonusPct: 6,
+      fusionBonusPct: 2,
       doubleOpBonusPct: 15,
       guaranteeDoubleOp: false
     },
     dungeon: {
       label: "迷宮限定素材",
       requiredCount: 2,
-      fusionBonusPct: 14,
+      fusionBonusPct: 5,
       doubleOpBonusPct: 100,
       guaranteeDoubleOp: true
     }

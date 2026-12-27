@@ -1486,8 +1486,8 @@ export function previewCrestGachaRates(state, crestUids, catalystMaterialId) {
   const goldCost = Math.max(100, Math.round(baseGoldCost * (1 - goldDiscountPct / 100)));
   const alchemyRank = getMasteryRank(state, null, "crest_alchemy_arts");
   const appraiseRank = getMasteryRank(state, null, "appraisal_treasure");
-  const alchemyFusionPct = getPartyMasteryPassiveTotal(state, "crest_fusion_rate_pct", 6);
-  const appraiseFusionPct = Math.min(2, Math.floor((appraiseRank || 0) * 0.15));
+  const alchemyFusionPct = getPartyMasteryPassiveTotal(state, "crest_fusion_rate_pct", 3);
+  const appraiseFusionPct = Math.min(1, Math.round((appraiseRank || 0) * 0.05 * 10) / 10);
   const masteryFusionBonusPct = Math.round((alchemyFusionPct + appraiseFusionPct) * 10) / 10;
   const alchemyDoubleOpPct = getPartyMasteryPassiveTotal(state, "crest_double_op_pct", 12);
   const appraiseDoubleOpPct = Math.min(4, Math.floor((appraiseRank || 0) * 0.2));
@@ -1522,22 +1522,22 @@ export function previewCrestGachaRates(state, crestUids, catalystMaterialId) {
 
   if (count === 3) {
     if (scoreSum <= 5) {
-      epicPct = 65;
-      legendaryPct = 30;
-      fusionPct = 5;
+      epicPct = 68;
+      legendaryPct = 31;
+      fusionPct = 1;
     } else if (scoreSum <= 8) {
-      epicPct = 35;
-      legendaryPct = 50;
-      fusionPct = 15;
+      epicPct = 40;
+      legendaryPct = 56;
+      fusionPct = 4;
     } else if (scoreSum <= 10) {
-      legendaryPct = 75;
-      fusionPct = 25;
+      legendaryPct = 93;
+      fusionPct = 7;
     } else if (scoreSum === 11) {
-      legendaryPct = 58;
-      fusionPct = 42;
+      legendaryPct = 88;
+      fusionPct = 12;
     } else {
-      legendaryPct = 42;
-      fusionPct = 58;
+      legendaryPct = 82;
+      fusionPct = 18;
     }
   } else {
     if (scoreSum <= 3) {
@@ -1547,16 +1547,16 @@ export function previewCrestGachaRates(state, crestUids, catalystMaterialId) {
       fusionPct = 0;
     } else if (scoreSum <= 5) {
       rarePct = 15;
-      epicPct = 55;
-      legendaryPct = 25;
-      fusionPct = 5;
+      epicPct = 57;
+      legendaryPct = 27;
+      fusionPct = 1;
     } else if (scoreSum <= 7) {
-      epicPct = 30;
-      legendaryPct = 55;
-      fusionPct = 15;
+      epicPct = 32;
+      legendaryPct = 64;
+      fusionPct = 4;
     } else {
-      legendaryPct = 72;
-      fusionPct = 28;
+      legendaryPct = 92;
+      fusionPct = 8;
     }
   }
 
@@ -1564,7 +1564,7 @@ export function previewCrestGachaRates(state, crestUids, catalystMaterialId) {
     if (!(bonusRaw > 0)) return;
     let add = Math.min(
       bonusRaw,
-      Math.max(0, (CREST_GACHA_CONFIG.maxFusionPct || 85) - fusionPct)
+      Math.max(0, (CREST_GACHA_CONFIG.maxFusionPct || 30) - fusionPct)
     );
     fusionPct = Math.round((fusionPct + add) * 10) / 10;
     for (const [k, setter] of [
