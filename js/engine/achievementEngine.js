@@ -3,6 +3,7 @@
  */
 
 import { ACHIEVEMENTS, getAchievementById } from "../../data/achievements.js";
+import { CARAVAN_SPECIAL_SPOTS } from "../../data/caravan.js";
 import { ENEMIES } from "../../data/enemies.js";
 import { MASTERIES } from "../../data/masteries.js";
 import { RELICS } from "../../data/relics.js";
@@ -148,6 +149,23 @@ export function getAchievementProgress(state, def) {
         (sum, lv) => sum + Math.max(0, Math.floor(Number(lv) || 0)),
         0
       );
+      break;
+    case "seen_monsters":
+      current = Object.keys(rec.enemyKills || {}).filter(
+        (id) => (Number(rec.enemyKills[id]) || 0) > 0
+      ).length;
+      break;
+    case "kill_enemies_all":
+      current = Array.isArray(cond.enemyIds)
+        ? cond.enemyIds.filter((id) => (Number(rec.enemyKills?.[id]) || 0) > 0).length
+        : 0;
+      break;
+    case "caravan_max_depth_cleared":
+      current = CARAVAN_SPECIAL_SPOTS.reduce((maxD, sp) => {
+        const cleared = state?.secretDepths?.[sp.id]?.clearedDepths || [];
+        const localMax = cleared.length > 0 ? Math.max(...cleared) : 0;
+        return Math.max(maxD, localMax);
+      }, 0);
       break;
     default:
       current = 0;

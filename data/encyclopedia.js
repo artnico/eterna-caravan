@@ -3,6 +3,8 @@
  */
 
 import { REGIONS, getSpotById } from "./regions.js";
+import { CARAVAN_ROUTE_REGION } from "./caravan.js";
+import { isCaravanSpotUnlocked } from "../js/engine/caravanEngine.js";
 import { ENEMIES } from "./enemies.js";
 import { calculateCharacterStats, getAchievementBonuses } from "../js/state.js";
 
@@ -66,7 +68,7 @@ export function buildEnemyRegionIndex() {
     return map.get(enemyId);
   };
 
-  for (const region of REGIONS) {
+  for (const region of [...REGIONS, CARAVAN_ROUTE_REGION]) {
     for (const spot of region.spots || []) {
       const addEntry = (enemyId) => {
         if (!enemyId) return;
@@ -121,9 +123,12 @@ export function getJumpTargetForEnemy(state, enemyId, regionIndex = buildEnemyRe
   if (!entry?.spots?.length) return null;
   const unlockedRegions = new Set(state?.unlockedRegions || ["arcadia"]);
   const unlockedSpots = new Set(state?.unlockedSpots || []);
-  const avail = entry.spots.filter(
-    (s) => unlockedRegions.has(s.regionId) && unlockedSpots.has(s.spotId)
-  );
+  const avail = entry.spots.filter((s) => {
+    if (s.regionId === CARAVAN_ROUTE_REGION.id) {
+      return isCaravanSpotUnlocked(state, getSpotById(s.spotId));
+    }
+    return unlockedRegions.has(s.regionId) && unlockedSpots.has(s.spotId);
+  });
   if (avail.length === 0) return null;
   return avail.find((s) => s.spotType === "field") || avail[0];
 }

@@ -6,6 +6,7 @@
 import {
   getRegionById,
   getSpotById,
+  supportsSecretDepth,
   SECRET_DEPTH_CONFIG,
   getSecretDepthMultipliers
 } from "../../data/regions.js";
@@ -397,7 +398,7 @@ export class BattleEngine {
   startDungeonBattle(options) {
     this._clearTimer();
     this.mode = "dungeon";
-    const dungeonSecretDepth = options.spot?.is_secret_realm
+    const dungeonSecretDepth = supportsSecretDepth(options.spot)
       ? (options.secretDepth !== undefined
           ? options.secretDepth
           : getSelectedSecretDepth(this.state, options.spot.id))
@@ -445,6 +446,7 @@ export class BattleEngine {
       isDungeon: true,
       isSecretRealm: Boolean(options.spot?.is_secret_realm),
       isCaravanRoute: Boolean(options.spot?.is_caravan_route),
+      supportsDepth: supportsSecretDepth(options.spot),
       secretDepth: dungeonSecretDepth,
       targetLevel:
         options.spot?.is_secret_realm || options.spot?.is_caravan_route
@@ -1614,7 +1616,7 @@ export class BattleEngine {
     }
 
     this.allies = this.state.party.map((char) => this._createAllyRuntime(char));
-    const fieldSecretDepth = spot?.is_secret_realm
+    const fieldSecretDepth = supportsSecretDepth(spot)
       ? getSelectedSecretDepth(this.state, spot.id)
       : 0;
     this.enemies = this._instantiateEnemies(templates, {
@@ -1624,6 +1626,7 @@ export class BattleEngine {
       isDungeon: false,
       isSecretRealm: Boolean(spot?.is_secret_realm),
       isCaravanRoute: Boolean(spot?.is_caravan_route),
+      supportsDepth: supportsSecretDepth(spot),
       secretDepth: fieldSecretDepth,
       targetLevel:
         spot?.is_secret_realm || spot?.is_caravan_route ? spot.recommended_lv || 75 : null
@@ -1706,9 +1709,10 @@ export class BattleEngine {
     const isBabel = Boolean(options.isBabel);
     const babelFloor = isBabel ? Math.max(1, Number(options.babelFloor) || 1) : 0;
     const babelScaling = isBabel ? getBabelFloorScaling(babelFloor) : null;
-    const secretDepth = isSecretRealm
-      ? Math.max(0, Math.min(SECRET_DEPTH_CONFIG.maxDepth, Number(options.secretDepth) || 0))
-      : 0;
+    const secretDepth =
+      isSecretRealm || options.supportsDepth
+        ? Math.max(0, Math.min(SECRET_DEPTH_CONFIG.maxDepth, Number(options.secretDepth) || 0))
+        : 0;
     const depthMults = secretDepth > 0 ? getSecretDepthMultipliers(secretDepth) : null;
     const targetLevel = options.targetLevel || null;
 
@@ -4919,7 +4923,7 @@ export class BattleEngine {
 
     const rareKillCount = this.enemies.filter((e) => e.isRare).length;
     addRegionContrib(this.state, currentRegionId, 1 + rareKillCount * 8);
-    const activeSecretDepth = spot?.is_secret_realm
+    const activeSecretDepth = supportsSecretDepth(spot)
       ? this.mode === "dungeon"
         ? this.dungeonContext?.secretDepth || 0
         : getSelectedSecretDepth(this.state, spot.id)
@@ -4960,8 +4964,8 @@ export class BattleEngine {
       secretDepth: activeSecretDepth
     });
 
-    // 自動周回秘境の覚醒深度進行＆初達成報酬チェック
-    if (this.mode === "field" && spot?.is_secret_realm) {
+    // 自動周回秘境・特別航路の覚醒深度進行＆初達成報酬チェック
+    if (this.mode === "field" && supportsSecretDepth(spot)) {
       const depthRes = advanceSecretRealmDepth(this.state, spot.id, activeSecretDepth, {
         isDungeon: false
       });
@@ -5399,11 +5403,11 @@ export class BattleEngine {
       spot: getSpotById(this.state.currentSpotId),
       secretDepth: (() => {
         const sp = getSpotById(this.state.currentSpotId);
-        return sp?.is_secret_realm ? getSelectedSecretDepth(this.state, sp.id) : 0;
+        return supportsSecretDepth(sp) ? getSelectedSecretDepth(this.state, sp.id) : 0;
       })(),
       secretDepthState: (() => {
         const sp = getSpotById(this.state.currentSpotId);
-        return sp?.is_secret_realm ? getSecretRealmDepthState(this.state, sp.id) : null;
+        return supportsSecretDepth(sp) ? getSecretRealmDepthState(this.state, sp.id) : null;
       })()
     };
   }

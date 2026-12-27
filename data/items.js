@@ -3039,6 +3039,852 @@ export const BASE_ITEMS = [
     modifiers: { dmg_cut_pct: [6, 10], status_resist_pct: [12, 20], hp_regen_pct: [3, 5] },
     tags: [],
     description: "永凍の蒼氷核を織り込んだ堅牢な重鎧。あらゆる状態異常と猛攻を退ける。"
+  },
+
+  // === キャラバン特別航路・第2段階：固有ドロップ装備 33種（R2:11 / R3:11 / R4:11） ===
+  // --- R2 黄金交易ルート（11種） ---
+  {
+    id: "uniq_route_r2_bandit_dagger",
+    name: "砂盗頭の金貨短剣",
+    slot: "main_weapon",
+    weapon_type: "dagger",
+    handedness: "one_hand",
+    sub_category: "短剣",
+    min_level: 35,
+    base_price: 420,
+    drop_only: true,
+    is_unique_drop: true,
+    base_stats: { ATK: 58, SPD: 20, LUK: 18 },
+    modifiers: { gold_gain_pct: [10, 16], crit_pct: [6, 10], follow_up_pct: [8, 14] },
+    tags: ["weapon:dagger"],
+    description: "黄金街道の強盗頭が愛用していた短剣。奪取の豪運と連撃性が光る。"
+  },
+  {
+    id: "uniq_route_r2_mimic_chest_shield",
+    name: "暴走宝櫃の大盾",
+    slot: "sub_weapon",
+    sub_weapon_type: "shield",
+    sub_category: "盾",
+    min_level: 35,
+    base_price: 440,
+    drop_only: true,
+    is_unique_drop: true,
+    base_stats: { HP: 95, DEF: 46, MDEF: 28 },
+    modifiers: { thorns_pct: [14, 22], drop_rate_pct: [6, 10], cover_pct: [10, 16] },
+    tags: ["sub:shield"],
+    description: "牙を剥く宝箱を盾に仕立てた変則装備。味方をかばい棘で喰らい返す。"
+  },
+  {
+    id: "uniq_route_r2_hound_boots",
+    name: "金鱗砂狼の疾風靴",
+    slot: "legs",
+    sub_category: "靴",
+    min_level: 36,
+    base_price: 430,
+    drop_only: true,
+    is_unique_drop: true,
+    base_stats: { DEF: 22, SPD: 28, LUK: 14 },
+    modifiers: { eva_pct: [7, 12], init_ct_pct: [10, 16] },
+    tags: [],
+    description: "金色の鱗を持つ砂狼の革靴。開幕から一気に先手を取れる。"
+  },
+  {
+    id: "uniq_route_r2_alch_grimoire",
+    name: "廃遺跡の黄金魔導書",
+    slot: "sub_weapon",
+    sub_weapon_type: "grimoire",
+    sub_category: "魔導書",
+    min_level: 37,
+    base_price: 460,
+    drop_only: true,
+    is_unique_drop: true,
+    base_stats: { MP: 42, MATK: 44, TEC: 16 },
+    modifiers: { reaction_dmg_pct: [10, 16], status_chance_pct: [8, 12] },
+    unique_effect: {
+      id: "route_r2_grimoire_amp",
+      description: "装備中クレスト増幅+15%（紋章術師シナジー）",
+      uniqueEffects: { crestPowerBonusPct: 15 }
+    },
+    tags: ["sub:grimoire"],
+    description: "錬金傀儡が抱えていた古書。装備クレストの力を引き出す。"
+  },
+  {
+    id: "uniq_route_r2_beetle_ring",
+    name: "黄金スカラベの財宝環",
+    slot: "accessory_a",
+    sub_category: "装飾品",
+    min_level: 35,
+    base_price: 620,
+    drop_only: true,
+    is_unique_drop: true,
+    base_stats: { LUK: 28, SPD: 14, TEC: 14 },
+    modifiers: { gold_gain_pct: [14, 22], drop_rate_pct: [8, 12], rarity_up_pct: [16, 26] },
+    tags: [],
+    description: "黄金スカラベ王の甲殻を嵌めた指輪。トレハン効率を大幅に引き上げる。"
+  },
+  {
+    id: "uniq_route_r2_guard_helm",
+    name: "黄金近衛の重兜",
+    slot: "head",
+    sub_category: "兜",
+    min_level: 38,
+    base_price: 540,
+    drop_only: true,
+    is_unique_drop: true,
+    base_stats: { HP: 88, DEF: 38, MDEF: 24 },
+    modifiers: { cover_pct: [12, 18], dmg_cut_pct: [5, 9] },
+    unique_effect: {
+      id: "route_r2_cover_mit",
+      description: "かばう時の軽減率+8%",
+      uniqueEffects: { coverMitigationBonusPct: 8 }
+    },
+    tags: [],
+    description: "王の側近が被っていた重兜。肩代わり時の守りをさらに固める。"
+  },
+  {
+    id: "uniq_route_r2_eld_greatsword",
+    name: "騎兵王の黄金大剣",
+    slot: "main_weapon",
+    weapon_type: "greatsword",
+    handedness: "two_hand",
+    sub_category: "大剣",
+    min_level: 38,
+    base_price: 780,
+    drop_only: true,
+    is_unique_drop: true,
+    base_stats: { ATK: 118, DEF: 22, HP: 65 },
+    modifiers: { boss_dmg_pct: [10, 16], counter_pct: [10, 16] },
+    unique_effect: {
+      id: "route_r2_eld_counter",
+      description: "反撃ダメージ+18%",
+      uniqueEffects: { counterDmgBonusPct: 18 }
+    },
+    tags: ["weapon:greatsword"],
+    description: "黄金騎兵王エルドラドスの愛剣。重厚な受け返しで敵を断つ。"
+  },
+  {
+    id: "uniq_route_r2_eld_armor",
+    name: "黄金騎兵王の覇鎧",
+    slot: "body",
+    sub_category: "鎧",
+    min_level: 38,
+    base_price: 820,
+    drop_only: true,
+    is_unique_drop: true,
+    base_stats: { HP: 165, DEF: 54, MDEF: 34 },
+    modifiers: { dmg_cut_pct: [7, 11], gold_gain_pct: [12, 18], thorns_pct: [10, 16] },
+    tags: [],
+    description: "眩い黄金装甲。財宝の輝きで敵の刃すら鈍らせる。"
+  },
+  {
+    id: "uniq_route_r2_eld_gun",
+    name: "隊商王の黄金機関銃",
+    slot: "main_weapon",
+    weapon_type: "gun",
+    handedness: "two_hand_gun",
+    sub_category: "魔導銃",
+    min_level: 44,
+    base_price: 920,
+    drop_only: true,
+    is_unique_drop: true,
+    base_stats: { ATK: 94, TEC: 24, LUK: 26 },
+    modifiers: { crit_pct: [8, 14], drop_rate_pct: [7, 11] },
+    grant_skill_id: "skill_eq_gold_caravan_volley",
+    tags: ["weapon:gun"],
+    description: "【深度1解放】隊商王と好相性。交易術連動の全体2連『黄金隊商・総力斉射』を宿す。"
+  },
+  {
+    id: "uniq_route_r2_eld_sword",
+    name: "王権裁きの聖金剣",
+    slot: "main_weapon",
+    weapon_type: "sword",
+    handedness: "one_hand",
+    sub_category: "剣",
+    min_level: 52,
+    base_price: 1180,
+    drop_only: true,
+    is_unique_drop: true,
+    base_stats: { ATK: 112, SPD: 18, LUK: 24 },
+    modifiers: { def_pen_pct: [10, 16], crit_dmg_pct: [14, 22] },
+    grant_skill_id: "skill_eq_eldorados_judgment",
+    tags: ["weapon:sword"],
+    description: "【深度3解放】固有奥義『王権の黄金断罪』を宿す黄金の王剣。"
+  },
+  {
+    id: "uniq_route_r2_eld_charm",
+    name: "エルドラドスの王璽",
+    slot: "accessory_b",
+    sub_category: "装飾品",
+    min_level: 60,
+    base_price: 1550,
+    drop_only: true,
+    is_unique_drop: true,
+    base_stats: { HP: 110, ATK: 26, DEF: 26, LUK: 34 },
+    modifiers: { gold_gain_pct: [18, 28], rarity_up_pct: [22, 34] },
+    unique_effect: {
+      id: "route_r2_eld_seal",
+      description: "物理援護追撃+20%＆援護回数+1＆不屈1回",
+      uniqueEffects: { assistPhysicalScalePct: 20, assistExtraHits: 1, gutsOnce: 1 }
+    },
+    grant_skill_id: "skill_eq_eldorados_aegis_call",
+    tags: [],
+    description: "【深度5解放】王権の象徴。不屈と援護強化に加え『黄金騎士団の号令』を宿す。"
+  },
+
+  // --- R3 雷嵐蒸気ルート（11種） ---
+  {
+    id: "uniq_route_r3_auto_gauntlet",
+    name: "雷嵐機甲の駆動籠手",
+    slot: "arms",
+    sub_category: "籠手",
+    min_level: 60,
+    base_price: 780,
+    drop_only: true,
+    is_unique_drop: true,
+    base_stats: { ATK: 26, DEF: 34, SPD: 18 },
+    modifiers: { follow_up_pct: [10, 16], counter_pct: [8, 14] },
+    unique_effect: {
+      id: "route_r3_crescendo_glove",
+      description: "連撃漸増+4%/段（攻撃ごとに威力上昇）",
+      uniqueEffects: { crescendoDmgPct: 4 }
+    },
+    tags: [],
+    description: "雷嵐の機甲兵の駆動腕部。攻撃を重ねるほど出力が高まる。"
+  },
+  {
+    id: "uniq_route_r3_wyrm_whip_axe",
+    name: "高圧蒸気の双刃斧",
+    slot: "main_weapon",
+    weapon_type: "axe",
+    handedness: "one_hand",
+    sub_category: "斧",
+    min_level: 61,
+    base_price: 820,
+    drop_only: true,
+    is_unique_drop: true,
+    element: "fire",
+    base_stats: { ATK: 118, DEF: 18, HP: 55 },
+    modifiers: { lifesteal_pct: [6, 10], lifesteal_cap_pct: [6, 10], fire_dmg_pct: [10, 16] },
+    tags: ["weapon:axe", "element:fire"],
+    description: "蒸気ワームの熱鱗を刃にした炎属性斧。吸血回復の上限も押し上げる。"
+  },
+  {
+    id: "uniq_route_r3_valk_spear",
+    name: "雷翼騎の閃電槍",
+    slot: "main_weapon",
+    weapon_type: "spear",
+    handedness: "two_hand",
+    sub_category: "槍",
+    min_level: 62,
+    base_price: 880,
+    drop_only: true,
+    is_unique_drop: true,
+    element: "thunder",
+    base_stats: { ATK: 146, SPD: 26, TEC: 20 },
+    modifiers: { thunder_dmg_pct: [12, 18], crit_pct: [8, 14], def_pen_pct: [8, 14] },
+    unique_effect: {
+      id: "route_r3_valk_ct",
+      description: "会心時に自身のCT加速",
+      uniqueEffects: { critCtBonus: 12 }
+    },
+    tags: ["weapon:spear", "element:thunder"],
+    description: "峡谷を駆ける雷翼騎の長槍。鋭い雷撃と会心加速を備える。"
+  },
+  {
+    id: "uniq_route_r3_slag_mace",
+    name: "溶鉄巨像の鍛造鎚",
+    slot: "main_weapon",
+    weapon_type: "mace",
+    handedness: "one_hand",
+    sub_category: "メイス",
+    min_level: 63,
+    base_price: 860,
+    drop_only: true,
+    is_unique_drop: true,
+    element: "fire",
+    base_stats: { ATK: 112, DEF: 32, MATK: 48 },
+    modifiers: { thorns_pct: [14, 20], fire_dmg_pct: [10, 16] },
+    unique_effect: {
+      id: "route_r3_slag_def",
+      description: "攻撃時にDEFの18%を火力加算",
+      uniqueEffects: { defToAtkPct: 18 }
+    },
+    tags: ["weapon:mace", "element:fire"],
+    description: "鍛冶聖と好相性の重鎚。堅固な防御力そのものが破壊力となる。"
+  },
+  {
+    id: "uniq_route_r3_plasma_wand",
+    name: "賢者スライムの電漿杖",
+    slot: "main_weapon",
+    weapon_type: "wand",
+    handedness: "one_hand",
+    sub_category: "ワンド",
+    min_level: 60,
+    base_price: 960,
+    drop_only: true,
+    is_unique_drop: true,
+    element: "thunder",
+    base_stats: { MP: 55, MATK: 116, TEC: 24 },
+    modifiers: { reaction_dmg_pct: [12, 18], mp_regen_flat: [3, 5] },
+    unique_effect: {
+      id: "route_r3_plasma_amp",
+      description: "装備中クレスト増幅+20%＆連携起爆時CT+10",
+      uniqueEffects: { crestPowerBonusPct: 20, onReactionCtBonus: 10 }
+    },
+    tags: ["weapon:wand", "element:thunder"],
+    description: "紋章術師に最適な希少ワンド。クレスト増幅と連携回転率を高める。"
+  },
+  {
+    id: "uniq_route_r3_drone_mag",
+    name: "整備ドローンの蓄圧弾倉",
+    slot: "sub_weapon",
+    sub_weapon_type: "magazine",
+    sub_category: "弾倉",
+    min_level: 64,
+    base_price: 920,
+    drop_only: true,
+    is_unique_drop: true,
+    base_stats: { ATK: 34, DEF: 28, SPD: 22 },
+    modifiers: { heal_power_pct: [12, 18], follow_up_pct: [10, 16] },
+    unique_effect: {
+      id: "route_r3_drone_assist",
+      description: "回復時対象CT+8＆異常1件追加浄化",
+      uniqueEffects: { healTargetCtBonus: 8, healCleanseCount: 1 }
+    },
+    tags: ["sub:magazine"],
+    description: "整備ドローンの補助弾倉。攻撃と回復支援を同時に底上げする。"
+  },
+  {
+    id: "uniq_route_r3_vulcan_body",
+    name: "超蒸気巨神の炉心鎧",
+    slot: "body",
+    sub_category: "鎧",
+    min_level: 64,
+    base_price: 1240,
+    drop_only: true,
+    is_unique_drop: true,
+    base_stats: { HP: 240, DEF: 74, MDEF: 52 },
+    modifiers: { dmg_cut_pct: [8, 12], thorns_pct: [18, 26], counter_pct: [10, 16] },
+    tags: [],
+    description: "バルカン・ギアの超耐熱装甲。受けた打撃を灼熱の棘で焼き返す。"
+  },
+  {
+    id: "uniq_route_r3_vulcan_shield",
+    name: "バルカン蒸気防壁盾",
+    slot: "sub_weapon",
+    sub_weapon_type: "shield",
+    sub_category: "盾",
+    min_level: 64,
+    base_price: 1200,
+    drop_only: true,
+    is_unique_drop: true,
+    base_stats: { HP: 155, DEF: 68, MDEF: 46 },
+    modifiers: { cover_pct: [16, 24], chain_counter_pct: [18, 28] },
+    unique_effect: {
+      id: "route_r3_vulcan_cover",
+      description: "かばう時の軽減率+10%＆反撃ダメ+16%",
+      uniqueEffects: { coverMitigationBonusPct: 10, counterDmgBonusPct: 16 }
+    },
+    tags: ["sub:shield"],
+    description: "巨大な圧力弁を備えた守護盾。連続反撃の要塞ビルドが組める。"
+  },
+  {
+    id: "uniq_route_r3_vulcan_axe",
+    name: "溶鉄炉心・断層戦斧",
+    slot: "main_weapon",
+    weapon_type: "axe",
+    handedness: "one_hand",
+    sub_category: "斧",
+    min_level: 72,
+    base_price: 1450,
+    drop_only: true,
+    is_unique_drop: true,
+    element: "fire",
+    base_stats: { ATK: 148, DEF: 28, HP: 80 },
+    modifiers: { def_pen_pct: [12, 18], boss_dmg_pct: [12, 18] },
+    grant_skill_id: "skill_eq_vulcan_molten_crush",
+    tags: ["weapon:axe", "element:fire"],
+    description: "【深度1解放】防御45%無視の2連灼熱技『炉心破砕撃』を宿す超戦斧。"
+  },
+  {
+    id: "uniq_route_r3_vulcan_cannon",
+    name: "超蒸気プラズマ重砲",
+    slot: "main_weapon",
+    weapon_type: "gun",
+    handedness: "two_hand_gun",
+    sub_category: "魔導銃",
+    min_level: 80,
+    base_price: 1820,
+    drop_only: true,
+    is_unique_drop: true,
+    element: "fire",
+    base_stats: { ATK: 156, DEF: 38, TEC: 32 },
+    modifiers: { fire_dmg_pct: [12, 18], thunder_dmg_pct: [12, 18] },
+    grant_skill_id: "skill_eq_vulcan_plasma_forge",
+    tags: ["weapon:gun", "element:fire"],
+    description: "【深度3解放】DEF加算の全体火雷奥義『超蒸気プラズマ砲』を放つ重砲。"
+  },
+  {
+    id: "uniq_route_r3_vulcan_core",
+    name: "バルカン永久蒸気核",
+    slot: "accessory_a",
+    sub_category: "装飾品",
+    min_level: 88,
+    base_price: 2300,
+    drop_only: true,
+    is_unique_drop: true,
+    base_stats: { HP: 160, DEF: 42, MDEF: 36, ATK: 34 },
+    modifiers: { dmg_cut_pct: [6, 10], hp_regen_pct: [4, 6], mp_regen_flat: [4, 6] },
+    unique_effect: {
+      id: "route_r3_vulcan_guts",
+      description: "DEF22%火力加算＆連携時PT全体HP6%回復＆不屈1回",
+      uniqueEffects: { defToAtkPct: 22, onReactionPartyHealPct: 6, gutsOnce: 1 }
+    },
+    tags: [],
+    description: "【深度5解放】巨神の永久機関。耐久・再生・火力変換を1枠に凝縮。"
+  },
+
+  // --- R4 星屑雲海ルート（11種） ---
+  {
+    id: "uniq_route_r4_whale_helm",
+    name: "大空鯨の星雲冠",
+    slot: "head",
+    sub_category: "兜",
+    min_level: 88,
+    base_price: 1650,
+    drop_only: true,
+    is_unique_drop: true,
+    base_stats: { HP: 145, MP: 58, DEF: 44, MDEF: 58 },
+    modifiers: { status_resist_pct: [14, 22], mp_regen_flat: [4, 6] },
+    unique_effect: {
+      id: "route_r4_whale_bell",
+      description: "連携起爆時に味方全員のMP+3回復",
+      uniqueEffects: { onReactionPartyMpFlat: 3 }
+    },
+    tags: [],
+    description: "雲海を泳ぐ大空鯨の角を削った冠。味方全体のMP回転を支える。"
+  },
+  {
+    id: "uniq_route_r4_corsair_offdagger",
+    name: "星海海賊の幻影副刃",
+    slot: "sub_weapon",
+    sub_weapon_type: "offhand_dagger",
+    sub_category: "副短剣",
+    min_level: 90,
+    base_price: 1750,
+    drop_only: true,
+    is_unique_drop: true,
+    element: "dark",
+    base_stats: { ATK: 52, SPD: 34, LUK: 30 },
+    modifiers: { follow_up_pct: [14, 22], crit_pct: [10, 16] },
+    unique_effect: {
+      id: "route_r4_corsair_assist",
+      description: "物理援護追撃+25%＆援護回数+1",
+      uniqueEffects: { assistPhysicalScalePct: 25, assistExtraHits: 1 }
+    },
+    tags: ["sub:offhand_dagger", "element:dark"],
+    description: "幻影海賊が握っていた副短剣。圧倒的な追撃手数を生む。"
+  },
+  {
+    id: "uniq_route_r4_archon_quiver",
+    name: "星霊騎士の流星矢筒",
+    slot: "sub_weapon",
+    sub_weapon_type: "quiver",
+    sub_category: "矢筒",
+    min_level: 92,
+    base_price: 1850,
+    drop_only: true,
+    is_unique_drop: true,
+    base_stats: { ATK: 48, TEC: 36, SPD: 30 },
+    modifiers: { crit_dmg_pct: [18, 28], def_pen_pct: [10, 16] },
+    unique_effect: {
+      id: "route_r4_archon_status",
+      description: "対象の状態異常1種ごとに与ダメ+8%",
+      uniqueEffects: { perStatusDmgPct: 8 }
+    },
+    tags: ["sub:quiver"],
+    description: "流星の如き矢を無限に収める矢筒。異常特効スナイパー向け。"
+  },
+  {
+    id: "uniq_route_r4_serpent_boots",
+    name: "星雲大蛇の天翔脚",
+    slot: "legs",
+    sub_category: "靴",
+    min_level: 94,
+    base_price: 1920,
+    drop_only: true,
+    is_unique_drop: true,
+    base_stats: { DEF: 38, MDEF: 44, SPD: 46 },
+    modifiers: { eva_pct: [10, 16], init_ct_pct: [18, 28] },
+    unique_effect: {
+      id: "route_r4_serpent_crescendo",
+      description: "連撃漸増+6%/段",
+      uniqueEffects: { crescendoDmgPct: 6 }
+    },
+    tags: [],
+    description: "星雲を纏う脚装備。神速の先手と連撃漸増を同時に得る。"
+  },
+  {
+    id: "uniq_route_r4_phoenix_staff",
+    name: "星屑不死鳥の再生杖",
+    slot: "main_weapon",
+    weapon_type: "staff",
+    handedness: "two_hand",
+    sub_category: "長杖",
+    min_level: 90,
+    base_price: 2200,
+    drop_only: true,
+    is_unique_drop: true,
+    element: "holy",
+    base_stats: { MP: 85, MATK: 185, MDEF: 48 },
+    modifiers: { heal_power_pct: [22, 32], hp_regen_pct: [5, 8] },
+    unique_effect: {
+      id: "route_r4_phoenix_guts",
+      description: "不屈1回＆回復時異常+1浄化＆PT全体HP+6%連携回復",
+      uniqueEffects: { gutsOnce: 1, healCleanseCount: 1, onReactionPartyHealPct: 6 }
+    },
+    tags: ["weapon:staff", "element:holy"],
+    description: "不死鳥の羽根を束ねた長杖。倒れぬ回復役の究極装備。"
+  },
+  {
+    id: "uniq_route_r4_seraph_grimoire",
+    name: "熾天使兵の星紋書",
+    slot: "sub_weapon",
+    sub_weapon_type: "grimoire",
+    sub_category: "魔導書",
+    min_level: 95,
+    base_price: 2150,
+    drop_only: true,
+    is_unique_drop: true,
+    base_stats: { MP: 75, MATK: 92, TEC: 34 },
+    modifiers: { reaction_dmg_pct: [16, 24], mp_cost_cut_pct: [10, 16] },
+    unique_effect: {
+      id: "route_r4_seraph_amp",
+      description: "装備中クレスト増幅+30%＆魔法援護追撃+25%",
+      uniqueEffects: { crestPowerBonusPct: 30, assistMagicScalePct: 25 }
+    },
+    tags: ["sub:grimoire"],
+    description: "紋章術師・万象の紋章王に最高の相性を誇る至高の魔導書。"
+  },
+  {
+    id: "uniq_route_r4_uranus_wand",
+    name: "天蓋星神の星律杖",
+    slot: "main_weapon",
+    weapon_type: "wand",
+    handedness: "one_hand",
+    sub_category: "ワンド",
+    min_level: 96,
+    base_price: 2600,
+    drop_only: true,
+    is_unique_drop: true,
+    element: "holy",
+    base_stats: { MP: 80, MATK: 178, TEC: 42 },
+    modifiers: { reaction_dmg_pct: [18, 28], crit_pct: [10, 16] },
+    unique_effect: {
+      id: "route_r4_uranus_amp",
+      description: "装備中クレスト増幅+35%＆連携起爆時CT+15",
+      uniqueEffects: { crestPowerBonusPct: 35, onReactionCtBonus: 15 }
+    },
+    tags: ["weapon:wand", "element:holy"],
+    description: "天蓋星神ウラノスの星律を刻んだワンド。紋章の真価を解放する。"
+  },
+  {
+    id: "uniq_route_r4_uranus_robe",
+    name: "星天司る創世の聖衣",
+    slot: "body",
+    sub_category: "ローブ",
+    min_level: 96,
+    base_price: 2550,
+    drop_only: true,
+    is_unique_drop: true,
+    base_stats: { HP: 245, MP: 95, DEF: 62, MDEF: 92 },
+    modifiers: { dmg_cut_pct: [10, 14], status_resist_pct: [18, 26], mp_regen_flat: [5, 8] },
+    tags: [],
+    description: "星辰の織物で仕立てた神衣。魔導と耐久を極限まで両立する。"
+  },
+  {
+    id: "uniq_route_r4_uranus_mace",
+    name: "星天救済の聖神鎚",
+    slot: "main_weapon",
+    weapon_type: "mace",
+    handedness: "one_hand",
+    sub_category: "メイス",
+    min_level: 102,
+    base_price: 2950,
+    drop_only: true,
+    is_unique_drop: true,
+    element: "holy",
+    base_stats: { ATK: 152, MATK: 138, MDEF: 46 },
+    modifiers: { heal_power_pct: [24, 34], boss_dmg_pct: [14, 22] },
+    grant_skill_id: "skill_eq_uranus_sky_sanctuary",
+    tags: ["weapon:mace", "element:holy"],
+    description: "【深度1解放】全体大回復＆全浄化＆CT加速『星天の救済光』を宿す聖鎚。"
+  },
+  {
+    id: "uniq_route_r4_uranus_prism",
+    name: "万象星天の魔導宝珠",
+    slot: "accessory_b",
+    sub_category: "装飾品",
+    min_level: 108,
+    base_price: 3400,
+    drop_only: true,
+    is_unique_drop: true,
+    base_stats: { MATK: 68, TEC: 44, SPD: 34, LUK: 38 },
+    modifiers: { status_chance_pct: [16, 24], reaction_dmg_pct: [20, 30] },
+    grant_skill_id: "skill_eq_uranus_prism_cataclysm",
+    tags: [],
+    description: "【深度3解放】三重元素異常＆特効の固有奥義『万象星天破』を宿す宝珠。"
+  },
+  {
+    id: "uniq_route_r4_uranus_sword",
+    name: "ウラノス・アストラルブレード",
+    slot: "main_weapon",
+    weapon_type: "sword",
+    handedness: "one_hand",
+    sub_category: "剣",
+    min_level: 116,
+    base_price: 4200,
+    drop_only: true,
+    is_unique_drop: true,
+    element: "holy",
+    base_stats: { ATK: 215, MATK: 175, SPD: 38, LUK: 38 },
+    modifiers: { def_pen_pct: [14, 22], crit_dmg_pct: [22, 34] },
+    unique_effect: {
+      id: "route_r4_uranus_blade",
+      description: "連撃漸増+7%/段＆魔法援護+30%＆不屈1回",
+      uniqueEffects: { crescendoDmgPct: 7, assistMagicScalePct: 30, gutsOnce: 1 }
+    },
+    grant_skill_id: "skill_eq_uranus_heaven_nova",
+    tags: ["weapon:sword", "element:holy"],
+    description: "【深度5解放】星神の最終神剣。固有奥義『天蓋創世ノヴァ』を宿す。"
+  },
+
+  // === キャラバン特別航路・専用クラフト装備 12種（手薄な12カテゴリを完全補完） ===
+  // --- R2 航路製作（4種：メイス / ワンド / 副短剣 / 矢筒） ---
+  {
+    id: "craft_route_r2_mace",
+    name: "黄金隊商の商鎚",
+    slot: "main_weapon",
+    weapon_type: "mace",
+    handedness: "one_hand",
+    sub_category: "メイス",
+    min_level: 36,
+    base_price: 680,
+    craft_only: true,
+    base_stats: { ATK: 76, MATK: 42, DEF: 20, LUK: 18 },
+    modifiers: { gold_gain_pct: [12, 18], heal_power_pct: [10, 16] },
+    tags: ["weapon:mace"],
+    description: "航路製作：黄金塊と特産香辛料で鍛えた商鎚。回復力と金運を併せ持つ。"
+  },
+  {
+    id: "craft_route_r2_wand",
+    name: "鑑定師の琥珀杖",
+    slot: "main_weapon",
+    weapon_type: "wand",
+    handedness: "one_hand",
+    sub_category: "ワンド",
+    min_level: 36,
+    base_price: 700,
+    craft_only: true,
+    base_stats: { MP: 38, MATK: 78, TEC: 20, LUK: 16 },
+    modifiers: { rarity_up_pct: [18, 28], crit_pct: [6, 10] },
+    unique_effect: {
+      id: "craft_r2_wand_amp",
+      description: "装備中クレスト増幅+18%",
+      uniqueEffects: { crestPowerBonusPct: 18 }
+    },
+    tags: ["weapon:wand"],
+    description: "航路製作：紋章術師入門に最適な琥珀ワンド。クレストの能力を高める。"
+  },
+  {
+    id: "craft_route_r2_offdagger",
+    name: "砂塵の二連小太刀",
+    slot: "sub_weapon",
+    sub_weapon_type: "offhand_dagger",
+    sub_category: "副短剣",
+    min_level: 36,
+    base_price: 660,
+    craft_only: true,
+    base_stats: { ATK: 32, SPD: 22, TEC: 14 },
+    modifiers: { follow_up_pct: [10, 16], crit_pct: [6, 10] },
+    unique_effect: {
+      id: "craft_r2_off_assist",
+      description: "物理援護追撃+16%",
+      uniqueEffects: { assistPhysicalScalePct: 16 }
+    },
+    tags: ["sub:offhand_dagger"],
+    description: "航路製作：軽快な連撃と援護追撃を伸ばす砂塵の副短剣。"
+  },
+  {
+    id: "craft_route_r2_quiver",
+    name: "疾風の交易矢筒",
+    slot: "sub_weapon",
+    sub_weapon_type: "quiver",
+    sub_category: "矢筒",
+    min_level: 36,
+    base_price: 660,
+    craft_only: true,
+    base_stats: { ATK: 28, SPD: 20, LUK: 18 },
+    modifiers: { drop_rate_pct: [7, 11], crit_dmg_pct: [12, 18] },
+    tags: ["sub:quiver"],
+    description: "航路製作：弓手・遺跡探検家の周回を支える特注矢筒。"
+  },
+
+  // --- R3 航路製作（4種：長杖 / 弾倉 / 斧 / 盾） ---
+  {
+    id: "craft_route_r3_staff",
+    name: "雷嵐の大星杖",
+    slot: "main_weapon",
+    weapon_type: "staff",
+    handedness: "two_hand",
+    sub_category: "長杖",
+    min_level: 62,
+    base_price: 1280,
+    craft_only: true,
+    element: "thunder",
+    base_stats: { MP: 65, MATK: 148, TEC: 28 },
+    modifiers: { reaction_dmg_pct: [16, 24], status_chance_pct: [12, 18] },
+    unique_effect: {
+      id: "craft_r3_staff_status",
+      description: "状態異常1種ごとに与ダメ+6%",
+      uniqueEffects: { perStatusDmgPct: 6 }
+    },
+    tags: ["weapon:staff", "element:thunder"],
+    description: "航路製作：超蒸気核と万年氷で組んだ雷嵐長杖。連携・異常特効に優れる。"
+  },
+  {
+    id: "craft_route_r3_magazine",
+    name: "高圧蒸気ドラム弾倉",
+    slot: "sub_weapon",
+    sub_weapon_type: "magazine",
+    sub_category: "弾倉",
+    min_level: 62,
+    base_price: 1240,
+    craft_only: true,
+    base_stats: { ATK: 42, DEF: 24, TEC: 26 },
+    modifiers: { def_pen_pct: [10, 16], follow_up_pct: [10, 16] },
+    unique_effect: {
+      id: "craft_r3_mag_crescendo",
+      description: "連撃漸増+5%/段",
+      uniqueEffects: { crescendoDmgPct: 5 }
+    },
+    tags: ["sub:magazine"],
+    description: "航路製作：連射するほど火力が増す高圧蒸気式ドラム弾倉。"
+  },
+  {
+    id: "craft_route_r3_axe",
+    name: "溶鉄炉の重戦斧",
+    slot: "main_weapon",
+    weapon_type: "axe",
+    handedness: "one_hand",
+    sub_category: "斧",
+    min_level: 62,
+    base_price: 1320,
+    craft_only: true,
+    element: "fire",
+    base_stats: { ATK: 134, HP: 75, DEF: 22 },
+    modifiers: { lifesteal_pct: [8, 12], lifesteal_cap_pct: [8, 14], def_pen_pct: [10, 16] },
+    tags: ["weapon:axe", "element:fire"],
+    description: "航路製作：吸血回復上限を大きく突破する灼熱の重戦斧。"
+  },
+  {
+    id: "craft_route_r3_shield",
+    name: "蒸気要塞の大盾",
+    slot: "sub_weapon",
+    sub_weapon_type: "shield",
+    sub_category: "盾",
+    min_level: 62,
+    base_price: 1300,
+    craft_only: true,
+    base_stats: { HP: 145, DEF: 62, MDEF: 42 },
+    modifiers: { cover_pct: [16, 24], thorns_pct: [16, 24], dmg_cut_pct: [6, 10] },
+    tags: ["sub:shield"],
+    description: "航路製作：鍛冶聖・機神向けの鉄壁蒸気盾。かばう・棘・軽減が揃う。"
+  },
+
+  // --- R4 航路製作（4種：弓 / 短剣 / 大剣 / 槍） ---
+  {
+    id: "craft_route_r4_bow",
+    name: "星屑雲海の天弓",
+    slot: "main_weapon",
+    weapon_type: "bow",
+    handedness: "two_hand_bow",
+    sub_category: "弓",
+    min_level: 92,
+    base_price: 2650,
+    craft_only: true,
+    base_stats: { ATK: 182, SPD: 36, TEC: 38, LUK: 28 },
+    modifiers: { crit_pct: [12, 18], crit_dmg_pct: [20, 30] },
+    unique_effect: {
+      id: "craft_r4_bow_assist",
+      description: "物理援護追撃+22%＆援護回数+1",
+      uniqueEffects: { assistPhysicalScalePct: 22, assistExtraHits: 1 }
+    },
+    tags: ["weapon:bow"],
+    description: "航路製作：雲海の星砂で張り上げた天弓。手数と会心火力が高次元。"
+  },
+  {
+    id: "craft_route_r4_dagger",
+    name: "星界影踏みの双刃",
+    slot: "main_weapon",
+    weapon_type: "dagger",
+    handedness: "one_hand",
+    sub_category: "短剣",
+    min_level: 92,
+    base_price: 2600,
+    craft_only: true,
+    element: "dark",
+    base_stats: { ATK: 158, SPD: 46, TEC: 34 },
+    modifiers: { chain_counter_pct: [20, 30], counter_pct: [12, 18] },
+    unique_effect: {
+      id: "craft_r4_dagger_status",
+      description: "状態異常1種ごとに与ダメ+9%",
+      uniqueEffects: { perStatusDmgPct: 9 }
+    },
+    tags: ["weapon:dagger", "element:dark"],
+    description: "航路製作：異常数特効と連続反撃を兼ね備えた暗殺双刃。"
+  },
+  {
+    id: "craft_route_r4_greatsword",
+    name: "天蓋断ちの星大剣",
+    slot: "main_weapon",
+    weapon_type: "greatsword",
+    handedness: "two_hand",
+    sub_category: "大剣",
+    min_level: 92,
+    base_price: 2850,
+    craft_only: true,
+    base_stats: { ATK: 238, DEF: 42, HP: 140 },
+    modifiers: { boss_dmg_pct: [16, 24], def_pen_pct: [12, 18] },
+    unique_effect: {
+      id: "craft_r4_gs_guts",
+      description: "DEF20%火力加算＆不屈1回",
+      uniqueEffects: { defToAtkPct: 20, gutsOnce: 1 }
+    },
+    tags: ["weapon:greatsword"],
+    description: "航路製作：不屈と防御火力変換を備えた天空断罪の大剣。"
+  },
+  {
+    id: "craft_route_r4_spear",
+    name: "蒼穹星竜の飛空槍",
+    slot: "main_weapon",
+    weapon_type: "spear",
+    handedness: "two_hand",
+    sub_category: "槍",
+    min_level: 92,
+    base_price: 2800,
+    craft_only: true,
+    element: "thunder",
+    base_stats: { ATK: 215, MATK: 125, SPD: 34, TEC: 32 },
+    modifiers: { thunder_dmg_pct: [14, 22], crit_pct: [10, 16] },
+    unique_effect: {
+      id: "craft_r4_spear_ct",
+      description: "会心時に自身のCT加速+14",
+      uniqueEffects: { critCtBonus: 14 }
+    },
+    grant_skill_id: "skill_eq_route_craft_prism",
+    tags: ["weapon:spear", "element:thunder"],
+    description: "航路製作：固有技『星紋共鳴撃』を宿す物魔両対応の飛空槍。"
   }
 ];
 
@@ -3587,6 +4433,78 @@ export const CRESTS = [
       description: "【ギミック】会心時に固有技CT-1短縮＆HP35%以下で1戦1回『全浄化＋最大HP22%障壁』",
       uniqueEffects: { cdAccelerateOnCrit: 1, lowHpAutoBarrierPct: 22 }
     }
+  },
+  // === キャラバン特別航路・第2段階：新ギミック紋章 4種 ===
+  {
+    id: "crest_route_gold_caravan",
+    name: "黄金隊商の星紋",
+    slot: "crest",
+    sub_category: "紋章",
+    rarity: "legendary",
+    region_origin: "zahar",
+    craft_only: true,
+    base_price: 1200,
+    base_stats: { HP: 80, ATK: 26, SPD: 18, LUK: 32 },
+    modifiers: { gold_gain_pct: [16, 24], drop_rate_pct: [8, 12], rarity_up_pct: [16, 24] },
+    grant_skill_id: "skill_crest_route_gold",
+    unique_effect: {
+      id: "route_gold_crest_fx",
+      description: "物理援護追撃+18%＆固有技『黄金隊商の凱歌』",
+      uniqueEffects: { assistPhysicalScalePct: 18 }
+    }
+  },
+  {
+    id: "crest_route_steam_bastion",
+    name: "蒸気要塞の炉心紋",
+    slot: "crest",
+    sub_category: "紋章",
+    rarity: "legendary",
+    region_origin: "nornheim",
+    craft_only: true,
+    base_price: 1450,
+    base_stats: { HP: 140, DEF: 38, MDEF: 28, ATK: 24 },
+    modifiers: { cover_pct: [14, 22], thorns_pct: [16, 24], dmg_cut_pct: [6, 10] },
+    grant_skill_id: "skill_crest_route_steam",
+    unique_effect: {
+      id: "route_steam_crest_fx",
+      description: "かばう軽減+8%＆固有技『蒸気要塞キャノン』",
+      uniqueEffects: { coverMitigationBonusPct: 8 }
+    }
+  },
+  {
+    id: "crest_route_sky_sovereign",
+    name: "天蓋星神の覇紋",
+    slot: "crest",
+    sub_category: "紋章",
+    rarity: "legendary",
+    region_origin: "aeterna",
+    craft_only: true,
+    base_price: 1900,
+    base_stats: { HP: 130, MP: 55, ATK: 34, MATK: 42, DEF: 28, MDEF: 34, SPD: 26, TEC: 28, LUK: 28 },
+    modifiers: { reaction_dmg_pct: [14, 22], crit_dmg_pct: [14, 22] },
+    grant_skill_id: "skill_crest_route_sky",
+    unique_effect: {
+      id: "route_sky_crest_fx",
+      description: "連携時PT全体HP5%回復＆固有奥義『星神アストラル・レイ』",
+      uniqueEffects: { onReactionPartyHealPct: 5 }
+    }
+  },
+  {
+    id: "crest_route_star_compass",
+    name: "星海航路の羅針紋",
+    slot: "crest",
+    sub_category: "紋章",
+    rarity: "legendary",
+    region_origin: "aeterna",
+    fusion_only: true,
+    base_price: 1750,
+    base_stats: { HP: 110, SPD: 30, TEC: 26, LUK: 34 },
+    modifiers: { follow_up_pct: [14, 20], init_ct_pct: [14, 22], mp_regen_flat: [4, 6] },
+    unique_effect: {
+      id: "fusion_route_star_compass",
+      description: "【ギミック】援護追撃回数+1＆連撃漸増+5%/段＆開幕CT加速",
+      uniqueEffects: { assistExtraHits: 1, crescendoDmgPct: 5 }
+    }
   }
 ];
 
@@ -4081,6 +4999,34 @@ export const MATERIALS = [
     is_specialty: false,
     is_protect_item: true,
     description: "オーバーチューン（+11以降）失敗時の装備破損を防ぐ希少な星結晶（失敗時のみ1個消費）。"
+  },
+  // === キャラバン特別航路専用素材（3種） ===
+  {
+    id: "mat_route_gold_ingot",
+    name: "古代隊商の黄金塊",
+    base_price: 180,
+    origin_region: "zahar",
+    is_specialty: false,
+    is_caravan_exclusive: true,
+    description: "黄金交易ルートでのみ産出する純度の高い黄金塊。航路装備の製作に用いる。"
+  },
+  {
+    id: "mat_route_steam_core",
+    name: "超蒸気オリハルコン核",
+    base_price: 380,
+    origin_region: "nornheim",
+    is_specialty: false,
+    is_caravan_exclusive: true,
+    description: "雷嵐・大穴ルートで回収できる高出力の蒸気合金核。航路装備の製作に用いる。"
+  },
+  {
+    id: "mat_route_astral_dust",
+    name: "星海雲の原初星砂",
+    base_price: 680,
+    origin_region: "aeterna",
+    is_specialty: false,
+    is_caravan_exclusive: true,
+    description: "飛空艇専用・星屑雲海に漂う希少な星砂。最高位航路装備や羅針紋の製作に用いる。"
   }
 ];
 

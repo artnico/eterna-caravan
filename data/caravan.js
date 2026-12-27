@@ -265,21 +265,23 @@ export const CARAVAN_SPECIAL_SPOTS = [
     name: "黄金交易の古街道",
     type: "field",
     is_caravan_route: true,
+    supports_depth: true,
     required_caravan_rank: 2,
     loot_region_id: "zahar",
     unlocked_by_default: false,
     recommended_lv: 35,
     rarity_bonus_pct: 90,
-    route_tag: "G・素材特化",
+    route_tag: "G・黄金素材",
     reward_bonuses: { goldMult: 1.45, rareMaterialPct: 18 },
     description:
-      "鉄装の旅団馬車で開ける交易特化ルート。獲得G×1.45・レア素材率+18%（推奨Lv.35）。",
+      "鉄装の旅団馬車で開ける交易特化ルート。獲得G×1.45・レア素材+18%・深度0〜5対応（推奨Lv.35）。",
     enemy_pool: [
-      { enemy_id: "pirate_raider", weight: 35 },
-      { enemy_id: "coral_golem", weight: 35 },
-      { enemy_id: "ghost_sailor", weight: 30 }
+      { enemy_id: "route_gold_bandit", weight: 28 },
+      { enemy_id: "route_caravan_mimic", weight: 24 },
+      { enemy_id: "route_gilded_hound", weight: 26 },
+      { enemy_id: "route_dune_alchemist", weight: 22 }
     ],
-    rare_enemy_ids: ["rare_golden_goblin", "rare_clockwork_mimic"],
+    rare_enemy_ids: ["rare_route_gold_beetle"],
     rare_enemy_chance: 0.08
   },
   {
@@ -287,26 +289,29 @@ export const CARAVAN_SPECIAL_SPOTS = [
     name: "忘れられた隊商の遺跡",
     type: "hidden_dungeon",
     is_caravan_route: true,
+    supports_depth: true,
     required_caravan_rank: 2,
     loot_region_id: "zahar",
     unlocked_by_default: false,
     steps: 5,
     recommended_lv: 38,
     rarity_bonus_pct: 140,
-    route_tag: "G・素材ダンジョン",
+    route_tag: "G・黄金ボス",
     reward_bonuses: { goldMult: 1.5, rareMaterialPct: 20 },
     description:
-      "古代キャラバンが財宝を残した遺跡。獲得G×1.50・レア素材率+20%（全5層・推奨Lv.38）。",
+      "黄金騎兵王エルドラドスが君臨する遺跡。獲得G×1.50・深度0〜5対応（全5層・推奨Lv.38）。",
     enemy_pool: [
-      { enemy_id: "coral_golem", weight: 35 },
-      { enemy_id: "ghost_sailor", weight: 35 },
-      { enemy_id: "snow_yeti", weight: 30 }
+      { enemy_id: "route_gold_bandit", weight: 25 },
+      { enemy_id: "route_caravan_mimic", weight: 25 },
+      { enemy_id: "route_gilded_hound", weight: 25 },
+      { enemy_id: "route_dune_alchemist", weight: 25 }
     ],
-    boss_id: "boss_mirage_ifrit",
-    boss_escorts: ["escort_mirage_archer"],
+    boss_id: "boss_route_eldorados",
+    boss_escorts: ["escort_eldorados_guard"],
     first_clear_reward: {
+      crest_id: "crest_route_gold_caravan",
       gold: 6000,
-      message: "初踏破ボーナス！『忘れられた隊商の遺跡』を制覇し 6,000 G を獲得した！"
+      message: "初踏破ボーナス！ギミック紋章『黄金隊商の星紋』と 6,000 G を獲得した！"
     }
   },
   {
@@ -314,21 +319,23 @@ export const CARAVAN_SPECIAL_SPOTS = [
     name: "雷嵐の境界峡谷",
     type: "field",
     is_caravan_route: true,
+    supports_depth: true,
     required_caravan_rank: 3,
     loot_region_id: "nornheim",
     unlocked_by_default: false,
     recommended_lv: 60,
     rarity_bonus_pct: 170,
-    route_tag: "EXP・育成特化",
+    route_tag: "EXP・蒸気素材",
     reward_bonuses: { expMult: 1.35, jobExpMult: 1.25, masteryExpExtra: 1 },
     description:
-      "魔導蒸気キャラバンで踏破できる育成特化ルート。EXP×1.35・ジョブEXP×1.25・熟練度追加+1（推奨Lv.60）。",
+      "魔導蒸気キャラバンで踏破できる育成特化ルート。EXP×1.35・ジョブEXP×1.25・深度0〜5対応（推奨Lv.60）。",
     enemy_pool: [
-      { enemy_id: "einherjar_knight", weight: 35 },
-      { enemy_id: "blizzard_spirit", weight: 35 },
-      { enemy_id: "starlight_seraph", weight: 30 }
+      { enemy_id: "route_storm_automaton", weight: 28 },
+      { enemy_id: "route_steam_wyrm", weight: 25 },
+      { enemy_id: "route_thunder_valkyrie", weight: 25 },
+      { enemy_id: "route_slag_colossus", weight: 22 }
     ],
-    rare_enemy_ids: ["rare_metal_slime", "rare_mirage_phoenix"],
+    rare_enemy_ids: ["rare_route_plasma_slime"],
     rare_enemy_chance: 0.08
   },
   {
@@ -336,26 +343,29 @@ export const CARAVAN_SPECIAL_SPOTS = [
     name: "蒸気巨神の眠る大穴",
     type: "hidden_dungeon",
     is_caravan_route: true,
+    supports_depth: true,
     required_caravan_rank: 3,
     loot_region_id: "nornheim",
     unlocked_by_default: false,
     steps: 6,
     recommended_lv: 64,
     rarity_bonus_pct: 230,
-    route_tag: "EXP・育成ダンジョン",
+    route_tag: "EXP・蒸気ボス",
     reward_bonuses: { expMult: 1.4, jobExpMult: 1.3 },
     description:
-      "古代の蒸気機構が眠る大縦穴。EXP×1.40・ジョブEXP×1.30（全6層・推奨Lv.64）。",
+      "超蒸気巨神バルカン・ギアが眠る大縦穴。EXP×1.40・深度0〜5対応（全6層・推奨Lv.64）。",
     enemy_pool: [
-      { enemy_id: "astral_guardian", weight: 35 },
-      { enemy_id: "chrono_observer", weight: 35 },
-      { enemy_id: "void_construct", weight: 30 }
+      { enemy_id: "route_storm_automaton", weight: 25 },
+      { enemy_id: "route_steam_wyrm", weight: 25 },
+      { enemy_id: "route_thunder_valkyrie", weight: 25 },
+      { enemy_id: "route_slag_colossus", weight: 25 }
     ],
-    boss_id: "boss_void_dragon",
-    boss_escorts: ["escort_clockwork_medic", "escort_iron_vanguard"],
+    boss_id: "boss_route_vulcan_gear",
+    boss_escorts: ["escort_vulcan_drone"],
     first_clear_reward: {
+      crest_id: "crest_route_steam_bastion",
       gold: 16000,
-      message: "初踏破ボーナス！『蒸気巨神の眠る大穴』を制覇し 16,000 G を獲得した！"
+      message: "初踏破ボーナス！ギミック紋章『蒸気要塞の炉心紋』と 16,000 G を獲得した！"
     }
   },
   {
@@ -363,21 +373,23 @@ export const CARAVAN_SPECIAL_SPOTS = [
     name: "星屑の雲海航路",
     type: "field",
     is_caravan_route: true,
+    supports_depth: true,
     required_caravan_rank: 4,
     loot_region_id: "aeterna",
     unlocked_by_default: false,
     recommended_lv: 88,
     rarity_bonus_pct: 320,
-    route_tag: "レア・紋章特化",
+    route_tag: "レア・星砂素材",
     reward_bonuses: { dropRatePct: 18, rarityUpPct: 120, goldMult: 1.25 },
     description:
-      "星環の飛空艇だけが渡れる雲海。ドロップ+18%・レア度+120%・獲得G×1.25（推奨Lv.88）。",
+      "星環の飛空艇だけが渡れる雲海。ドロップ+18%・レア度+120%・深度0〜5対応（推奨Lv.88）。",
     enemy_pool: [
-      { enemy_id: "star_drake_lancer", weight: 35 },
-      { enemy_id: "void_grimoire", weight: 35 },
-      { enemy_id: "astral_guardian", weight: 30 }
+      { enemy_id: "route_cloud_leviathan", weight: 26 },
+      { enemy_id: "route_astral_corsair", weight: 26 },
+      { enemy_id: "route_sky_archon", weight: 24 },
+      { enemy_id: "route_nebula_serpent", weight: 24 }
     ],
-    rare_enemy_ids: ["rare_astral_spirit", "rare_astral_arbiter"],
+    rare_enemy_ids: ["rare_route_star_phoenix"],
     rare_enemy_chance: 0.1
   },
   {
@@ -385,26 +397,29 @@ export const CARAVAN_SPECIAL_SPOTS = [
     name: "天蓋の浮遊神殿",
     type: "hidden_dungeon",
     is_caravan_route: true,
+    supports_depth: true,
     required_caravan_rank: 4,
     loot_region_id: "aeterna",
     unlocked_by_default: false,
     steps: 7,
     recommended_lv: 96,
     rarity_bonus_pct: 380,
-    route_tag: "飛空艇エンドダンジョン",
+    route_tag: "飛空艇エンドボス",
     reward_bonuses: { dropRatePct: 25, rarityUpPct: 160, expMult: 1.3 },
     description:
-      "雲海のはるか上空に浮かぶ超強敵神殿。ドロップ+25%・レア度+160%・EXP×1.30（全7層・推奨Lv.96）。",
+      "天蓋星神ウラノスが君臨する超強敵神殿。ドロップ+25%・深度0〜5対応（全7層・推奨Lv.96）。",
     enemy_pool: [
-      { enemy_id: "star_drake_lancer", weight: 35 },
-      { enemy_id: "void_grimoire", weight: 35 },
-      { enemy_id: "starlight_seraph", weight: 30 }
+      { enemy_id: "route_cloud_leviathan", weight: 25 },
+      { enemy_id: "route_astral_corsair", weight: 25 },
+      { enemy_id: "route_sky_archon", weight: 25 },
+      { enemy_id: "route_nebula_serpent", weight: 25 }
     ],
-    boss_id: "boss_origin_astral",
-    boss_escorts: ["escort_astral_seraph", "escort_void_assassin"],
+    boss_id: "boss_route_uranus",
+    boss_escorts: ["escort_uranus_seraph"],
     first_clear_reward: {
+      crest_id: "crest_route_sky_sovereign",
       gold: 45000,
-      message: "飛空艇制覇！『天蓋の浮遊神殿』を踏破し 45,000 G を獲得した！"
+      message: "飛空艇制覇！ギミック紋章『天蓋星神の覇紋』と 45,000 G を獲得した！"
     }
   }
 ];

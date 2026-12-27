@@ -10,7 +10,7 @@ import {
   getStatusMeta
 } from "../../data/skills.js";
 import { getEffectiveMpCost } from "../state.js";
-import { SECRET_DEPTH_CONFIG } from "../../data/regions.js";
+import { SECRET_DEPTH_CONFIG, supportsSecretDepth } from "../../data/regions.js";
 import { getCaravanRankDef, getCaravanFacilityById } from "../../data/caravan.js";
 import { ENEMY_TRAIT_META } from "../../data/enemies.js";
 
@@ -782,7 +782,7 @@ export function createExploreView(container, handlers) {
     } else {
       regionNameEl.textContent = snapshot.region ? snapshot.region.name : "";
       spotNameEl.textContent =
-        snapshot.spot?.is_secret_realm && snapshot.secretDepth > 0
+        supportsSecretDepth(snapshot.spot) && snapshot.secretDepth > 0
           ? `${snapshot.spot.name}［深${snapshot.secretDepth}］`
           : snapshot.spot ? snapshot.spot.name : "";
       spotDescEl.textContent = snapshot.spot ? snapshot.spot.description : "";
@@ -833,7 +833,7 @@ export function createExploreView(container, handlers) {
       blessingBarEl.innerHTML = "";
     }
 
-    if (!inDungeonBattle && !inBabelBattle && snapshot.spot?.is_secret_realm && snapshot.secretDepthState) {
+    if (!inDungeonBattle && !inBabelBattle && supportsSecretDepth(snapshot.spot) && snapshot.secretDepthState) {
       const ds = snapshot.secretDepthState;
       const maxD = SECRET_DEPTH_CONFIG.maxDepth || 5;
       const limit = snapshot.debugMode ? maxD : ds.maxUnlocked;

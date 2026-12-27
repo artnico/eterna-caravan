@@ -1609,6 +1609,15 @@ export function getQuestById(questId) {
 }
 
 /**
+ * スポットが覚醒深度（0〜5）に対応しているか判定する（秘境・特別航路）
+ * @param {object|null|undefined} spot
+ * @returns {boolean}
+ */
+export function supportsSecretDepth(spot) {
+  return Boolean(spot?.is_secret_realm || spot?.supports_depth);
+}
+
+/**
  * 常設・繰り返し貢献依頼マスターデータ（各国2本：討伐30体／特産品15個納品・交易サイクルごと1回制限）
  */
 export const REPEATABLE_GUILD_QUESTS = [

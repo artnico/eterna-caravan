@@ -1376,6 +1376,14 @@ export function calculateCharacterStats(character, state = activeStateRef) {
       1 + Math.max(0, spec.level - 1) * SKILL_GROWTH_CONFIG.passiveScalePerLv * spec.growthScale;
     crestPowerBonusPct += cVal * passiveMult;
   }
+  for (const rawEquipPre of Object.values(character.equipment || {})) {
+    if (!rawEquipPre) continue;
+    const eqPre = typeof rawEquipPre === "string" ? getItemById(rawEquipPre) : rawEquipPre;
+    const cVal = Number(eqPre?.unique_effect?.uniqueEffects?.crestPowerBonusPct) || 0;
+    if (cVal > 0) {
+      crestPowerBonusPct += cVal;
+    }
+  }
   if (crestPowerBonusPct > 0) {
     const crestAlchemyRank = getMasteryRank(state, character, "crest_alchemy_arts");
     crestPowerBonusPct = Math.min(160, Math.round((crestPowerBonusPct + crestAlchemyRank * 1.5) * 10) / 10);
@@ -1427,6 +1435,7 @@ export function calculateCharacterStats(character, state = activeStateRef) {
     const equipUnique = item.unique_effect?.uniqueEffects;
     if (equipUnique && typeof equipUnique === "object") {
       for (const [uKey, uVal] of Object.entries(equipUnique)) {
+        if (uKey === "crestPowerBonusPct") continue;
         if (uKey === "gutsOnce") {
           uniqueEffects.gutsOnce = Math.max(uniqueEffects.gutsOnce || 0, Math.floor(Number(uVal) || 0));
         } else if (uKey === "healCleanseCount" || uKey === "assistExtraHits") {

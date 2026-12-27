@@ -6,6 +6,7 @@
 import {
   getRegionById,
   getSpotById,
+  supportsSecretDepth,
   SECRET_DEPTH_CONFIG,
   getSecretDepthMultipliers
 } from "../../data/regions.js";
@@ -119,7 +120,7 @@ export class DungeonEngine {
     this.phase = "choosing_node";
     this.region = region;
     this.spot = spot;
-    this.secretDepth = spot.is_secret_realm
+    this.secretDepth = supportsSecretDepth(spot)
       ? depthOverride !== null
         ? Math.max(0, Math.min(SECRET_DEPTH_CONFIG.maxDepth, Number(depthOverride) || 0))
         : getSelectedSecretDepth(this.state, spot.id)
@@ -978,7 +979,7 @@ export class DungeonEngine {
     }
 
     // 秘境の覚醒深度進行＆初制覇報酬
-    if (spot?.is_secret_realm) {
+    if (supportsSecretDepth(spot)) {
       const depthRes = advanceSecretRealmDepth(this.state, spot.id, this.secretDepth, {
         isDungeon: true
       });

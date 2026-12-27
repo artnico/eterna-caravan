@@ -7,6 +7,7 @@ import {
   GUILD_QUESTS,
   REPEATABLE_GUILD_QUESTS,
   BOARD_RUMORS,
+  supportsSecretDepth,
   SECRET_DEPTH_CONFIG,
   getSecretDepthMultipliers,
   getRegionById,
@@ -49,6 +50,7 @@ import {
   SHARD_IMPRINT_CONFIG,
   CREST_FUSION_RECIPES,
   getCraftRecipesByRegion,
+  getCaravanCraftRecipes,
   getTownShopByRegion
 } from "../../data/town.js";
 import {
@@ -1007,7 +1009,8 @@ function renderCrestFusionPanel(state) {
 
 function renderCraftSubTab(state, region) {
   const modeTabsHtml = [
-    { id: "local", label: "⚒️ ご当地製作" },
+    { id: "local", label: "⚒️ ご当地" },
+    { id: "caravan_craft", label: "⛵ 航路製作" },
     { id: "gacha", label: "🎲 紋章ガチャ" },
     { id: "fusion", label: "✨ 紋章融合" }
   ]
@@ -1028,7 +1031,10 @@ function renderCraftSubTab(state, region) {
     return `${headerTabs}${renderCrestFusionPanel(state)}`;
   }
 
-  const recipes = getCraftRecipesByRegion(region.id);
+  const recipes =
+    activeCraftMode === "caravan_craft"
+      ? getCaravanCraftRecipes()
+      : getCraftRecipesByRegion(region.id);
   const cardsHtml =
     recipes.length > 0
       ? recipes
@@ -2288,7 +2294,7 @@ function buildSpotDropHintHtml(spot, state) {
     }
   }
 
-  const maxUnlockedDepth = spot.is_secret_realm
+  const maxUnlockedDepth = supportsSecretDepth(spot)
     ? state.settings?.debugMode
       ? SECRET_DEPTH_CONFIG.maxDepth
       : getSecretRealmDepthState(state, spot.id).maxUnlocked
@@ -2304,7 +2310,7 @@ function buildSpotDropHintHtml(spot, state) {
     .map(([itemId, minDepth]) => {
       const found = discovered.has(itemId);
       const itemDef = found ? getItemById(itemId) : null;
-      const lockedByDepth = spot.is_secret_realm && minDepth > maxUnlockedDepth;
+      const lockedByDepth = supportsSecretDepth(spot) && minDepth > maxUnlockedDepth;
       const depthTag = minDepth > 0 ? `[深${minDepth}〜] ` : "";
       const label = found && itemDef ? `★ ${depthTag}${itemDef.name} ✓` : `★ ${depthTag}？？？`;
       return `<span class="map-unique-chip ${found ? "map-unique-found" : ""} ${lockedByDepth ? "map-unique-locked" : ""}">${label}</span>`;
@@ -2572,13 +2578,47 @@ export function renderWorldMapView(container, state, handlers = {}) {
             <button type="button" class="btn btn-small btn-recommend btn-enter-dungeon" data-region-id="${CARAVAN_ROUTE_REGION.id}" data-spot-id="${spot.id}">挑む</button>
           </div>
         `;
+    const dropHintHtml = buildSpotDropHintHtml(spot, state);
+    let depthSelectorHtml = "";
+    let effRecLv = spot.recommended_lv;
+    if (supportsSecretDepth(spot)) {
+      const dState = getSecretRealmDepthState(state, spot.id);
+      const dm = getSecretDepthMultipliers(dState.selected);
+      effRecLv = spot.recommended_lv + dm.levelAdd;
+      const maxD = SECRET_DEPTH_CONFIG.maxDepth || 5;
+      const limit = state.settings?.debugMode ? maxD : dState.maxUnlocked;
+      const btns = [];
+      for (let d = 0; d <= maxD; d++) {
+        const dUnlocked = d <= limit;
+        const dActive = d === dState.selected;
+        const dCleared = d >= 1 && dState.clearedDepths.includes(d);
+        btns.push(
+          `<button type="button" class="secret-depth-chip btn-secret-depth ${dActive ? "active" : ""} ${dCleared ? "cleared" : ""}" data-spot-id="${spot.id}" data-depth="${d}" ${dUnlocked ? "" : "disabled"}>${dUnlocked ? (dCleared ? `深${d}★` : `深${d}`) : `🔒${d}`}</button>`
+        );
+      }
+      const reqWins = SECRET_DEPTH_CONFIG.fieldWinsPerDepth || 25;
+      const progNote =
+        spot.type === "field"
+          ? dState.maxUnlocked < maxD || !dState.clearedDepths.includes(maxD)
+            ? ` ｜ 次深度/制覇まで ${dState.fieldWins}/${reqWins}勝（深${dState.maxUnlocked}）`
+            : " ｜ 全深度制覇済！"
+          : ` ｜ 解放済 最大深度 ${dState.maxUnlocked}/${maxD}`;
+      depthSelectorHtml = `
+        <div class="secret-depth-box">
+          <div class="hint-text" style="margin:0 0 4px;">✨ 覚醒深度：<strong>深度 ${dState.selected}</strong>（レア+${dm.rarityBonusAdd}% / ドロップ+${dm.dropRatePctAdd}% / 装備ステ+${dm.equipStatBonusPct}%）${progNote}</div>
+          <div class="secret-depth-chips">${btns.join("")}</div>
+        </div>
+      `;
+    }
     return `
       <div class="map-spot ${isCurrent ? "map-current" : ""}">
         <div style="flex:1; min-width:0;">
           <strong>${spot.name}</strong>
           <span class="badge badge-unique">${spot.route_tag || "特別航路"}</span>
-          <div class="hint-text">${typeLabel}（推奨 Lv.${spot.recommended_lv}）</div>
+          <div class="hint-text">${typeLabel}（推奨 Lv.${effRecLv}）</div>
           <div class="hint-text" style="margin-top:2px;">${spot.description}</div>
+          ${depthSelectorHtml}
+          ${dropHintHtml}
         </div>
         ${actionHtml}
       </div>

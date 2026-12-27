@@ -538,6 +538,203 @@ export const CRAFT_RECIPES = [
       { materialId: "mat_dg_aeterna_ether", count: 1 },
       { materialId: "mat_astral_crystal", count: 4 }
     ]
+  },
+
+  // === キャラバン特別航路・専用クラフト 12レシピ（手薄12カテゴリを完全補完） ===
+  // --- R2 航路製作（4レシピ） ---
+  {
+    id: "recipe_route_r2_mace",
+    regionId: "caravan_routes",
+    requiredCaravanRank: 2,
+    name: "黄金隊商の商鎚（航路製作）",
+    description: "黄金塊×6＋ザハール香辛料×4＋ベルーガ真珠×4（エピック確定・メイス）。",
+    outputType: "equipment",
+    baseItemId: "craft_route_r2_mace",
+    rarity: "epic",
+    goldCost: 1800,
+    materials: [
+      { materialId: "mat_route_gold_ingot", count: 6 },
+      { materialId: "mat_desert_spice", count: 4 },
+      { materialId: "mat_beluga_pearl", count: 4 }
+    ]
+  },
+  {
+    id: "recipe_route_r2_wand",
+    regionId: "caravan_routes",
+    requiredCaravanRank: 2,
+    name: "鑑定師の琥珀杖（航路製作）",
+    description: "黄金塊×6＋太陽琥珀×6＋古代魔導片×6（エピック確定・ワンド／クレスト増幅+18%）。",
+    outputType: "equipment",
+    baseItemId: "craft_route_r2_wand",
+    rarity: "epic",
+    goldCost: 1900,
+    materials: [
+      { materialId: "mat_route_gold_ingot", count: 6 },
+      { materialId: "mat_sun_amber", count: 6 },
+      { materialId: "mat_ancient_shard", count: 6 }
+    ]
+  },
+  {
+    id: "recipe_route_r2_offdagger",
+    regionId: "caravan_routes",
+    requiredCaravanRank: 2,
+    name: "砂塵の二連小太刀（航路製作）",
+    description: "黄金塊×5＋精密歯車×4＋深海獣の蒼鱗×6（エピック確定・副短剣／援護追撃）。",
+    outputType: "equipment",
+    baseItemId: "craft_route_r2_offdagger",
+    rarity: "epic",
+    goldCost: 1750,
+    materials: [
+      { materialId: "mat_route_gold_ingot", count: 5 },
+      { materialId: "mat_precision_gear", count: 4 },
+      { materialId: "mat_beluga_scale", count: 6 }
+    ]
+  },
+  {
+    id: "recipe_route_r2_quiver",
+    regionId: "caravan_routes",
+    requiredCaravanRank: 2,
+    name: "疾風の交易矢筒（航路製作）",
+    description: "黄金塊×5＋風精の欠片×10＋ベルーガ真珠×4（エピック確定・矢筒／トレハン）。",
+    outputType: "equipment",
+    baseItemId: "craft_route_r2_quiver",
+    rarity: "epic",
+    goldCost: 1750,
+    materials: [
+      { materialId: "mat_route_gold_ingot", count: 5 },
+      { materialId: "mat_wind_feather", count: 10 },
+      { materialId: "mat_beluga_pearl", count: 4 }
+    ]
+  },
+  // --- R3 航路製作（4レシピ） ---
+  {
+    id: "recipe_route_r3_staff",
+    regionId: "caravan_routes",
+    requiredCaravanRank: 3,
+    name: "雷嵐の大星杖（航路製作）",
+    description: "超蒸気核×6＋万年氷×6＋高圧蒸気コア×8（エピック確定・長杖／異常特効）。",
+    outputType: "equipment",
+    baseItemId: "craft_route_r3_staff",
+    rarity: "epic",
+    goldCost: 3400,
+    materials: [
+      { materialId: "mat_route_steam_core", count: 6 },
+      { materialId: "mat_eternal_ice", count: 6 },
+      { materialId: "mat_steam_core", count: 8 }
+    ]
+  },
+  {
+    id: "recipe_route_r3_magazine",
+    regionId: "caravan_routes",
+    requiredCaravanRank: 3,
+    name: "高圧蒸気ドラム弾倉（航路製作）",
+    description: "超蒸気核×6＋精密歯車×8＋太陽琥珀×6（エピック確定・弾倉／連撃漸増）。",
+    outputType: "equipment",
+    baseItemId: "craft_route_r3_magazine",
+    rarity: "epic",
+    goldCost: 3200,
+    materials: [
+      { materialId: "mat_route_steam_core", count: 6 },
+      { materialId: "mat_precision_gear", count: 8 },
+      { materialId: "mat_sun_amber", count: 6 }
+    ]
+  },
+  {
+    id: "recipe_route_r3_axe",
+    regionId: "caravan_routes",
+    requiredCaravanRank: 3,
+    name: "溶鉄炉の重戦斧（航路製作）",
+    description: "超蒸気核×7＋古氷竜の鱗×8＋秘伝オリハルコン歯車×1（レジェンダリー確定・斧／吸血上限突破）。",
+    outputType: "equipment",
+    baseItemId: "craft_route_r3_axe",
+    rarity: "legendary",
+    goldCost: 4200,
+    materials: [
+      { materialId: "mat_route_steam_core", count: 7 },
+      { materialId: "mat_dragon_scale", count: 8 },
+      { materialId: "mat_dg_gearheim_alloy", count: 1 }
+    ]
+  },
+  {
+    id: "recipe_route_r3_shield",
+    regionId: "caravan_routes",
+    requiredCaravanRank: 3,
+    name: "蒸気要塞の大盾（航路製作）",
+    description: "超蒸気核×7＋古氷竜の鱗×8＋永凍の蒼氷核×1（レジェンダリー確定・盾／かばう＆棘）。",
+    outputType: "equipment",
+    baseItemId: "craft_route_r3_shield",
+    rarity: "legendary",
+    goldCost: 4200,
+    materials: [
+      { materialId: "mat_route_steam_core", count: 7 },
+      { materialId: "mat_dragon_scale", count: 8 },
+      { materialId: "mat_dg_nornheim_heart", count: 1 }
+    ]
+  },
+  // --- R4 航路製作（4レシピ） ---
+  {
+    id: "recipe_route_r4_bow",
+    regionId: "caravan_routes",
+    requiredCaravanRank: 4,
+    name: "星屑雲海の天弓（航路製作）",
+    description: "原初星砂×8＋星辰結晶×10＋万年氷×8（レジェンダリー確定・弓／援護回数+1）。",
+    outputType: "equipment",
+    baseItemId: "craft_route_r4_bow",
+    rarity: "legendary",
+    goldCost: 8500,
+    materials: [
+      { materialId: "mat_route_astral_dust", count: 8 },
+      { materialId: "mat_astral_crystal", count: 10 },
+      { materialId: "mat_eternal_ice", count: 8 }
+    ]
+  },
+  {
+    id: "recipe_route_r4_dagger",
+    regionId: "caravan_routes",
+    requiredCaravanRank: 4,
+    name: "星界影踏みの双刃（航路製作）",
+    description: "原初星砂×8＋星辰結晶×10＋太陽王の黄金砂晶×1（レジェンダリー確定・短剣／異常特効）。",
+    outputType: "equipment",
+    baseItemId: "craft_route_r4_dagger",
+    rarity: "legendary",
+    goldCost: 8500,
+    materials: [
+      { materialId: "mat_route_astral_dust", count: 8 },
+      { materialId: "mat_astral_crystal", count: 10 },
+      { materialId: "mat_dg_zahar_gold_sand", count: 1 }
+    ]
+  },
+  {
+    id: "recipe_route_r4_greatsword",
+    regionId: "caravan_routes",
+    requiredCaravanRank: 4,
+    name: "天蓋断ちの星大剣（航路製作）",
+    description: "原初星砂×9＋古氷竜の鱗×12＋星環の原初エーテル×1（レジェンダリー確定・大剣／不屈）。",
+    outputType: "equipment",
+    baseItemId: "craft_route_r4_greatsword",
+    rarity: "legendary",
+    goldCost: 9800,
+    materials: [
+      { materialId: "mat_route_astral_dust", count: 9 },
+      { materialId: "mat_dragon_scale", count: 12 },
+      { materialId: "mat_dg_aeterna_ether", count: 1 }
+    ]
+  },
+  {
+    id: "recipe_route_r4_spear",
+    regionId: "caravan_routes",
+    requiredCaravanRank: 4,
+    name: "蒼穹星竜の飛空槍（航路製作）",
+    description: "原初星砂×9＋星辰結晶×12＋星環の原初エーテル×1（レジェンダリー確定・槍／固有技付き）。",
+    outputType: "equipment",
+    baseItemId: "craft_route_r4_spear",
+    rarity: "legendary",
+    goldCost: 9800,
+    materials: [
+      { materialId: "mat_route_astral_dust", count: 9 },
+      { materialId: "mat_astral_crystal", count: 12 },
+      { materialId: "mat_dg_aeterna_ether", count: 1 }
+    ]
   }
 ];
 
@@ -996,6 +1193,14 @@ export function getCraftRecipesByRegion(regionId) {
 }
 
 /**
+ * キャラバン特別航路の専用クラフトレシピ一覧を返す
+ * @returns {Array<object>}
+ */
+export function getCaravanCraftRecipes() {
+  return CRAFT_RECIPES.filter((r) => r.regionId === "caravan_routes");
+}
+
+/**
  * レシピIDからクラフトレシピを取得する
  * @param {string} recipeId
  * @returns {object|undefined}
@@ -1182,13 +1387,26 @@ export const CREST_FUSION_RECIPES = [
   {
     id: "fusion_chrono_hourglass",
     name: "逆転砂時計の紋章",
-    description: "会心CT短縮＆危機時の全浄化自動障壁を備えた逆転ギミック紋章（錬成OP2枠確定）。",
+    description: "会心時に固有技CT短縮＆危機時の全浄化自動障壁を備えた逆転ギミック紋章（錬成OP2枠確定）。",
     requiredCrestIds: ["crest_void_star", "crest_ancient_knight"],
     outputCrestId: "crest_fusion_chrono_hourglass",
     goldCost: 3400,
     materials: [
       { materialId: "mat_steam_core", count: 14 },
       { materialId: "mat_astral_crystal", count: 14 }
+    ]
+  },
+  {
+    id: "fusion_route_star_compass",
+    name: "星海航路の羅針紋",
+    description: "援護追撃回数+1＆連撃漸増+5%/段＆開幕CT加速の特別航路ギミック紋章（錬成OP2枠確定）。",
+    requiredCrestIds: ["crest_beluga_storm", "crest_gear_core"],
+    outputCrestId: "crest_route_star_compass",
+    goldCost: 4800,
+    materials: [
+      { materialId: "mat_route_gold_ingot", count: 8 },
+      { materialId: "mat_route_steam_core", count: 8 },
+      { materialId: "mat_route_astral_dust", count: 8 }
     ]
   }
 ];

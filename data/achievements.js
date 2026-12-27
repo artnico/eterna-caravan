@@ -568,6 +568,50 @@ export const ACHIEVEMENTS = [
     condition: { type: "clear_spot", spotId: "caravan_r4_sky_sanctuary", target: 1 },
     rewards: { gold: 50000, protectStone: 2 },
     bonus: { dropRatePct: 3, rarityUpPct: 8 }
+  },
+  {
+    id: "ach_monsters_100",
+    category: "adventure",
+    name: "百魔の記録者",
+    description: "魔物図鑑で累計100種以上と遭遇・討伐する。",
+    awardTitle: "百魔を見極めし者",
+    condition: { type: "seen_monsters", target: 100 },
+    rewards: { gold: 25000, protectStone: 1 },
+    bonus: { expGainPct: 3, dropRatePct: 2 }
+  },
+  {
+    id: "ach_unique_120",
+    category: "treasure",
+    name: "星海の秘宝王",
+    description: "固有レアドロップ装備を累計120種発見する。",
+    awardTitle: "星海の秘宝王",
+    condition: { type: "unique_drops", target: 120 },
+    rewards: { gold: 60000, protectStone: 3 },
+    bonus: { dropRatePct: 3, rarityUpPct: 10 }
+  },
+  {
+    id: "ach_caravan_bosses_all",
+    category: "adventure",
+    name: "三航路の制覇者",
+    description: "特別航路の3大ボス（エルドラドス・バルカンギア・ウラノス）をすべて撃破する。",
+    awardTitle: "三航路の制覇者",
+    condition: {
+      type: "kill_enemies_all",
+      enemyIds: ["boss_route_eldorados", "boss_route_vulcan_gear", "boss_route_uranus"],
+      target: 3
+    },
+    rewards: { gold: 45000, protectStone: 2 },
+    bonus: { goldGainPct: 4, rarityUpPct: 6 }
+  },
+  {
+    id: "ach_caravan_depth_5",
+    category: "adventure",
+    name: "深淵航路の開拓王",
+    description: "いずれかの特別航路スポットで覚醒深度5を制覇する。",
+    awardTitle: "深淵航路の開拓王",
+    condition: { type: "caravan_max_depth_cleared", target: 5 },
+    rewards: { gold: 120000, protectStone: 4 },
+    bonus: { expGainPct: 4, jobExpPct: 5, rarityUpPct: 10 }
   }
 ];
 

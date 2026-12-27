@@ -969,15 +969,23 @@ export function imprintAffixShard(state, uid, affixId) {
  * @returns {{ canCraft: boolean, rankMet: boolean, alreadyOwned: boolean, missing: Array<string> }}
  */
 export function getCraftRecipeStatus(state, recipe) {
+  const isCaravanRecipe = Boolean(recipe.requiredCaravanRank);
   const townRank = state.regionContrib?.[recipe.regionId]?.rank || 1;
-  const rankMet = townRank >= (recipe.requiredTownRank || 1);
+  const caravanRank = state.caravan?.rank || 1;
+  const rankMet = isCaravanRecipe
+    ? caravanRank >= recipe.requiredCaravanRank
+    : townRank >= (recipe.requiredTownRank || 1);
   const alreadyOwned =
     recipe.outputType === "keyItem" &&
     (state.inventory?.keyItems || []).some((k) => k.id === recipe.keyItem?.id);
 
   const missing = [];
   if (!rankMet) {
-    missing.push(`街ランク Lv.${recipe.requiredTownRank}`);
+    missing.push(
+      isCaravanRecipe
+        ? `旅団Rank ${recipe.requiredCaravanRank}`
+        : `街ランク Lv.${recipe.requiredTownRank}`
+    );
   }
   if (alreadyOwned) {
     missing.push("獲得済み");
@@ -1036,7 +1044,9 @@ export function craftRecipe(state, recipeId) {
     state.inventory.keyItems.push({ ...recipe.keyItem });
     recordStatIncrement(state, "totalCrafts", 1);
     processPartyActionTags(state, state.party || [], ["adventure:craft", "adventure:trade"], 1);
-    addRegionContrib(state, recipe.regionId, 8);
+    const contribRegionId =
+      recipe.regionId === "caravan_routes" ? state.currentRegionId || "arcadia" : recipe.regionId;
+    addRegionContrib(state, contribRegionId, 8);
     const msg = `🗝 秘宝『${recipe.keyItem.name}』をクラフトした！`;
     appendBattleLog(state, msg, "loot");
     saveState(state);
@@ -1050,7 +1060,9 @@ export function craftRecipe(state, recipeId) {
     recordStatIncrement(state, "totalCrafts", 1);
     const mat = getMaterialById(recipe.materialId);
     processPartyActionTags(state, state.party || [], ["adventure:craft", "adventure:trade"], 1);
-    addRegionContrib(state, recipe.regionId, 4);
+    const contribRegionId =
+      recipe.regionId === "caravan_routes" ? state.currentRegionId || "arcadia" : recipe.regionId;
+    addRegionContrib(state, contribRegionId, 4);
     const msg = `🛡 【${mat ? mat.name : recipe.materialId}】×${qty} を精製した！`;
     appendBattleLog(state, msg, "loot");
     saveState(state);
