@@ -74,7 +74,23 @@ import {
   getMaterialDonateContrib
 } from "../engine/townEngine.js";
 import {
+  CARAVAN_RANKS,
+  CARAVAN_FACILITIES,
+  CARAVAN_ROUTE_REGION,
+  CARAVAN_SPECIAL_SPOTS,
+  getCaravanRankDef,
+  getCaravanFacilityById,
+  getFacilityUpgradeCost
+} from "../../data/caravan.js";
+import {
+  getCaravanFacilityLevel,
+  getCaravanFacilityLevelSum,
+  getCaravanRankStatus,
+  isCaravanSpotUnlocked
+} from "../engine/caravanEngine.js";
+import {
   getAllMembers,
+  getCaravanBonuses,
   getCompletedExpeditionCount,
   getSecretRealmDepthState,
   isBabelTowerUnlocked,
@@ -93,7 +109,7 @@ import { renderEquipStatsBlock, formatEquipElementBadge } from "./partyView.js";
 
 let rumorOffset = 0;
 let lastTownFeedback = "";
-let activeTownSubTab = "guild"; // guild | forge | craft | market | tavern
+let activeTownSubTab = "guild"; // guild | forge | craft | market | tavern | caravan
 let activeCraftMode = "local"; // local | gacha | fusion
 let selectedGachaCrestUids = [];
 let selectedCatalystMatId = null;
@@ -1234,7 +1250,8 @@ export function renderTownView(container, state, handlers = {}) {
         : completedExpCount > 0
           ? `🍻 酒場(${completedExpCount})`
           : "🍻 酒場"
-    }
+    },
+    { id: "caravan", label: "🚐 キャラバン" }
   ];
 
   const subTabsHtml = subTabs
@@ -1255,6 +1272,8 @@ export function renderTownView(container, state, handlers = {}) {
     subBodyHtml = renderMarketSubTab(state, region);
   } else if (activeTownSubTab === "tavern") {
     subBodyHtml = renderTavernSubTab(state, region);
+  } else if (activeTownSubTab === "caravan") {
+    subBodyHtml = renderCaravanSubTab(state);
   } else {
     subBodyHtml = renderGuildSubTab(state, region);
   }
@@ -1296,6 +1315,36 @@ export function renderTownView(container, state, handlers = {}) {
       }
       lastTownFeedback = "";
       renderTownView(container, state, handlers);
+    });
+  }
+
+  // キャラバン進化・設備強化・稼働スロット切替
+  const caravanRankBtn = container.querySelector("#btn-upgrade-caravan-rank");
+  if (caravanRankBtn) {
+    caravanRankBtn.addEventListener("click", () => {
+      if (handlers.onUpgradeCaravanRank) {
+        const res = handlers.onUpgradeCaravanRank();
+        lastTownFeedback = res?.message || "";
+        renderTownView(container, state, handlers);
+      }
+    });
+  }
+  for (const btn of container.querySelectorAll(".btn-upgrade-facility")) {
+    btn.addEventListener("click", () => {
+      if (handlers.onUpgradeCaravanFacility) {
+        const res = handlers.onUpgradeCaravanFacility(btn.dataset.facilityId);
+        lastTownFeedback = res?.message || "";
+        renderTownView(container, state, handlers);
+      }
+    });
+  }
+  for (const btn of container.querySelectorAll(".btn-toggle-caravan-slot")) {
+    btn.addEventListener("click", () => {
+      if (handlers.onToggleCaravanSlot) {
+        const res = handlers.onToggleCaravanSlot(btn.dataset.facilityId);
+        lastTownFeedback = res?.message || "";
+        renderTownView(container, state, handlers);
+      }
     });
   }
 
@@ -1716,6 +1765,191 @@ export function renderTownView(container, state, handlers = {}) {
  * @param {object} region
  * @returns {string}
  */
+/**
+ * 街サブタブ「🚐 キャラバン」：馬車進化・稼働スロット・全7設備の強化＆切替
+ * @param {object} state
+ * @returns {string}
+ */
+function renderCaravanSubTab(state) {
+  const status = getCaravanRankStatus(state);
+  const rankDef = status.currentRankDef;
+  const activeSlots = Array.isArray(state?.caravan?.activeSlots) ? state.caravan.activeSlots : [];
+  const totalFacLv = getCaravanFacilityLevelSum(state);
+  const bonus = getCaravanBonuses(state);
+
+  const slotPills = [];
+  for (let i = 0; i < rankDef.activeSlots; i++) {
+    const id = activeSlots[i];
+    const fac = id ? getCaravanFacilityById(id) : null;
+    if (fac) {
+      const lv = getCaravanFacilityLevel(state, fac.id);
+      slotPills.push(`<span class="caravan-slot-pill">${fac.icon} ${fac.shortName} Lv.${lv}</span>`);
+    } else {
+      slotPills.push(`<span class="caravan-slot-pill empty">＋ 空きスロット</span>`);
+    }
+  }
+
+  const bonusLabelDefs = [
+    ["expGainPct", "EXP", "%"],
+    ["postBattleHealPct", "連戦回復", "%"],
+    ["jobExpPct", "ジョブEXP", "%"],
+    ["skillExpBonusPct", "スキルEXP", "%"],
+    ["masteryExpBonusPct", "熟練度EXP", "%"],
+    ["goldGainPct", "獲得G", "%"],
+    ["dropRatePct", "ドロップ", "%"],
+    ["rarityUpPct", "レア度", "%"],
+    ["smithDiscountPct", "工房割引", "%", "-"],
+    ["overtuneBreakCutPct", "OT破損軽減", "%"],
+    ["crestDoubleOpPct", "練成OP2枠", "%"],
+    ["rareMaterialPct", "レア素材", "%"],
+    ["hiddenSpotRatePct", "隠し発見", "%"],
+    ["chainContinuePct", "連鎖継続", "%"],
+    ["expeditionTimeCutPct", "遠征短縮", "%", "-"],
+    ["expeditionRewardPct", "遠征報酬", "%"],
+    ["dungeonPotionBonus", "迷宮薬", ""],
+    ["tickReductionMs", "間隔", "ms", "-"],
+    ["initCtPct", "開幕CT", ""],
+    ["statusResistPct", "異常耐性", "%"],
+    ["dmgCutPct", "被ダメ軽減", "%"],
+    ["healPowerPct", "回復力", "%"],
+    ["defeatExpPct", "敗戦EXP", "%"]
+  ];
+  const bonusChipsHtml = bonusLabelDefs
+    .filter(([k]) => (bonus[k] || 0) > 0)
+    .map(
+      ([k, label, unit, sign = "+"]) =>
+        `<span class="chip">${label} ${sign}${bonus[k]}${unit}</span>`
+    )
+    .join("");
+
+  let nextRankHtml = `<div class="hint-text" style="margin-top:8px;">✨ 最高ランク『${rankDef.name}』に到達済みです！全設備のLv.10制覇を目指しましょう。</div>`;
+  if (!status.isMaxRank && status.nextRankDef) {
+    const condHtml = status.conditions
+      .map((c) => {
+        const curText = c.type === "gold" ? `${c.current.toLocaleString()}G` : c.current;
+        const tgtText = c.type === "gold" ? `${c.target.toLocaleString()}G` : c.target;
+        return `<span class="caravan-cost-chip ${c.met ? "met" : "lack"}">${
+          c.met ? "✓" : "・"
+        } ${c.label} ${curText}/${tgtText}</span>`;
+      })
+      .join("");
+    nextRankHtml = `
+      <div class="caravan-cost-row" style="margin-top:8px;">
+        <div style="flex:1; min-width:180px;">
+          <div class="hint-text" style="margin:0 0 4px;">
+            次ランク：<strong>${status.nextRankDef.icon} ${status.nextRankDef.name}</strong>（Rank ${status.nextRankDef.rank}）
+          </div>
+          <div class="hint-text" style="margin:0 0 5px;">${status.nextRankDef.unlockSummary}</div>
+          <div class="caravan-cost-chips">${condHtml}</div>
+        </div>
+        <button type="button" class="btn btn-small btn-primary" id="btn-upgrade-caravan-rank" ${
+          status.canUpgrade ? "" : "disabled"
+        }>馬車を進化する</button>
+      </div>
+    `;
+  }
+
+  const facilityCardsHtml = CARAVAN_FACILITIES.map((fac) => {
+    const lv = getCaravanFacilityLevel(state, fac.id);
+    const isActive = activeSlots.includes(fac.id);
+    const isMaxTotal = lv >= 10;
+    const isRankCapped = !isMaxTotal && lv >= rankDef.maxFacilityLevel;
+
+    let costRowHtml = "";
+    if (isMaxTotal) {
+      costRowHtml = `<div class="caravan-cost-row"><span class="badge badge-master">MAX Lv.10</span></div>`;
+    } else if (isRankCapped) {
+      costRowHtml = `<div class="caravan-cost-row"><span class="hint-text">馬車ランク上限（Lv.${rankDef.maxFacilityLevel}）に到達。馬車を進化させると更に強化できます。</span></div>`;
+    } else {
+      const nextLv = lv + 1;
+      const cost = getFacilityUpgradeCost(fac.id, nextLv);
+      const haveGold = Number(state.gold) || 0;
+      const goldOk = haveGold >= cost.gold;
+      const matChips = cost.materials.map((m) => {
+        const mDef = getMaterialById(m.id);
+        const have = Number(state.inventory?.materials?.[m.id]) || 0;
+        const ok = have >= m.count;
+        return {
+          ok,
+          html: `<span class="caravan-cost-chip ${ok ? "met" : "lack"}">${
+            mDef ? mDef.name : m.id
+          } ${have}/${m.count}</span>`
+        };
+      });
+      const canBuy = goldOk && matChips.every((c) => c.ok);
+      costRowHtml = `
+        <div class="caravan-cost-row">
+          <div class="caravan-cost-chips">
+            <span class="caravan-cost-chip ${goldOk ? "met" : "lack"}">${cost.gold.toLocaleString()} G</span>
+            ${matChips.map((c) => c.html).join("")}
+          </div>
+          <button type="button" class="btn btn-small btn-primary btn-upgrade-facility" data-facility-id="${fac.id}" ${
+            canBuy ? "" : "disabled"
+          }>${lv === 0 ? "建設 Lv.1" : `強化 Lv.${nextLv}`}</button>
+        </div>
+      `;
+    }
+
+    const slotBtnHtml =
+      lv > 0
+        ? `<button type="button" class="btn btn-mini ${
+            isActive ? "btn-primary" : ""
+          } btn-toggle-caravan-slot" data-facility-id="${fac.id}">${
+            isActive ? "稼働中✓" : "稼働セット"
+          }</button>`
+        : `<span class="badge badge-subtle">未建設</span>`;
+
+    return `
+      <div class="caravan-facility-card ${isActive ? "active" : ""}">
+        <div class="caravan-facility-top">
+          <div>
+            <strong>${fac.icon} ${fac.name}</strong>
+            <span class="badge ${lv > 0 ? "badge-job-lv" : "badge-subtle"}">Lv.${lv} / ${rankDef.maxFacilityLevel}</span>
+          </div>
+          ${slotBtnHtml}
+        </div>
+        <div class="caravan-facility-effects">
+          <div>${fac.description}</div>
+          <div>永続：<strong>${fac.passiveSummary}</strong></div>
+          <div>稼働：<strong>${fac.activeSummary}</strong></div>
+        </div>
+        ${costRowHtml}
+      </div>
+    `;
+  }).join("");
+
+  return `
+    <section class="card">
+      <div class="caravan-rank-hero">
+        <div class="caravan-rank-icon">${rankDef.icon}</div>
+        <div style="flex:1; min-width:0;">
+          <div class="section-header-row" style="margin-bottom:2px;">
+            <h3 style="margin:0;">${rankDef.name}</h3>
+            <span class="badge badge-master">旅団 Rank ${rankDef.rank} / ${CARAVAN_RANKS.length}</span>
+          </div>
+          <div class="hint-text" style="margin:0;">${rankDef.description}</div>
+          <div class="hint-text" style="margin:2px 0 0;">設備合計 Lv.${totalFacLv} ／ 上限 Lv.${rankDef.maxFacilityLevel} ／ 稼働 ${activeSlots.length}/${rankDef.activeSlots}枠</div>
+        </div>
+      </div>
+      <div class="caravan-slot-bar">${slotPills.join("")}</div>
+      ${
+        bonusChipsHtml
+          ? `<div class="caravan-bonus-summary">${bonusChipsHtml}</div>`
+          : `<div class="hint-text" style="margin-top:6px;">設備を強化・稼働すると旅団全体へボーナスが乗ります。</div>`
+      }
+      ${nextRankHtml}
+    </section>
+
+    <section class="card">
+      <div class="section-header-row">
+        <h3>🚐 キャラバン設備（全7種）</h3>
+        <span class="hint-text">永続＋稼働スロット切替型</span>
+      </div>
+      <div class="caravan-facility-list">${facilityCardsHtml}</div>
+    </section>
+  `;
+}
+
 function renderTavernSubTab(state, region) {
   if (!isTavernUnlocked(state)) {
     const unlockedCount = (state.unlockedRegions || []).length;
@@ -2304,6 +2538,79 @@ export function renderWorldMapView(container, state, handlers = {}) {
       </section>
     `;
 
+  const caravanRank = state?.caravan?.rank || 1;
+  const caravanRankDef = getCaravanRankDef(caravanRank);
+  const caravanSpotRows = CARAVAN_SPECIAL_SPOTS.map((spot) => {
+    const unlocked = isCaravanSpotUnlocked(state, spot);
+    const reqDef = getCaravanRankDef(spot.required_caravan_rank || 1);
+    const isCurrent = state.currentSpotId === spot.id;
+    const isCleared = clearedDungeons.includes(spot.id);
+    if (!unlocked) {
+      return `
+        <div class="map-spot map-locked">
+          <div style="flex:1; min-width:0;">
+            <strong>🔒 ${spot.name}</strong>
+            <span class="badge badge-subtle">${spot.route_tag || "特別航路"}</span>
+            <div class="hint-text">旅団 Rank ${reqDef.rank}『${reqDef.icon}${reqDef.name}』で解放（推奨 Lv.${spot.recommended_lv}）</div>
+          </div>
+          <span class="badge badge-paused">Rank ${reqDef.rank}</span>
+        </div>
+      `;
+    }
+    const typeLabel =
+      spot.type === "field"
+        ? `特別航路（自動周回）`
+        : `特別航路ダンジョン（${spot.steps || 5}層）`;
+    const actionHtml =
+      spot.type === "field"
+        ? isCurrent
+          ? `<span class="badge">周回中</span>`
+          : `<button type="button" class="btn btn-small btn-primary btn-move-spot" data-region-id="${CARAVAN_ROUTE_REGION.id}" data-spot-id="${spot.id}">ここへ移動</button>`
+        : `
+          <div class="btn-group">
+            ${isCleared ? `<span class="badge badge-subtle">踏破済</span>` : ""}
+            <button type="button" class="btn btn-small btn-recommend btn-enter-dungeon" data-region-id="${CARAVAN_ROUTE_REGION.id}" data-spot-id="${spot.id}">挑む</button>
+          </div>
+        `;
+    return `
+      <div class="map-spot ${isCurrent ? "map-current" : ""}">
+        <div style="flex:1; min-width:0;">
+          <strong>${spot.name}</strong>
+          <span class="badge badge-unique">${spot.route_tag || "特別航路"}</span>
+          <div class="hint-text">${typeLabel}（推奨 Lv.${spot.recommended_lv}）</div>
+          <div class="hint-text" style="margin-top:2px;">${spot.description}</div>
+        </div>
+        ${actionHtml}
+      </div>
+    `;
+  }).join("");
+  const caravanExpanded = mapExpandedState.has("caravan_routes")
+    ? mapExpandedState.get("caravan_routes")
+    : caravanRank >= 2;
+  const caravanRouteBlock = `
+    <section class="card caravan-route-card">
+      <button
+        type="button"
+        class="map-region-toggle"
+        data-region-toggle="caravan_routes"
+        aria-expanded="${String(caravanExpanded)}"
+      >
+        <div class="map-region-toggle-left">
+          <strong>⛵ キャラバン特別航路</strong>
+          <span class="badge badge-subtle">${caravanRankDef.icon} Rank ${caravanRank}</span>
+        </div>
+        <div class="map-region-toggle-right">
+          <span class="map-caret">${caravanExpanded ? "▾" : "▸"}</span>
+        </div>
+      </button>
+      ${
+        caravanExpanded
+          ? `<div class="hint-text" style="margin:6px 0;">街・ギルド ＞『🚐 キャラバン』で馬車を進化させると解放されます。</div><div class="map-spots">${caravanSpotRows}</div>`
+          : ""
+      }
+    </section>
+  `;
+
   container.innerHTML = `
     <div class="stack-layout">
       <section class="card info-strip">
@@ -2318,6 +2625,7 @@ export function renderWorldMapView(container, state, handlers = {}) {
         <button type="button" class="btn btn-small btn-primary" id="btn-map-open-encyclopedia">開く</button>
       </section>
       ${babelCardHtml}
+      ${caravanRouteBlock}
       ${regionBlocks}
     </div>
   `;

@@ -43,6 +43,12 @@ import {
 import { REGIONS, SECRET_DEPTH_CONFIG } from "../data/regions.js";
 import { BABEL_TOWER_CONFIG } from "../data/babel.js";
 import { RELICS } from "../data/relics.js";
+import {
+  CARAVAN_RANKS,
+  CARAVAN_FACILITIES,
+  getCaravanRankDef,
+  getCaravanFacilityById
+} from "../data/caravan.js";
 import { getAchievementById } from "../data/achievements.js";
 import {
   getInnatePassiveById,
@@ -169,8 +175,13 @@ export function createInitialRecords() {
 
 export function createInitialState() {
   const initial = {
-    version: 15,
+    version: 16,
     currentRegionId: "arcadia",
+    caravan: {
+      rank: 1,
+      facilities: {},
+      activeSlots: []
+    },
     sharedMasteries: {
       gathering_excavation: { rank: 1, exp: 0 },
       appraisal_treasure: { rank: 1, exp: 0 }
@@ -331,7 +342,32 @@ function migrateState(state) {
   const merged = {
     ...base,
     ...state,
-    version: 15,
+    version: 16,
+    caravan: (() => {
+      const raw = state.caravan && typeof state.caravan === "object" ? state.caravan : {};
+      const rank = Math.max(
+        1,
+        Math.min(CARAVAN_RANKS.length, Math.floor(Number(raw.rank) || 1))
+      );
+      const rankDef = getCaravanRankDef(rank);
+      const facilities = {};
+      if (raw.facilities && typeof raw.facilities === "object") {
+        for (const fac of CARAVAN_FACILITIES) {
+          const lv = Math.max(0, Math.min(10, Math.floor(Number(raw.facilities[fac.id]) || 0)));
+          if (lv > 0) facilities[fac.id] = lv;
+        }
+      }
+      const rawSlots = Array.isArray(raw.activeSlots) ? raw.activeSlots : [];
+      const activeSlots = [];
+      for (const id of rawSlots) {
+        if (!getCaravanFacilityById(id)) continue;
+        if ((facilities[id] || 0) <= 0) continue;
+        if (activeSlots.includes(id)) continue;
+        if (activeSlots.length >= rankDef.activeSlots) break;
+        activeSlots.push(id);
+      }
+      return { rank, facilities, activeSlots };
+    })(),
     sharedMasteries: (() => {
       const out = {};
       for (const [mId, raw] of Object.entries(state.sharedMasteries || {})) {
@@ -778,7 +814,72 @@ export function isRelicActive(state, relicId) {
 }
 
 /**
- * 有効な時空歯車片による行動間隔短縮合計（ms）を返す
+ * キャラバン設備（永続パッシブ＋稼働スロット装着分）の合計ボーナスを返す
+ * @param {object|null|undefined} state
+ * @returns {object}
+ */
+export function getCaravanBonuses(state) {
+  const totals = {
+    expGainPct: 0,
+    postBattleHealPct: 0,
+    jobExpPct: 0,
+    skillExpBonusPct: 0,
+    masteryExpBonusPct: 0,
+    goldGainPct: 0,
+    dropRatePct: 0,
+    rarityUpPct: 0,
+    smithDiscountPct: 0,
+    overtuneBreakCutPct: 0,
+    crestDoubleOpPct: 0,
+    rareMaterialPct: 0,
+    hiddenSpotRatePct: 0,
+    chainContinuePct: 0,
+    expeditionTimeCutPct: 0,
+    expeditionRewardPct: 0,
+    dungeonPotionBonus: 0,
+    tickReductionMs: 0,
+    initCtPct: 0,
+    statusResistPct: 0,
+    dmgCutPct: 0,
+    healPowerPct: 0,
+    defeatExpPct: 0
+  };
+  const caravan = state?.caravan;
+  if (!caravan || typeof caravan !== "object") return totals;
+
+  const facilities = caravan.facilities || {};
+  const activeSet = new Set(Array.isArray(caravan.activeSlots) ? caravan.activeSlots : []);
+
+  for (const fac of CARAVAN_FACILITIES) {
+    const lv = Math.max(0, Math.min(10, Math.floor(Number(facilities[fac.id]) || 0)));
+    if (lv <= 0) continue;
+    for (const [k, v] of Object.entries(fac.passivePerLv || {})) {
+      if (totals[k] !== undefined) totals[k] += v * lv;
+    }
+    if (activeSet.has(fac.id)) {
+      for (const [k, v] of Object.entries(fac.activePerLv || {})) {
+        if (totals[k] !== undefined) totals[k] += v * lv;
+      }
+      for (const ms of fac.dungeonPotionMilestones || []) {
+        if (lv >= ms.level) {
+          totals.dungeonPotionBonus = Math.max(totals.dungeonPotionBonus, ms.bonus);
+        }
+      }
+    }
+  }
+
+  for (const k of Object.keys(totals)) {
+    if (k === "tickReductionMs" || k === "dungeonPotionBonus") {
+      totals[k] = Math.floor(totals[k]);
+    } else {
+      totals[k] = Math.round(totals[k] * 10) / 10;
+    }
+  }
+  return totals;
+}
+
+/**
+ * 有効な時空歯車片およびキャラバン機関による行動間隔短縮合計（ms）を返す
  * @param {object} state
  * @returns {number}
  */
@@ -789,6 +890,7 @@ export function getActiveTickReductionMs(state) {
       total += relic.tickReductionMs;
     }
   }
+  total += getCaravanBonuses(state).tickReductionMs || 0;
   return total;
 }
 
@@ -1458,6 +1560,13 @@ export function calculateCharacterStats(character, state = activeStateRef) {
     mods.rarity_up_pct += bpTreasureRank * 4;
   }
 
+  // キャラバン設備ボーナス（耐久・支援・開幕CT系）
+  const caravanBonus = getCaravanBonuses(state);
+  mods.dmg_cut_pct += caravanBonus.dmgCutPct || 0;
+  mods.heal_power_pct += caravanBonus.healPowerPct || 0;
+  mods.status_resist_pct += caravanBonus.statusResistPct || 0;
+  mods.init_ct_pct += caravanBonus.initCtPct || 0;
+
   // 4. 最終ステータス算出＆内訳記録
   const finalStats = {};
   const breakdown = {};
@@ -1573,7 +1682,8 @@ export function calculateCharacterStats(character, state = activeStateRef) {
   finalStats.goldGainPct = Math.min(100, Math.round(mods.gold_gain_pct || 0));
   finalStats.masteredJobCount = masteredJobs.length;
   finalStats.defendMpBonus = Math.floor(masteryPassives.defend_mp_flat || 0);
-  finalStats.defeatExpPct = Math.round(masteryPassives.defeat_exp_pct || 0);
+  finalStats.defeatExpPct =
+    Math.round((masteryPassives.defeat_exp_pct || 0) + (caravanBonus.defeatExpPct || 0));
   finalStats.lowHpDmgCutPct = Math.min(30, Math.round(masteryPassives.low_hp_dmg_cut_pct || 0));
   finalStats.elementDmgPct = {
     fire: mods.fire_dmg_pct || 0,

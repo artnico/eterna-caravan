@@ -468,7 +468,7 @@ export function processBattleLoot(state, defeatedEnemies, spot, partyBonus) {
   if (!state.inventory.affixShards) {
     state.inventory.affixShards = {};
   }
-  const regionId = state.currentRegionId || "arcadia";
+  const regionId = spot?.loot_region_id || state.currentRegionId || "arcadia";
   const dropRateMult = 1 + (partyBonus?.dropRatePct || 0) / 100;
   const rareMatBonus = (partyBonus?.rareMaterialPct || 0) / 100;
   const totalRarityUpPct = (partyBonus?.rarityUpPct || 0) + (spot?.rarity_bonus_pct || 0);

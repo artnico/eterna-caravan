@@ -26,6 +26,7 @@ import {
   getCharacterJobSkillLoadout,
   getCharacterInheritedSkills,
   getRequiredExp,
+  getCaravanBonuses,
   isMemberOnExpedition,
   isTavernUnlocked,
   saveState,
@@ -398,13 +399,16 @@ export function getIdleReserveMembers(state) {
  * @returns {{ timeCutPct: number, rewardBonusPct: number, calcRequiredBattles: (base: number) => number }}
  */
 export function getExpeditionMasteryBonuses(state) {
+  const caravanBonus = getCaravanBonuses(state);
   const timeCutPct = Math.min(
-    15,
-    getPartyMasteryPassiveTotal(state, "expedition_time_cut_pct", 15)
+    30,
+    getPartyMasteryPassiveTotal(state, "expedition_time_cut_pct", 15) +
+      (caravanBonus.expeditionTimeCutPct || 0)
   );
   const rewardBonusPct = Math.min(
-    20,
-    getPartyMasteryPassiveTotal(state, "expedition_reward_pct", 20)
+    40,
+    getPartyMasteryPassiveTotal(state, "expedition_reward_pct", 20) +
+      (caravanBonus.expeditionRewardPct || 0)
   );
   return {
     timeCutPct,

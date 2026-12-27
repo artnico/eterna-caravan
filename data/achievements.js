@@ -528,6 +528,46 @@ export const ACHIEVEMENTS = [
     condition: { type: "shared_mastery_rank_sum", target: 80 },
     rewards: { gold: 15000, protectStone: 1 },
     bonus: { expPct: 3, dropRatePct: 2 }
+  },
+  {
+    id: "ach_caravan_rank_2",
+    category: "adventure",
+    name: "鉄装馬車の船出",
+    description: "旅団ランクを2『鉄装の旅団馬車』へ進化させる。",
+    awardTitle: "鉄装隊商長",
+    condition: { type: "caravan_rank", target: 2 },
+    rewards: { gold: 3000, shardCount: 1 },
+    bonus: { goldGainPct: 3 }
+  },
+  {
+    id: "ach_caravan_rank_4",
+    category: "adventure",
+    name: "星環の飛空艇就航",
+    description: "旅団ランクを4『星環の飛空艇』へ進化させる。",
+    awardTitle: "星環の空賊王",
+    condition: { type: "caravan_rank", target: 4 },
+    rewards: { gold: 40000, protectStone: 2 },
+    bonus: { expGainPct: 3, rarityUpPct: 6 }
+  },
+  {
+    id: "ach_caravan_fac_sum_20",
+    category: "growth",
+    name: "移動要塞の匠",
+    description: "キャラバン全7設備の合計レベルを20に到達させる。",
+    awardTitle: "移動要塞の匠",
+    condition: { type: "caravan_facility_lv_sum", target: 20 },
+    rewards: { gold: 12000, protectStone: 1 },
+    bonus: { jobExpPct: 3, masteryExpBonusPct: 3 }
+  },
+  {
+    id: "ach_caravan_clear_sky",
+    category: "adventure",
+    name: "天蓋の神殿制覇",
+    description: "飛空艇専用ダンジョン『天蓋の浮遊神殿』を踏破する。",
+    awardTitle: "天蓋を征す者",
+    condition: { type: "clear_spot", spotId: "caravan_r4_sky_sanctuary", target: 1 },
+    rewards: { gold: 50000, protectStone: 2 },
+    bonus: { dropRatePct: 3, rarityUpPct: 8 }
   }
 ];
 

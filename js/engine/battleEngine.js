@@ -9,6 +9,7 @@ import {
   SECRET_DEPTH_CONFIG,
   getSecretDepthMultipliers
 } from "../../data/regions.js";
+import { CARAVAN_ROUTE_REGION } from "../../data/caravan.js";
 import { getBabelFloorScaling } from "../../data/babel.js";
 import { getEnemyById } from "../../data/enemies.js";
 import { getJobById } from "../../data/jobs.js";
@@ -71,6 +72,7 @@ import {
   isRelicActive,
   getActiveTickReductionMs,
   getAchievementBonuses,
+  getCaravanBonuses,
   getPartyAuraBonuses,
   getSecretRealmDepthState,
   getSelectedSecretDepth,
@@ -338,7 +340,9 @@ export class BattleEngine {
   changeSpot(regionId, spotId) {
     const spot = getSpotById(spotId);
     if (!spot) return;
-    this.state.currentRegionId = regionId;
+    if (!spot.is_caravan_route) {
+      this.state.currentRegionId = regionId;
+    }
     this.state.currentSpotId = spotId;
     this.pendingActorId = null;
     saveState(this.state);
@@ -440,8 +444,12 @@ export class BattleEngine {
       isBoss,
       isDungeon: true,
       isSecretRealm: Boolean(options.spot?.is_secret_realm),
+      isCaravanRoute: Boolean(options.spot?.is_caravan_route),
       secretDepth: dungeonSecretDepth,
-      targetLevel: options.spot?.is_secret_realm ? options.spot.recommended_lv || 80 : null
+      targetLevel:
+        options.spot?.is_secret_realm || options.spot?.is_caravan_route
+          ? options.spot.recommended_lv || 80
+          : null
     });
     this.selectedTargetId = this.enemies[0]?.id || null;
 
@@ -1207,7 +1215,10 @@ export class BattleEngine {
       : 0;
     const perRankBonus = step.continueBonusPerRank ?? event.continueBonusPerRank ?? 0.008;
     const masteryBonus = Math.min(0.12, maxRank * perRankBonus);
-    const expLoreBonus = getPartyMasteryPassiveTotal(this.state, "chain_continue_pct", 12) / 100;
+    const expLoreBonus =
+      (getPartyMasteryPassiveTotal(this.state, "chain_continue_pct", 12) +
+        (getCaravanBonuses(this.state).chainContinuePct || 0)) /
+      100;
     const baseChance = step.continueChance ?? 0.42;
     const effectiveChance = Math.min(0.85, baseChance + masteryBonus + expLoreBonus);
     const roll = Math.random();
@@ -1612,8 +1623,10 @@ export class BattleEngine {
       isBoss: false,
       isDungeon: false,
       isSecretRealm: Boolean(spot?.is_secret_realm),
+      isCaravanRoute: Boolean(spot?.is_caravan_route),
       secretDepth: fieldSecretDepth,
-      targetLevel: spot?.is_secret_realm ? spot.recommended_lv || 75 : null
+      targetLevel:
+        spot?.is_secret_realm || spot?.is_caravan_route ? spot.recommended_lv || 75 : null
     });
     this.selectedTargetId = this.enemies[0]?.id || null;
 
@@ -1713,7 +1726,9 @@ export class BattleEngine {
             ? 1.35
             : 1.2
         : 1.0;
-      const scaleSecretMob = Boolean(isSecretRealm && !isBossUnit && targetLevel);
+      const scaleSecretMob = Boolean(
+        (isSecretRealm || options.isCaravanRoute) && !isBossUnit && targetLevel
+      );
 
       let effLv = baseTplLv;
       let maxHp = Math.round(template.stats.HP * effectiveEliteMult);
@@ -1762,7 +1777,13 @@ export class BattleEngine {
         tec = Math.max(template.stats.TEC || 10, Math.round(25 + effLv * 0.7));
         exp = Math.round(Math.max(template.exp || 20, effLv * 15) * eliteMult);
         gold = Math.round(Math.max(template.gold || 10, effLv * 11) * eliteMult);
-        baseName = options.isElite ? `秘境強敵・${template.name}` : `秘境・${template.name}`;
+        baseName = options.isElite
+          ? isSecretRealm
+            ? `秘境強敵・${template.name}`
+            : `航路強敵・${template.name}`
+          : isSecretRealm
+            ? `秘境・${template.name}`
+            : template.name;
       }
 
       // 通常フィールド以外のダンジョン・ボス・秘境のみ攻撃力・速度・防御貫通を強化
@@ -4710,7 +4731,7 @@ export class BattleEngine {
    * @param {number} avgEnemyLv
    * @returns {number}
    */
-  _grantCharacterBattleExp(char, rawExp, avgEnemyLv) {
+  _grantCharacterBattleExp(char, rawExp, avgEnemyLv, options = {}) {
     const partyCount = Math.max(1, this.state.party?.length || 1);
     const partyExpMult = 1 / (1 + (partyCount - 1) * 0.28);
 
@@ -4724,6 +4745,7 @@ export class BattleEngine {
 
     const charStats = calculateCharacterStats(char);
     const achBonus = getAchievementBonuses(this.state);
+    const caravanBonus = getCaravanBonuses(this.state);
     const auraBonus = getPartyAuraBonuses(this.state);
     const blessingExpPct = this._getActiveBlessingEffects().expGainPct || 0;
     const townExpPct = getTownRankBonuses(this.state, this.state.currentRegionId || "arcadia").expGainPct || 0;
@@ -4733,8 +4755,13 @@ export class BattleEngine {
       blessingExpPct / 100 +
       townExpPct / 100 +
       (achBonus.expGainPct || 0) / 100 +
+      (caravanBonus.expGainPct || 0) / 100 +
       (auraBonus.partyExpBonusPct || 0) / 100;
-    const finalExp = Math.max(1, Math.round(rawExp * partyExpMult * lvDiffMult * expGainMult));
+    const spotExpMult = Number(options?.expMult) || 1;
+    const finalExp = Math.max(
+      1,
+      Math.round(rawExp * partyExpMult * lvDiffMult * expGainMult * spotExpMult)
+    );
     char.exp += finalExp;
 
     const job = getJobById(char.jobId);
@@ -4763,7 +4790,7 @@ export class BattleEngine {
       }
     }
 
-    grantJobExp(this.state, char, finalExp);
+    grantJobExp(this.state, char, finalExp, { jobExpMult: Number(options?.jobExpMult) || 1 });
     return finalExp;
   }
 
@@ -4784,13 +4811,27 @@ export class BattleEngine {
     const avgEnemyLv = this.enemies.length > 0 ? lvSum / this.enemies.length : 1;
 
     const currentRegionId = this.state.currentRegionId || "arcadia";
+    const babelCtx = this.mode === "babel" ? this.babelContext : null;
+    const spot =
+      this.mode === "dungeon"
+        ? this.dungeonContext?.spot
+        : babelCtx
+          ? {
+              id: "babel_tower",
+              name: `バベルの塔 ${babelCtx.floor}F`,
+              rarity_bonus_pct: babelCtx.scaling?.rarityBonusPct || 220
+            }
+          : getSpotById(this.state.currentSpotId);
+    const routeBonus = spot?.reward_bonuses || {};
     const townBonus = getTownRankBonuses(this.state, currentRegionId);
     const achBonus = getAchievementBonuses(this.state);
+    const caravanBonus = getCaravanBonuses(this.state);
     const blessing = this._getActiveBlessingEffects();
     const partyGoldGainPct = Math.min(
-      100,
+      120,
       this.state.party.reduce((sum, c) => sum + (calculateCharacterStats(c).goldGainPct || 0), 0) +
-        getSharedMasteryPassiveTotal(this.state, "gold_gain_pct", 40)
+        getSharedMasteryPassiveTotal(this.state, "gold_gain_pct", 40) +
+        (caravanBonus.goldGainPct || 0)
     );
     gainedGold = Math.round(
       gainedGold *
@@ -4799,7 +4840,8 @@ export class BattleEngine {
             (blessing.goldGainPct || 0) +
             townBonus.goldGainPct +
             (achBonus.goldGainPct || 0)) /
-            100)
+            100) *
+        (Number(routeBonus.goldMult) || 1)
     );
 
     this.state.totalKills += this.enemies.length;
@@ -4819,19 +4861,28 @@ export class BattleEngine {
       (blessing.dropRatePct || 0) +
       townBonus.dropRatePct +
       (achBonus.dropRatePct || 0) +
+      (caravanBonus.dropRatePct || 0) +
+      (Number(routeBonus.dropRatePct) || 0) +
       getSharedMasteryPassiveTotal(this.state, "drop_rate_pct", 30);
     let totalRareMatBonus =
       (blessing.rareMaterialPct || 0) +
+      (caravanBonus.rareMaterialPct || 0) +
+      (Number(routeBonus.rareMaterialPct) || 0) +
       getSharedMasteryPassiveTotal(this.state, "rare_material_rate", 40);
     let totalRarityUp =
       (blessing.rarityUpPct || 0) +
       townBonus.rarityUpPct +
       (achBonus.rarityUpPct || 0) +
+      (caravanBonus.rarityUpPct || 0) +
+      (Number(routeBonus.rarityUpPct) || 0) +
       getSharedMasteryPassiveTotal(this.state, "rarity_up_pct", 80);
     let heroExp = gainedExp;
     for (let i = 0; i < this.state.party.length; i++) {
       const char = this.state.party[i];
-      const granted = this._grantCharacterBattleExp(char, gainedExp, avgEnemyLv);
+      const granted = this._grantCharacterBattleExp(char, gainedExp, avgEnemyLv, {
+        expMult: routeBonus.expMult,
+        jobExpMult: routeBonus.jobExpMult
+      });
       if (i === 0) heroExp = granted;
 
       const allyRuntime = this.allies.find((a) => a.id === char.id);
@@ -4842,6 +4893,16 @@ export class BattleEngine {
 
       for (const spec of getCharacterActivePassiveSpecs(char)) {
         grantSkillExp(this.state, char, spec.skill.id, 1, spec.source);
+      }
+
+      if ((Number(routeBonus.masteryExpExtra) || 0) > 0) {
+        processActionTags(
+          this.state,
+          char,
+          ["action:melee"],
+          Number(routeBonus.masteryExpExtra),
+          { silentGainLog: true }
+        );
       }
 
       const derived = calculateCharacterStats(char);
@@ -4858,18 +4919,6 @@ export class BattleEngine {
 
     const rareKillCount = this.enemies.filter((e) => e.isRare).length;
     addRegionContrib(this.state, currentRegionId, 1 + rareKillCount * 8);
-
-    const babelCtx = this.mode === "babel" ? this.babelContext : null;
-    const spot =
-      this.mode === "dungeon"
-        ? this.dungeonContext?.spot
-        : babelCtx
-          ? {
-              id: "babel_tower",
-              name: `バベルの塔 ${babelCtx.floor}F`,
-              rarity_bonus_pct: babelCtx.scaling?.rarityBonusPct || 220
-            }
-          : getSpotById(this.state.currentSpotId);
     const activeSecretDepth = spot?.is_secret_realm
       ? this.mode === "dungeon"
         ? this.dungeonContext?.secretDepth || 0
@@ -5082,7 +5131,9 @@ export class BattleEngine {
         ? Math.max(0, ...this.state.party.map((c) => getMasteryRank(this.state, c, bonusMasteryId)))
         : 0;
       const expLoreSpotBonus =
-        getPartyMasteryPassiveTotal(this.state, "hidden_spot_rate", 15) / 100;
+        (getPartyMasteryPassiveTotal(this.state, "hidden_spot_rate", 15) +
+          (getCaravanBonuses(this.state).hiddenSpotRatePct || 0)) /
+        100;
       const lensBonus = isRelicActive(this.state, "relic_discovery_lens") ? 0.025 : 0;
       const crownMult = isRelicActive(this.state, "key_eternal_crown") ? 2 : 1;
       const chance = drop.is_secret_realm
@@ -5341,7 +5392,10 @@ export class BattleEngine {
       turn: this.turn,
       allies: this.allies,
       enemies: this.enemies,
-      region: getRegionById(this.state.currentRegionId),
+      region: (() => {
+        const sp = getSpotById(this.state.currentSpotId);
+        return sp?.is_caravan_route ? CARAVAN_ROUTE_REGION : getRegionById(this.state.currentRegionId);
+      })(),
       spot: getSpotById(this.state.currentSpotId),
       secretDepth: (() => {
         const sp = getSpotById(this.state.currentSpotId);

@@ -32,6 +32,7 @@ import {
   getCharacterMasterBoostRank,
   getCharacterBpSummary,
   getAchievementBonuses,
+  getCaravanBonuses,
   getActiveStateRef,
   saveState
 } from "../state.js";
@@ -88,7 +89,8 @@ export function grantSkillExp(state, character, skillId, expGain = 1, source = "
   const entry = character.skillProgress[skillId];
   if (entry.level >= SKILL_GROWTH_CONFIG.maxLevel) return;
 
-  const bonusPct = getCharacterSkillExpBonusPct(character);
+  const bonusPct =
+    getCharacterSkillExpBonusPct(character) + (getCaravanBonuses(state).skillExpBonusPct || 0);
   const guaranteedBonus = Math.floor(bonusPct / 100);
   const extraRoll = Math.random() * 100 < bonusPct % 100 ? 1 : 0;
   entry.exp += Math.max(1, expGain) + guaranteedBonus + extraRoll;
@@ -476,7 +478,8 @@ export function grantMasteryExpById(state, character, masteryId, expGain = 1, op
   const masteryBonusPct =
     (character ? getCharacterMasteryExpBonusPct(character) : 0) +
     (character ? getRaceMasteryExpBonusPct(character, masteryDef.id) : 0) +
-    (getAchievementBonuses(state).masteryExpBonusPct || 0);
+    (getAchievementBonuses(state).masteryExpBonusPct || 0) +
+    (getCaravanBonuses(state).masteryExpBonusPct || 0);
   const masteryExtra =
     Math.floor(masteryBonusPct / 100) + (Math.random() * 100 < masteryBonusPct % 100 ? 1 : 0);
   const effectiveExp = Math.max(1, Math.round(expGain * blessingMult)) + masteryExtra;
@@ -539,7 +542,7 @@ export function grantMasteryExpById(state, character, masteryId, expGain = 1, op
  * @param {object} character
  * @param {number} expAmount
  */
-export function grantJobExp(state, character, expAmount) {
+export function grantJobExp(state, character, expAmount, options = {}) {
   if (!character.jobLevels) {
     character.jobLevels = {};
   }
@@ -549,9 +552,15 @@ export function grantJobExp(state, character, expAmount) {
   }
   const progress = character.jobLevels[jobId];
   const achJobExpPct = getAchievementBonuses(state).jobExpPct || 0;
+  const caravanJobExpPct = getCaravanBonuses(state).jobExpPct || 0;
+  const spotJobMult = Number(options?.jobExpMult) || 1;
   const boostedExp = Math.max(
     1,
-    Math.round(expAmount * (getCharacterJobExpMult(character) + achJobExpPct / 100))
+    Math.round(
+      expAmount *
+        (getCharacterJobExpMult(character) + (achJobExpPct + caravanJobExpPct) / 100) *
+        spotJobMult
+    )
   );
   progress.exp += boostedExp;
 

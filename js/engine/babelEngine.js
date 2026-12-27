@@ -14,6 +14,7 @@ import { getEnemyById } from "../../data/enemies.js";
 import { AFFIXES, RARITY_META } from "../../data/items.js";
 import {
   calculateCharacterStats,
+  getCaravanBonuses,
   appendBattleLog,
   saveState,
   recordItemDiscovered,
@@ -196,12 +197,17 @@ export class BabelEngine {
   _handleBattleComplete(result) {
     if (!this.active) return;
 
-    // 残HP/MPを引き継ぎ（戦闘不能者はHP1で復帰）
+    // 残HP/MPを引き継ぎ（戦闘不能者はHP1で復帰／野営キッチン稼働時は戦闘後HP/MP追加回復）
+    const kitchenHealPct =
+      result.outcome === "victory" ? getCaravanBonuses(this.state).postBattleHealPct || 0 : 0;
     for (const ally of result.alliesState || []) {
+      const baseHp = Math.max(1, ally.hp);
+      const bonusHp = kitchenHealPct > 0 ? Math.round((ally.maxHp * kitchenHealPct) / 100) : 0;
+      const bonusMp = kitchenHealPct > 0 ? Math.round((ally.maxMp * kitchenHealPct) / 100) : 0;
       this.partyResources[ally.id] = {
-        hp: Math.max(1, ally.hp),
+        hp: Math.min(ally.maxHp, baseHp + bonusHp),
         maxHp: ally.maxHp,
-        mp: ally.mp,
+        mp: Math.min(ally.maxMp, ally.mp + bonusMp),
         maxMp: ally.maxMp
       };
     }

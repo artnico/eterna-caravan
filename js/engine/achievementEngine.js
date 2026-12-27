@@ -140,6 +140,15 @@ export function getAchievementProgress(state, def) {
         0
       );
       break;
+    case "caravan_rank":
+      current = Number(state?.caravan?.rank) || 1;
+      break;
+    case "caravan_facility_lv_sum":
+      current = Object.values(state?.caravan?.facilities || {}).reduce(
+        (sum, lv) => sum + Math.max(0, Math.floor(Number(lv) || 0)),
+        0
+      );
+      break;
     default:
       current = 0;
   }

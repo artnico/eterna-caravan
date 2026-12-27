@@ -77,6 +77,11 @@ import {
   setEquippedTitle,
   getClaimableAchievementCount
 } from "./engine/achievementEngine.js";
+import {
+  upgradeCaravanRank,
+  upgradeCaravanFacility,
+  toggleCaravanActiveSlot
+} from "./engine/caravanEngine.js";
 import { createExploreView } from "./ui/exploreView.js";
 import { renderPartyView, renderEpisodeModal } from "./ui/partyView.js";
 import { renderJobView } from "./ui/jobView.js";
@@ -116,6 +121,10 @@ let dungeonEngine = null;
 let babelEngine = null;
 
 const exploreView = createExploreView(tabPanels.explore, {
+  onOpenCaravan: () => {
+    setTownSubTab("caravan");
+    switchTab("town");
+  },
   onToggleRun: () => {
     if (battleEngine) battleEngine.toggleRunning();
   },
@@ -516,6 +525,32 @@ const townHandlers = {
   },
   onOpenEpisode: (charId) => {
     openEpisodeModal(charId);
+  },
+  onUpgradeCaravanRank: () => {
+    const res = upgradeCaravanRank(state);
+    if (res.ok && battleEngine) {
+      battleEngine.syncParty();
+    }
+    updateTopBar();
+    return res;
+  },
+  onUpgradeCaravanFacility: (facilityId) => {
+    const res = upgradeCaravanFacility(state, facilityId);
+    if (res.ok && battleEngine) {
+      battleEngine.syncParty();
+      battleEngine.applySettings();
+    }
+    updateTopBar();
+    return res;
+  },
+  onToggleCaravanSlot: (facilityId) => {
+    const res = toggleCaravanActiveSlot(state, facilityId);
+    if (res.ok && battleEngine) {
+      battleEngine.syncParty();
+      battleEngine.applySettings();
+    }
+    updateTopBar();
+    return res;
   }
 };
 

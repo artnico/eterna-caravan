@@ -11,6 +11,7 @@ import {
 } from "../../data/skills.js";
 import { getEffectiveMpCost } from "../state.js";
 import { SECRET_DEPTH_CONFIG } from "../../data/regions.js";
+import { getCaravanRankDef, getCaravanFacilityById } from "../../data/caravan.js";
 import { ENEMY_TRAIT_META } from "../../data/enemies.js";
 
 /**
@@ -90,6 +91,10 @@ export function createExploreView(container, handlers) {
         </div>
         <div class="blessing-bar" id="exp-blessing-bar" hidden></div>
         <div class="secret-depth-bar" id="exp-secret-depth-bar" hidden></div>
+        <div class="caravan-explore-bar" id="exp-caravan-bar">
+          <div class="caravan-explore-info" id="exp-caravan-info"></div>
+          <button type="button" class="btn btn-mini" id="btn-open-caravan-quick">切替</button>
+        </div>
       </section>
 
       <!-- 手動ダンジョン進行・分岐選択／踏破サマリーパネル -->
@@ -151,6 +156,8 @@ export function createExploreView(container, handlers) {
   const retreatBabelBtnEl = container.querySelector("#btn-retreat-babel");
   const blessingBarEl = container.querySelector("#exp-blessing-bar");
   const secretDepthBarEl = container.querySelector("#exp-secret-depth-bar");
+  const caravanInfoEl = container.querySelector("#exp-caravan-info");
+  const openCaravanQuickBtnEl = container.querySelector("#btn-open-caravan-quick");
   const retreatBattleBtnEl = container.querySelector("#btn-retreat-battle");
 
   const toggleBtnEl = container.querySelector("#btn-toggle-battle");
@@ -240,6 +247,12 @@ export function createExploreView(container, handlers) {
     if (!btn || btn.disabled) return;
     handlers.onSetSecretDepth?.(btn.dataset.spotId, Number(btn.dataset.depth));
   });
+
+  if (openCaravanQuickBtnEl) {
+    openCaravanQuickBtnEl.addEventListener("click", () => {
+      handlers.onOpenCaravan?.();
+    });
+  }
 
   for (const btn of speedBtns) {
     btn.addEventListener("click", () => {
@@ -841,6 +854,24 @@ export function createExploreView(container, handlers) {
     } else {
       secretDepthBarEl.hidden = true;
       secretDepthBarEl.innerHTML = "";
+    }
+
+    if (caravanInfoEl) {
+      const rankDef = getCaravanRankDef(state?.caravan?.rank || 1);
+      const activeIds = Array.isArray(state?.caravan?.activeSlots) ? state.caravan.activeSlots : [];
+      const chipsHtml =
+        activeIds.length > 0
+          ? activeIds
+              .map((id) => {
+                const fac = getCaravanFacilityById(id);
+                const lv = state?.caravan?.facilities?.[id] || 0;
+                return fac && lv > 0
+                  ? `<span class="caravan-mini-chip">${fac.icon}${fac.shortName}Lv.${lv}</span>`
+                  : "";
+              })
+              .join("")
+          : `<span class="hint-text">稼働なし</span>`;
+      caravanInfoEl.innerHTML = `<span class="caravan-mini-rank">${rankDef.icon}R${rankDef.rank}</span>${chipsHtml}`;
     }
 
     // 道中探索中 vs 戦闘中のステージ表示切替

@@ -36,6 +36,7 @@ import {
   getAllMembers,
   isMemberOnExpedition,
   isRelicActive,
+  getCaravanBonuses,
   saveState,
   recordItemDiscovered,
   recordStatIncrement,
@@ -117,13 +118,23 @@ export function findEquipmentRef(state, uid) {
  */
 export function getPartySmithingBonuses(state) {
   const townDiscount = getTownRankBonuses(state, state?.currentRegionId || "arcadia").smithDiscountPct || 0;
+  const caravanBonus = getCaravanBonuses(state);
+  const caravanDiscount = caravanBonus.smithDiscountPct || 0;
+  const caravanBreakCut = caravanBonus.overtuneBreakCutPct || 0;
   if (!state?.party) {
-    return { rank: 0, discountPct: townDiscount, breakCutPct: 0 };
+    return {
+      rank: 0,
+      discountPct: Math.min(40, townDiscount + caravanDiscount),
+      breakCutPct: caravanBreakCut
+    };
   }
   const rank = getMasteryRank(state, null, "smithing_alchemy");
   const masteryDiscount = getPartyMasteryPassiveTotal(state, "smith_discount_pct", 35);
-  const discountPct = Math.min(35, masteryDiscount + townDiscount);
-  const breakCutPct = getPartyMasteryPassiveTotal(state, "overtune_break_cut_pct", 20);
+  const discountPct = Math.min(40, masteryDiscount + townDiscount + caravanDiscount);
+  const breakCutPct = Math.min(
+    28,
+    getPartyMasteryPassiveTotal(state, "overtune_break_cut_pct", 20) + caravanBreakCut
+  );
   if (rank <= 0 && discountPct <= 0 && breakCutPct <= 0) {
     return { rank: 0, discountPct: 0, breakCutPct: 0 };
   }
@@ -1490,7 +1501,9 @@ export function previewCrestGachaRates(state, crestUids, catalystMaterialId) {
   const alchemyFusionPct = getPartyMasteryPassiveTotal(state, "crest_fusion_rate_pct", 3);
   const appraiseFusionPct = Math.min(1, Math.round((appraiseRank || 0) * 0.05 * 10) / 10);
   const masteryFusionBonusPct = Math.round((alchemyFusionPct + appraiseFusionPct) * 10) / 10;
-  const alchemyDoubleOpPct = getPartyMasteryPassiveTotal(state, "crest_double_op_pct", 12);
+  const alchemyDoubleOpPct =
+    getPartyMasteryPassiveTotal(state, "crest_double_op_pct", 12) +
+    (getCaravanBonuses(state).crestDoubleOpPct || 0);
   const appraiseDoubleOpPct = Math.min(4, Math.floor((appraiseRank || 0) * 0.2));
   const masteryDoubleOpBonusPct = Math.round((alchemyDoubleOpPct + appraiseDoubleOpPct) * 10) / 10;
   const catalystInfo = getCatalystMaterialInfo(catalystMaterialId);

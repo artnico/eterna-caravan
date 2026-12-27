@@ -1570,12 +1570,17 @@ export const BOARD_RUMORS = [
   "【終着点】氷結領ノルンヘイムの転移門を抜けた先に、2つの秘境を抱えた『空中浮遊遺跡エテルナ』が待っている…！"
 ];
 
+import { CARAVAN_ROUTE_REGION, getCaravanSpotById } from "./caravan.js";
+
 /**
  * リージョンIDから国データを取得する
  * @param {string} regionId
  * @returns {object|undefined}
  */
 export function getRegionById(regionId) {
+  if (regionId === CARAVAN_ROUTE_REGION.id) {
+    return CARAVAN_ROUTE_REGION;
+  }
   return REGIONS.find((region) => region.id === regionId);
 }
 
@@ -1591,7 +1596,7 @@ export function getSpotById(spotId) {
       return found;
     }
   }
-  return undefined;
+  return getCaravanSpotById(spotId);
 }
 
 /**

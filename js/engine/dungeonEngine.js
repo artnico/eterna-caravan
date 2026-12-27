@@ -23,6 +23,7 @@ import {
 } from "../../data/dungeonEvents.js";
 import {
   calculateCharacterStats,
+  getCaravanBonuses,
   getSelectedSecretDepth,
   advanceSecretRealmDepth,
   appendBattleLog,
@@ -127,9 +128,10 @@ export class DungeonEngine {
     this.totalSteps = spot.steps || 5;
     const expLoreDef = getMasteryById("expedition_lore");
     const maxExpLoreRank = getMasteryRank(this.state, null, "expedition_lore");
-    const extraPotions = expLoreDef
-      ? computeMasteryPassiveValue(expLoreDef, "dungeon_potion_bonus", maxExpLoreRank)
-      : 0;
+    const extraPotions =
+      (expLoreDef
+        ? computeMasteryPassiveValue(expLoreDef, "dungeon_potion_bonus", maxExpLoreRank)
+        : 0) + (getCaravanBonuses(this.state).dungeonPotionBonus || 0);
     this.potions = 3 + extraPotions;
     const depthLabel = this.secretDepth > 0 ? `［覚醒深度 ${this.secretDepth}］` : "";
     this.lastEventText = `『${spot.name}』${depthLabel}へ足を踏み入れた！（探索中はHP/MPを引き継ぎます）`;
@@ -617,7 +619,10 @@ export class DungeonEngine {
 
         this._recordBonusNote(`仕掛け突破：${notes.join(" / ")}`);
         if (this.region?.id) {
-          addRegionContrib(this.state, this.region.id, 3);
+    const contribRegionId = this.region?.is_caravan_region
+      ? this.state.currentRegionId || "arcadia"
+      : this.region.id;
+    addRegionContrib(this.state, contribRegionId, 3);
         }
         processPartyActionTags(
           this.state,
@@ -738,12 +743,17 @@ export class DungeonEngine {
    * @param {{ outcome: "victory"|"defeat", alliesState: Array, gainedGold: number, droppedCount: number }} result
    */
   _handleDungeonBattleComplete(nodeType, result) {
-    // 残HP/MPを引き継ぎ保存
+    // 残HP/MPを引き継ぎ保存（野営キッチン稼働時は戦闘後HP/MP追加回復）
+    const kitchenHealPct =
+      result.outcome === "victory" ? getCaravanBonuses(this.state).postBattleHealPct || 0 : 0;
     for (const ally of result.alliesState || []) {
+      const baseHp = Math.max(1, ally.hp);
+      const bonusHp = kitchenHealPct > 0 ? Math.round((ally.maxHp * kitchenHealPct) / 100) : 0;
+      const bonusMp = kitchenHealPct > 0 ? Math.round((ally.maxMp * kitchenHealPct) / 100) : 0;
       this.partyResources[ally.id] = {
-        hp: Math.max(1, ally.hp),
+        hp: Math.min(ally.maxHp, baseHp + bonusHp),
         maxHp: ally.maxHp,
-        mp: ally.mp,
+        mp: Math.min(ally.maxMp, ally.mp + bonusMp),
         maxMp: ally.maxMp
       };
     }
@@ -799,7 +809,10 @@ export class DungeonEngine {
         this._recordBonusNote(`強敵撃破：${eliteNotes.join(" / ")}`);
       }
       if (this.region?.id) {
-        addRegionContrib(this.state, this.region.id, 5);
+        const contribRegionId = this.region?.is_caravan_region
+          ? this.state.currentRegionId || "arcadia"
+          : this.region.id;
+        addRegionContrib(this.state, contribRegionId, 5);
       }
     }
 
@@ -838,7 +851,10 @@ export class DungeonEngine {
     const contribGain = firstTime ? (isHidden ? 55 : 40) : isHidden ? 30 : 20;
     recordStatIncrement(this.state, "totalDungeonsCleared", 1);
     if (this.region?.id) {
-      addRegionContrib(this.state, this.region.id, contribGain);
+      const contribRegionId = this.region?.is_caravan_region
+        ? this.state.currentRegionId || "arcadia"
+        : this.region.id;
+      addRegionContrib(this.state, contribRegionId, contribGain);
       this._recordBonusNote(`地域貢献度：+${contribGain}`);
     }
 
