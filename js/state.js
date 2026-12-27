@@ -50,6 +50,7 @@ import {
   getCaravanFacilityById
 } from "../data/caravan.js";
 import { getAchievementById } from "../data/achievements.js";
+import { getActiveSetsForCharacter } from "../data/sets.js";
 import {
   getInnatePassiveById,
   resolveInnatePassive,
@@ -221,6 +222,7 @@ export function createInitialState() {
       spdDynamicInterval: false,
       debugMode: false,
       autoSellMaxRarity: "none",
+      autoLootMode: "sell", // sell | dismantle_affixed
       controlMode: "auto", // auto | manual
       showMasteryGainLog: true,
       showEquipDetailBreakdown: false,
@@ -1364,6 +1366,7 @@ export function calculateCharacterStats(character, state = activeStateRef) {
   }
 
   // 2. 装備固定値・装備モディファイア・装備固有ユニーク効果を合算（固有パッシブの武器カテゴリ適性倍率・紋章共鳴増幅を適用）
+  const activeSets = getActiveSetsForCharacter(character);
   const innateDef = resolveInnatePassive(character);
   const weaponAff = innateDef?.weaponAffinity || null;
   const uniqueEffects = { ...(innateDef?.uniqueEffects || {}) };
@@ -1382,6 +1385,14 @@ export function calculateCharacterStats(character, state = activeStateRef) {
     const cVal = Number(eqPre?.unique_effect?.uniqueEffects?.crestPowerBonusPct) || 0;
     if (cVal > 0) {
       crestPowerBonusPct += cVal;
+    }
+  }
+  for (const setEntry of activeSets) {
+    for (const tier of setEntry.activeTiers || []) {
+      const cVal = Number(tier.unique_effects?.crestPowerBonusPct) || 0;
+      if (cVal > 0) {
+        crestPowerBonusPct += cVal;
+      }
     }
   }
   if (crestPowerBonusPct > 0) {
@@ -1538,6 +1549,43 @@ export function calculateCharacterStats(character, state = activeStateRef) {
       } else {
         uniqueEffects[uKey] =
           Math.round(((uniqueEffects[uKey] || 0) + (Number(uVal) || 0)) * 10) / 10;
+      }
+    }
+  }
+
+  // シリーズ装備のセット効果（全13セット・重複baseIdカウント防止済み）
+  for (const setEntry of activeSets) {
+    for (const tier of setEntry.activeTiers || []) {
+      for (const [statKey, pct] of Object.entries(tier.stat_pct_bonus || {})) {
+        if (pctBonus[statKey] !== undefined) {
+          pctBonus[statKey] += Number(pct) || 0;
+          passivePctMap[statKey] += Math.round((Number(pct) || 0) * 1000) / 10;
+        }
+      }
+      for (const [mKey, mVal] of Object.entries(tier.modifiers || {})) {
+        if (mods[mKey] !== undefined) {
+          mods[mKey] += Number(mVal) || 0;
+        }
+      }
+      for (const [uKey, uVal] of Object.entries(tier.unique_effects || {})) {
+        if (uKey === "crestPowerBonusPct") continue;
+        if (
+          uKey === "gutsOnce" ||
+          uKey === "weaknessAdapt" ||
+          uKey === "statusResistCounter" ||
+          uKey === "cdAccelerateOnCrit"
+        ) {
+          uniqueEffects[uKey] = Math.max(uniqueEffects[uKey] || 0, Math.floor(Number(uVal) || 0));
+        } else if (uKey === "pulseShieldEvery") {
+          const cur = Math.floor(uniqueEffects.pulseShieldEvery || 0);
+          const next = Math.floor(Number(uVal) || 0);
+          uniqueEffects.pulseShieldEvery = cur > 0 ? Math.min(cur, next) : next;
+        } else if (uKey === "healCleanseCount" || uKey === "assistExtraHits") {
+          uniqueEffects[uKey] = (uniqueEffects[uKey] || 0) + Math.floor(Number(uVal) || 0);
+        } else {
+          uniqueEffects[uKey] =
+            Math.round(((uniqueEffects[uKey] || 0) + (Number(uVal) || 0)) * 10) / 10;
+        }
       }
     }
   }
@@ -1768,6 +1816,7 @@ export function calculateCharacterStats(character, state = activeStateRef) {
   finalStats.unlockedRaceSkills = unlockedRaceSkills;
   finalStats.raceGimmicks = raceGimmicks;
   finalStats.uniqueEffects = uniqueEffects;
+  finalStats.activeSets = activeSets;
 
   return finalStats;
 }

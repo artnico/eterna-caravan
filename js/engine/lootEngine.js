@@ -523,14 +523,33 @@ export function processBattleLoot(state, defeatedEnemies, spot, partyBonus) {
       if (dropped) {
         recordItemDiscovered(state, dropped.baseId);
         const rMeta = RARITY_META[dropped.rarity] || RARITY_META.common;
+        const autoLootMode = state.settings?.autoLootMode || "sell";
+        const affixIds = [
+          dropped.affixes?.prefix?.id,
+          dropped.affixes?.suffix?.id
+        ].filter(Boolean);
         if (autoSellOrder >= 0 && rMeta.order <= autoSellOrder) {
-          state.gold += dropped.sellPrice;
-          recordStatIncrement(state, "totalGoldEarned", dropped.sellPrice);
-          appendBattleLog(
-            state,
-            `[自動売却] ${rMeta.label}『${dropped.name}』を ${dropped.sellPrice} G で売却した`,
-            "system"
-          );
+          if (autoLootMode === "dismantle_affixed" && affixIds.length > 0) {
+            const names = [];
+            for (const aid of affixIds) {
+              state.inventory.affixShards[aid] = (state.inventory.affixShards[aid] || 0) + 1;
+              const aDef = getAffixById(aid);
+              names.push(aDef ? aDef.name : aid);
+            }
+            appendBattleLog(
+              state,
+              `[自動分解] ${rMeta.label}『${dropped.name}』を欠片化（${names.join("・")}）`,
+              "system"
+            );
+          } else {
+            state.gold += dropped.sellPrice;
+            recordStatIncrement(state, "totalGoldEarned", dropped.sellPrice);
+            appendBattleLog(
+              state,
+              `[自動売却] ${rMeta.label}『${dropped.name}』を ${dropped.sellPrice} G で売却した`,
+              "system"
+            );
+          }
         } else {
           state.inventory.equipment.push(dropped);
           state.unreadLootCount = (state.unreadLootCount || 0) + 1;
@@ -1045,6 +1064,134 @@ export function sellEquipment(state, itemUid) {
   }
   saveState(state);
   return gold;
+}
+
+/**
+ * 装備に付いている接頭辞・接尾辞IDの一覧を返す
+ * @param {object|null|undefined} item
+ * @returns {Array<string>}
+ */
+export function getEquipmentAffixIds(item) {
+  if (!item?.affixes) return [];
+  const ids = [];
+  if (item.affixes.prefix?.id) ids.push(item.affixes.prefix.id);
+  if (item.affixes.suffix?.id) ids.push(item.affixes.suffix.id);
+  return ids;
+}
+
+/**
+ * 銘付き未ロック装備を1つ分解してアフィックス欠片へ還元する
+ * @param {object} state
+ * @param {string} itemUid
+ * @returns {{ ok: boolean, shards: Array<{id: string, name: string}>, message: string }}
+ */
+export function dismantleEquipment(state, itemUid) {
+  const list = state.inventory?.equipment || [];
+  const idx = list.findIndex((i) => i.uid === itemUid);
+  if (idx === -1) {
+    return { ok: false, shards: [], message: "対象の装備が見つかりません。" };
+  }
+  const target = list[idx];
+  if (target.locked) {
+    return { ok: false, shards: [], message: "🔒 ロック中の装備は分解できません。" };
+  }
+  const affixIds = getEquipmentAffixIds(target);
+  if (affixIds.length === 0) {
+    return { ok: false, shards: [], message: "銘（接頭辞・接尾辞）のない装備は分解できません。" };
+  }
+  if (!state.inventory.affixShards) {
+    state.inventory.affixShards = {};
+  }
+  list.splice(idx, 1);
+  const shards = [];
+  for (const aid of affixIds) {
+    state.inventory.affixShards[aid] = (state.inventory.affixShards[aid] || 0) + 1;
+    const aDef = getAffixById(aid);
+    shards.push({ id: aid, name: aDef ? aDef.name : aid });
+  }
+  processPartyActionTags(state, state.party || [], ["adventure:smith"], 1);
+  const msg = `🔨『${target.name}』を分解し、欠片【${shards.map((s) => s.name).join("・")}】を獲得しました。`;
+  appendBattleLog(state, msg, "system");
+  saveState(state);
+  return { ok: true, shards, message: msg };
+}
+
+/**
+ * 一括分解の対象件数・獲得欠片数をプレビューする（ロック中・固有ドロップ・無銘は除外）
+ * @param {object} state
+ * @param {string} maxRarity
+ * @returns {{ count: number, shardTotal: number, lockedSkipped: number }}
+ */
+export function getBulkDismantleCandidates(state, maxRarity) {
+  const maxOrder = RARITY_META[maxRarity]?.order ?? 0;
+  let count = 0;
+  let shardTotal = 0;
+  let lockedSkipped = 0;
+  for (const item of state.inventory?.equipment || []) {
+    const order = RARITY_META[item.rarity]?.order ?? 0;
+    if (order > maxOrder) continue;
+    if (item.locked) {
+      lockedSkipped += 1;
+      continue;
+    }
+    if (item.isUniqueDrop) continue;
+    const affixIds = getEquipmentAffixIds(item);
+    if (affixIds.length === 0) continue;
+    count += 1;
+    shardTotal += affixIds.length;
+  }
+  return { count, shardTotal, lockedSkipped };
+}
+
+/**
+ * 指定レアリティ以下の銘付き装備を一括分解して欠片へ還元する（ロック中・固有ドロップ・無銘は保護）
+ * @param {object} state
+ * @param {string} maxRarity
+ * @returns {{ count: number, shardTotal: number, lockedSkipped: number }}
+ */
+export function dismantleByMaxRarity(state, maxRarity) {
+  const maxOrder = RARITY_META[maxRarity]?.order ?? 0;
+  const list = state.inventory?.equipment || [];
+  if (!state.inventory.affixShards) {
+    state.inventory.affixShards = {};
+  }
+  const kept = [];
+  let count = 0;
+  let shardTotal = 0;
+  let lockedSkipped = 0;
+
+  for (const item of list) {
+    const order = RARITY_META[item.rarity]?.order ?? 0;
+    if (order <= maxOrder && item.locked) {
+      lockedSkipped += 1;
+      kept.push(item);
+      continue;
+    }
+    if (order <= maxOrder && !item.isUniqueDrop) {
+      const affixIds = getEquipmentAffixIds(item);
+      if (affixIds.length > 0) {
+        for (const aid of affixIds) {
+          state.inventory.affixShards[aid] = (state.inventory.affixShards[aid] || 0) + 1;
+          shardTotal += 1;
+        }
+        count += 1;
+        continue;
+      }
+    }
+    kept.push(item);
+  }
+
+  state.inventory.equipment = kept;
+  if (count > 0) {
+    processPartyActionTags(state, state.party || [], ["adventure:smith"], Math.min(5, count));
+    appendBattleLog(
+      state,
+      `🔨 銘付き装備 ${count}個 を一括分解し、欠片 +${shardTotal}個 を獲得した！`,
+      "system"
+    );
+  }
+  saveState(state);
+  return { count, shardTotal, lockedSkipped };
 }
 
 /**

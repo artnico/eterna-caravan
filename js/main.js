@@ -38,6 +38,8 @@ import {
   autoEquipBest,
   toggleEquipSlotPin,
   toggleEquipmentLock,
+  dismantleEquipment,
+  dismantleByMaxRarity,
   sellEquipment,
   sellByMaxRarity,
   rollEquipmentDrop,
@@ -265,8 +267,25 @@ const partyHandlers = {
     renderCurrentTab(battleEngine.getSnapshot());
     return res;
   },
+  onDismantleItem: (itemUid) => {
+    const res = dismantleEquipment(state, itemUid);
+    updateTopBar();
+    renderCurrentTab(battleEngine.getSnapshot());
+    return res;
+  },
+  onBulkDismantleByRarity: (maxRarity) => {
+    const res = dismantleByMaxRarity(state, maxRarity);
+    updateTopBar();
+    renderCurrentTab(battleEngine.getSnapshot());
+    return res;
+  },
   onChangeAutoSell: (maxRarity) => {
     state.settings.autoSellMaxRarity = maxRarity;
+    saveState(state);
+    renderCurrentTab(battleEngine.getSnapshot());
+  },
+  onChangeAutoLootMode: (mode) => {
+    state.settings.autoLootMode = mode === "dismantle_affixed" ? "dismantle_affixed" : "sell";
     saveState(state);
     renderCurrentTab(battleEngine.getSnapshot());
   },
@@ -641,6 +660,12 @@ const settingsHandlers = {
   },
   onChangeAutoSell: (maxRarity) => {
     state.settings.autoSellMaxRarity = maxRarity;
+    saveState(state);
+    renderCurrentTab(battleEngine.getSnapshot());
+    refreshSettingsModal();
+  },
+  onChangeAutoLootMode: (mode) => {
+    state.settings.autoLootMode = mode === "dismantle_affixed" ? "dismantle_affixed" : "sell";
     saveState(state);
     renderCurrentTab(battleEngine.getSnapshot());
     refreshSettingsModal();

@@ -21,6 +21,7 @@ import {
 } from "../../data/items.js";
 import { getSkillById, ELEMENT_LABELS } from "../../data/skills.js";
 import { PARTY_LIMITS, MAX_PRESETS_PER_CHAR, getScoutOriginProfile } from "../../data/companions.js";
+import { getEquipmentSetForItem } from "../../data/sets.js";
 import { getEnhanceEpisodeStatus } from "../engine/companionEngine.js";
 import {
   STAT_KEYS,
@@ -35,7 +36,10 @@ import {
   canEquipWeapon,
   getEquipIncompatibilityReason,
   getEquipmentBreakdown,
-  getBulkSellCandidates
+  getBulkSellCandidates,
+  getBulkDismantleCandidates,
+  getEquipmentAffixIds,
+  scoreEquipmentForCharacter
 } from "../engine/lootEngine.js";
 
 const STAT_LABELS = {
@@ -90,6 +94,9 @@ let activeEquipSlot = "main_weapon";
 let activeSubCategory = null;
 let selectedStatKey = null;
 let bulkSellRarity = "common";
+let invFilterFlag = "all"; // all | unique | locked | set | affixed | equipable
+let invFilterRarity = "all"; // all | common | magic | rare | epic | legendary
+let invSortBy = "rarity"; // rarity | score | enhance | price | newest
 let presetsExpanded = false;
 let lastActionFeedback = "";
 const expandedEquipUids = new Set();
@@ -321,6 +328,63 @@ export function formatEquipElementBadge(item) {
  * @param {{ interactive?: boolean, align?: "left"|"right" }} [options]
  * @returns {string}
  */
+/**
+ * インベントリ装備と選択中キャラの現在装備（同部位）とのステータス差分チップHTMLを生成する
+ * @param {object} character
+ * @param {object} item
+ * @returns {string}
+ */
+function buildEquipDiffChipsHtml(character, item) {
+  if (!character || !item) return "";
+  let compareItem = null;
+  if (item.slot === "accessory_a" || item.slot === "accessory_b") {
+    const eqA = character.equipment?.accessory_a || null;
+    const eqB = character.equipment?.accessory_b || null;
+    if (!eqA || !eqB) {
+      compareItem = null;
+    } else {
+      const scoreA = scoreEquipmentForCharacter(character, eqA);
+      const scoreB = scoreEquipmentForCharacter(character, eqB);
+      compareItem = scoreA <= scoreB ? eqA : eqB;
+    }
+  } else {
+    compareItem = character.equipment?.[item.slot] || null;
+  }
+
+  if (!compareItem) {
+    return `<div class="equip-diff-row"><span class="diff-chip diff-chip-new">✨ 新規装備（空き枠）</span></div>`;
+  }
+
+  const curStats = compareItem.stats || compareItem.base_stats || {};
+  const newStats = item.stats || item.base_stats || {};
+  const chips = [];
+  for (const key of STAT_KEYS) {
+    const diff = (Number(newStats[key]) || 0) - (Number(curStats[key]) || 0);
+    if (diff === 0) continue;
+    const cls = diff > 0 ? "diff-chip-up" : "diff-chip-down";
+    const sign = diff > 0 ? "+" : "";
+    chips.push(`<span class="diff-chip ${cls}">${key} ${sign}${diff}</span>`);
+  }
+  if (chips.length === 0) {
+    return `<div class="equip-diff-row"><span class="diff-chip">ステ差分 ±0</span></div>`;
+  }
+  return `<div class="equip-diff-row">${chips.join("")}</div>`;
+}
+
+/**
+ * 装備カード用のセット名バッジHTMLを返す
+ * @param {object|null} item
+ * @param {Array<object>} [activeSets=[]]
+ * @returns {string}
+ */
+function formatEquipSetBadge(item, activeSets = []) {
+  const setDef = getEquipmentSetForItem(item);
+  if (!setDef) return "";
+  const activeEntry = activeSets.find((e) => e.set.id === setDef.id);
+  const countText = activeEntry ? ` ${activeEntry.count}` : "";
+  return `<span class="badge badge-set">${setDef.icon}${setDef.name}${countText}</span>`;
+}
+
 export function renderEquipStatsBlock(item, isDetailed, options = {}) {
   if (!item) return "";
   const interactive = options.interactive !== false && Boolean(item.uid);
@@ -591,6 +655,7 @@ export function renderPartyView(container, state, handlers = {}) {
             </span>
             ${handOrRuleLabel ? `<span class="badge badge-subtle">${handOrRuleLabel}</span>` : ""}
             ${item ? formatEquipElementBadge(item) : ""}
+            ${item ? formatEquipSetBadge(item, stats.activeSets || []) : ""}
             ${item?.grant_skill_id ? `<span class="badge badge-eq-skill">⚡固有技</span>` : ""}
             ${item?.isAlchemized ? `<span class="badge badge-alchemy">⚗️錬成</span>` : ""}
             ${item?.isUniqueDrop ? `<span class="badge badge-unique">★固有</span>` : ""}
@@ -852,6 +917,28 @@ export function renderPartyView(container, state, handlers = {}) {
             }>✨ おすすめ装備</button>
           </div>
         </div>
+        ${
+          (stats.activeSets || []).length > 0
+            ? `<div class="active-sets-panel">
+                ${(stats.activeSets || [])
+                  .map((entry) => {
+                    const activeHtml = entry.activeTiers
+                      .map(
+                        (t) =>
+                          `<span class="active-set-tier">[${t.count}部位] ${
+                            t.name ? `『${t.name}』 ` : ""
+                          }${t.summary}</span>`
+                      )
+                      .join("");
+                    const nextHtml = entry.nextTier
+                      ? `<span class="active-set-next">次(${entry.nextTier.count}): ${entry.nextTier.summary}</span>`
+                      : "";
+                    return `<div class="active-set-row"><strong>${entry.set.icon} ${entry.set.name}</strong> <span class="badge badge-set">${entry.count}部位</span>${activeHtml}${nextHtml}</div>`;
+                  })
+                  .join("")}
+              </div>`
+            : ""
+        }
         <div class="equip-list">${equipRows}</div>
       </section>
 
@@ -1007,6 +1094,46 @@ export function renderPartyView(container, state, handlers = {}) {
     });
   }
 
+  // 自動処理モード（売却のみ / 銘付き分解）
+  const autoLootModeSel = container.querySelector("#select-autoloot-mode");
+  if (autoLootModeSel) {
+    autoLootModeSel.addEventListener("change", (e) => {
+      handlers.onChangeAutoLootMode?.(e.target.value);
+    });
+  }
+
+  // インベントリ絞り込み＆並び替え
+  const invFlagSel = container.querySelector("#select-inv-filter-flag");
+  if (invFlagSel) {
+    invFlagSel.addEventListener("change", (e) => {
+      invFilterFlag = e.target.value;
+      renderPartyView(container, state, handlers);
+    });
+  }
+  const invRaritySel = container.querySelector("#select-inv-filter-rarity");
+  if (invRaritySel) {
+    invRaritySel.addEventListener("change", (e) => {
+      invFilterRarity = e.target.value;
+      renderPartyView(container, state, handlers);
+    });
+  }
+  const invSortSel = container.querySelector("#select-inv-sort");
+  if (invSortSel) {
+    invSortSel.addEventListener("change", (e) => {
+      invSortBy = e.target.value;
+      renderPartyView(container, state, handlers);
+    });
+  }
+  const invResetBtn = container.querySelector("#btn-inv-filter-reset");
+  if (invResetBtn) {
+    invResetBtn.addEventListener("click", () => {
+      invFilterFlag = "all";
+      invFilterRarity = "all";
+      invSortBy = "rarity";
+      renderPartyView(container, state, handlers);
+    });
+  }
+
   // 一括売却レアリティ選択＆実行
   const bulkSellSelect = container.querySelector("#select-bulk-sell-rarity");
   if (bulkSellSelect) {
@@ -1049,6 +1176,45 @@ export function renderPartyView(container, state, handlers = {}) {
         lastActionFeedback = "売却できる対象装備がありません。";
       }
       renderPartyView(container, state, handlers);
+    });
+  }
+
+  // 一括分解実行
+  const bulkDismantleBtn = container.querySelector("#btn-bulk-dismantle-exec");
+  if (bulkDismantleBtn) {
+    bulkDismantleBtn.addEventListener("click", () => {
+      if (!handlers.onBulkDismantleByRarity) return;
+      const preview = getBulkDismantleCandidates(state, bulkSellRarity);
+      if (preview.count <= 0) {
+        lastActionFeedback = "分解できる銘付き装備がありません（ロック中・固有ドロップ・無銘は除外）。";
+        renderPartyView(container, state, handlers);
+        return;
+      }
+      if ((RARITY_META[bulkSellRarity]?.order ?? 0) >= RARITY_META.rare.order) {
+        const ok = window.confirm(
+          `指定レアリティ以下の銘付き装備 ${preview.count}個 を一括分解しますか？（欠片 +${preview.shardTotal}個）\n※ 🔒ロック中・★固有ドロップ・無銘装備は自動保護されます。`
+        );
+        if (!ok) return;
+      }
+      const res = handlers.onBulkDismantleByRarity(bulkSellRarity);
+      if (res && res.count > 0) {
+        const skippedText = res.lockedSkipped > 0 ? ` / 🔒${res.lockedSkipped}個保護` : "";
+        lastActionFeedback = `銘付き装備 ${res.count}個 を分解しました（欠片 +${res.shardTotal}個${skippedText}）`;
+      } else {
+        lastActionFeedback = "分解できる銘付き装備がありません。";
+      }
+      renderPartyView(container, state, handlers);
+    });
+  }
+
+  // 個別欠片分解
+  for (const btn of container.querySelectorAll(".btn-dismantle-item")) {
+    btn.addEventListener("click", () => {
+      if (handlers.onDismantleItem) {
+        const res = handlers.onDismantleItem(btn.dataset.uid);
+        lastActionFeedback = res?.message || "";
+        renderPartyView(container, state, handlers);
+      }
     });
   }
 
@@ -1343,8 +1509,35 @@ function renderInventorySection(state, selectedChar, isOnExpedition = false) {
             .join("")}</div>`
         : "";
 
-    const targetItems = activeSubCategory ? categoryGroups.get(activeSubCategory) || [] : [];
-    const sorted = [...targetItems].sort((a, b) => {
+    const activeSetsForBadges = calculateCharacterStats(selectedChar).activeSets || [];
+    const autoLootMode = state.settings?.autoLootMode || "sell";
+    const filterActive =
+      invFilterFlag !== "all" || invFilterRarity !== "all" || invSortBy !== "rarity";
+
+    const targetItemsRaw = activeSubCategory ? categoryGroups.get(activeSubCategory) || [] : [];
+    const filteredItems = targetItemsRaw.filter((item) => {
+      if (invFilterRarity !== "all" && item.rarity !== invFilterRarity) return false;
+      if (invFilterFlag === "unique" && !item.isUniqueDrop) return false;
+      if (invFilterFlag === "locked" && !item.locked) return false;
+      if (invFilterFlag === "set" && !getEquipmentSetForItem(item)) return false;
+      if (invFilterFlag === "affixed" && getEquipmentAffixIds(item).length === 0) return false;
+      if (invFilterFlag === "equipable" && getEquipIncompatibilityReason(selectedChar, item)) return false;
+      return true;
+    });
+
+    const sorted = [...filteredItems].sort((a, b) => {
+      if (invSortBy === "score") {
+        return scoreEquipmentForCharacter(selectedChar, b) - scoreEquipmentForCharacter(selectedChar, a);
+      }
+      if (invSortBy === "enhance") {
+        const eDiff = (Number(b.enhanceLevel) || 0) - (Number(a.enhanceLevel) || 0);
+        if (eDiff !== 0) return eDiff;
+      } else if (invSortBy === "price") {
+        const pDiff = (b.sellPrice || 0) - (a.sellPrice || 0);
+        if (pDiff !== 0) return pDiff;
+      } else if (invSortBy === "newest") {
+        return targetItemsRaw.indexOf(b) - targetItemsRaw.indexOf(a);
+      }
       const diff = (RARITY_META[b.rarity]?.order || 0) - (RARITY_META[a.rarity]?.order || 0);
       if (diff !== 0) return diff;
       const lockDiff = Number(Boolean(b.locked)) - Number(Boolean(a.locked));
@@ -1373,6 +1566,8 @@ function renderInventorySection(state, selectedChar, isOnExpedition = false) {
                   : expandedEquipUids.has(item.uid)
                 : globalDetailed;
               const detailHtml = renderEquipStatsBlock(item, itemDetailed, { align: "left" });
+              const diffHtml = buildEquipDiffChipsHtml(selectedChar, item);
+              const hasAffix = getEquipmentAffixIds(item).length > 0;
 
               return `
                 <div class="inv-item-card ${item.locked ? "inv-item-locked" : ""}">
@@ -1381,12 +1576,14 @@ function renderInventorySection(state, selectedChar, isOnExpedition = false) {
                     <span>
                       ${handOrRuleLabel ? `<span class="badge badge-subtle">${handOrRuleLabel}</span>` : ""}
                       ${formatEquipElementBadge(item)}
+                      ${formatEquipSetBadge(item, activeSetsForBadges)}
                       ${item.grant_skill_id ? `<span class="badge badge-eq-skill">⚡固有技</span>` : ""}
                       ${item.isAlchemized ? `<span class="badge badge-alchemy">⚗️錬成</span>` : ""}
                       ${item.isUniqueDrop ? `<span class="badge badge-unique">★固有</span>` : ""}
                       <span class="badge badge-subtle">${item.sub_category || "その他"}</span>
                     </span>
                   </div>
+                  ${diffHtml}
                   ${detailHtml}
                   ${
                     !itemDetailed && item.unique_effect?.description
@@ -1400,6 +1597,11 @@ function renderInventorySection(state, selectedChar, isOnExpedition = false) {
                       <button type="button" class="btn btn-mini btn-equip-item" data-uid="${item.uid}" ${
                         equipable && !isOnExpedition ? "" : "disabled"
                       }>装備</button>
+                      ${
+                        hasAffix && !item.locked
+                          ? `<button type="button" class="btn btn-mini btn-dismantle-item" data-uid="${item.uid}" title="銘を欠片へ分解">分解</button>`
+                          : ""
+                      }
                       <button type="button" class="btn btn-mini btn-danger btn-sell-item" data-uid="${item.uid}" ${
                         item.locked ? "disabled" : ""
                       }>${item.locked ? "保護中" : "売却"}</button>
@@ -1409,13 +1611,18 @@ function renderInventorySection(state, selectedChar, isOnExpedition = false) {
               `;
             })
             .join("")
-        : `<p class="hint-text">「${currentSlotMeta ? currentSlotMeta.label : activeEquipSlot}」の所持装備はありません。</p>`;
+        : `<p class="hint-text">${
+            targetItemsRaw.length > 0
+              ? "絞り込み条件に一致する装備がありません。"
+              : `「${currentSlotMeta ? currentSlotMeta.label : activeEquipSlot}」の所持装備はありません。`
+          }</p>`;
 
     const bulkPreview = getBulkSellCandidates(state, bulkSellRarity);
+    const dismantlePreview = getBulkDismantleCandidates(state, bulkSellRarity);
     bodyHtml = `
       <div class="filter-bar">
         <label class="filter-label">
-          <span>自動売却</span>
+          <span>自動処理</span>
           <select id="select-autosell-rarity" class="strategy-select">
             <option value="none" ${autoSell === "none" ? "selected" : ""}>オフ</option>
             <option value="common" ${autoSell === "common" ? "selected" : ""}>コモン以下</option>
@@ -1424,10 +1631,14 @@ function renderInventorySection(state, selectedChar, isOnExpedition = false) {
             <option value="epic" ${autoSell === "epic" ? "selected" : ""}>エピック以下</option>
           </select>
         </label>
+        <select id="select-autoloot-mode" class="strategy-select" title="自動ドロップ処理モード">
+          <option value="sell" ${autoLootMode === "sell" ? "selected" : ""}>売却のみ</option>
+          <option value="dismantle_affixed" ${autoLootMode === "dismantle_affixed" ? "selected" : ""}>銘付分解／無銘売</option>
+        </select>
       </div>
       <div class="bulk-sell-bar">
         <label class="filter-label">
-          <span>一括売却</span>
+          <span>一括整理</span>
           <select id="select-bulk-sell-rarity" class="strategy-select">
             <option value="common" ${bulkSellRarity === "common" ? "selected" : ""}>コモン以下</option>
             <option value="magic" ${bulkSellRarity === "magic" ? "selected" : ""}>マジック以下</option>
@@ -1438,11 +1649,49 @@ function renderInventorySection(state, selectedChar, isOnExpedition = false) {
         </label>
         <button type="button" class="btn btn-small btn-danger" id="btn-bulk-sell-exec" ${
           bulkPreview.count === 0 ? "disabled" : ""
-        }>一括売却 (${bulkPreview.count}個 / +${bulkPreview.gold.toLocaleString()}G)</button>
+        }>売却 (${bulkPreview.count} / +${bulkPreview.gold.toLocaleString()}G)</button>
       </div>
-      <div class="hint-text" style="margin:-2px 0 6px;">※ 🔒ロック中・★固有ドロップは一括売却から自動保護されます</div>
+      <div class="bulk-dismantle-row">
+        <span class="hint-text" style="margin:0;">※ 🔒・★固有は自動保護</span>
+        <button type="button" class="btn btn-small" id="btn-bulk-dismantle-exec" ${
+          dismantlePreview.count === 0 ? "disabled" : ""
+        }>🔨 一括分解 (${dismantlePreview.count}個 / +${dismantlePreview.shardTotal}欠片)</button>
+      </div>
       <div class="slot-tabs" aria-label="装備部位タブ">${slotTabsHtml}</div>
       ${subCatTabsHtml}
+      <div class="inv-filter-grid">
+        <select id="select-inv-filter-flag" class="strategy-select" aria-label="条件絞り込み">
+          <option value="all" ${invFilterFlag === "all" ? "selected" : ""}>条件:すべて</option>
+          <option value="equipable" ${invFilterFlag === "equipable" ? "selected" : ""}>装備可能のみ</option>
+          <option value="unique" ${invFilterFlag === "unique" ? "selected" : ""}>★固有のみ</option>
+          <option value="set" ${invFilterFlag === "set" ? "selected" : ""}>🧩セット対象</option>
+          <option value="affixed" ${invFilterFlag === "affixed" ? "selected" : ""}>銘付きのみ</option>
+          <option value="locked" ${invFilterFlag === "locked" ? "selected" : ""}>🔒ロック中</option>
+        </select>
+        <select id="select-inv-filter-rarity" class="strategy-select" aria-label="レア度絞り込み">
+          <option value="all" ${invFilterRarity === "all" ? "selected" : ""}>レア:すべて</option>
+          <option value="legendary" ${invFilterRarity === "legendary" ? "selected" : ""}>レジェンド</option>
+          <option value="epic" ${invFilterRarity === "epic" ? "selected" : ""}>エピック</option>
+          <option value="rare" ${invFilterRarity === "rare" ? "selected" : ""}>レア</option>
+          <option value="magic" ${invFilterRarity === "magic" ? "selected" : ""}>マジック</option>
+          <option value="common" ${invFilterRarity === "common" ? "selected" : ""}>コモン</option>
+        </select>
+        <select id="select-inv-sort" class="strategy-select" aria-label="並び替え">
+          <option value="rarity" ${invSortBy === "rarity" ? "selected" : ""}>並:レア度</option>
+          <option value="score" ${invSortBy === "score" ? "selected" : ""}>並:総合スコア</option>
+          <option value="enhance" ${invSortBy === "enhance" ? "selected" : ""}>並:強化値</option>
+          <option value="price" ${invSortBy === "price" ? "selected" : ""}>並:売値</option>
+          <option value="newest" ${invSortBy === "newest" ? "selected" : ""}>並:新着</option>
+        </select>
+      </div>
+      <div class="inv-filter-meta">
+        <span>表示 ${sorted.length} / ${targetItemsRaw.length} 件</span>
+        ${
+          filterActive
+            ? `<button type="button" class="btn btn-mini" id="btn-inv-filter-reset">条件リセット</button>`
+            : ""
+        }
+      </div>
       <div class="inv-list">${itemsHtml}</div>
     `;
   } else if (activeInventoryTab === "materials") {

@@ -5045,7 +5045,7 @@ export const SKILLS = [
     type: "passive",
     stat_pct_bonus: { ATK: 0.12 },
     modifiers: { counter_pct: 16 },
-    unique_effects: { coverMitigationBonusPct: 10, counterDmgBonusPct: 22 },
+    unique_effects: { coverMitigationBonusPct: 10, counterPowerBonusPct: 22 },
     tags: [],
     description: "パッシブ：ATK+12%、反撃率+16%、かばう軽減+10%、反撃威力+22%。"
   },

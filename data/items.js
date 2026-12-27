@@ -3157,7 +3157,7 @@ export const BASE_ITEMS = [
     unique_effect: {
       id: "route_r2_eld_counter",
       description: "反撃ダメージ+18%",
-      uniqueEffects: { counterDmgBonusPct: 18 }
+      uniqueEffects: { counterPowerBonusPct: 18 }
     },
     tags: ["weapon:greatsword"],
     description: "黄金騎兵王エルドラドスの愛剣。重厚な受け返しで敵を断つ。"
@@ -3285,7 +3285,7 @@ export const BASE_ITEMS = [
     unique_effect: {
       id: "route_r3_valk_ct",
       description: "会心時に自身のCT加速",
-      uniqueEffects: { critCtBonus: 12 }
+      uniqueEffects: { onCritCtBonus: 12 }
     },
     tags: ["weapon:spear", "element:thunder"],
     description: "峡谷を駆ける雷翼騎の長槍。鋭い雷撃と会心加速を備える。"
@@ -3383,7 +3383,7 @@ export const BASE_ITEMS = [
     unique_effect: {
       id: "route_r3_vulcan_cover",
       description: "かばう時の軽減率+10%＆反撃ダメ+16%",
-      uniqueEffects: { coverMitigationBonusPct: 10, counterDmgBonusPct: 16 }
+      uniqueEffects: { coverMitigationBonusPct: 10, counterPowerBonusPct: 16 }
     },
     tags: ["sub:shield"],
     description: "巨大な圧力弁を備えた守護盾。連続反撃の要塞ビルドが組める。"
@@ -3880,7 +3880,7 @@ export const BASE_ITEMS = [
     unique_effect: {
       id: "craft_r4_spear_ct",
       description: "会心時に自身のCT加速+14",
-      uniqueEffects: { critCtBonus: 14 }
+      uniqueEffects: { onCritCtBonus: 14 }
     },
     grant_skill_id: "skill_eq_route_craft_prism",
     tags: ["weapon:spear", "element:thunder"],

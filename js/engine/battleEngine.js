@@ -3045,6 +3045,23 @@ export class BattleEngine {
           this._tryApplyWeaponElementStatus(actor, target, wStatus);
         }
       }
+      // セット効果『深淵の潮汐』：攻撃時に確率で浸水を追加付与
+      const wetChancePct = actor.side === "ally" ? actor.stats?.uniqueEffects?.onAttackWetChance || 0 : 0;
+      if (wetChancePct > 0 && target.hp > 0) {
+        this._tryApplyStatus(actor, target, {
+          ...skill,
+          apply_status: { id: "wet", chance: wetChancePct / 100, duration: 2 }
+        });
+      }
+      // セット効果『黄金の号令』：攻撃時に確率で防御低下を追加付与
+      const abChancePct =
+        actor.side === "ally" ? actor.stats?.uniqueEffects?.onAttackArmorBreakChance || 0 : 0;
+      if (abChancePct > 0 && target.hp > 0) {
+        this._tryApplyStatus(actor, target, {
+          ...skill,
+          apply_status: { id: "armor_break", chance: abChancePct / 100, duration: 2 }
+        });
+      }
 
       // 星民Lv.75『星環伝播』：状態異常3種以上の敵へ確定『星光追討』（1行動1回）
       if (
@@ -4229,6 +4246,22 @@ export class BattleEngine {
           this.state,
           `⏳【逆転砂時計】危機を察知し ${target.name} の状態異常を浄化＆吸収障壁を展開！`,
           "special"
+        );
+      }
+      // セット効果『過熱蒸気炉』：被弾時に自身CT加速＆攻撃者へ炎上返し
+      const onHitCt = target.stats?.uniqueEffects?.onHitCtBonus || 0;
+      if (target.hp > 0 && onHitCt > 0) {
+        target.ct = Math.min(95, (target.ct || 0) + onHitCt);
+      }
+      const onHitBurnPct = target.stats?.uniqueEffects?.onHitBurnChance || 0;
+      if (onHitBurnPct > 0 && actor.hp > 0 && Math.random() < onHitBurnPct / 100) {
+        this._tryApplyStatus(target, actor, {
+          apply_status: { id: "burn", chance: 1, duration: 2 }
+        });
+        appendBattleLog(
+          this.state,
+          `🔥【過熱蒸気炉】熱波が ${actor.name} を灼いた！`,
+          "status"
         );
       }
       this._tryApplyStatus(actor, target, skill);

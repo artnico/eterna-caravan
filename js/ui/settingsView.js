@@ -27,6 +27,7 @@ export function renderSettingsModal(container, state, snapshot, handlers) {
   const debugMode = Boolean(settings.debugMode);
   const showMasteryGainLog = settings.showMasteryGainLog !== false;
   const autoSell = settings.autoSellMaxRarity || "none";
+  const autoLootMode = settings.autoLootMode || "sell";
   const delaySec = ((snapshot?.currentDelayMs || baseTickMs) / 1000).toFixed(2);
   const spdFactor = snapshot?.spdFactor || 1.0;
   const reductionMs = getActiveTickReductionMs(state);
@@ -101,7 +102,7 @@ export function renderSettingsModal(container, state, snapshot, handlers) {
         <div class="setting-row">
           <div>
             <strong>自動売却フィルター</strong>
-            <div class="hint-text">指定レアリティ以下のドロップを自動売却</div>
+            <div class="hint-text">指定レアリティ以下のドロップを自動処理</div>
           </div>
           <select id="setting-autosell" class="strategy-select">
             <option value="none" ${autoSell === "none" ? "selected" : ""}>オフ</option>
@@ -109,6 +110,17 @@ export function renderSettingsModal(container, state, snapshot, handlers) {
             <option value="magic" ${autoSell === "magic" ? "selected" : ""}>マジック以下</option>
             <option value="rare" ${autoSell === "rare" ? "selected" : ""}>レア以下</option>
             <option value="epic" ${autoSell === "epic" ? "selected" : ""}>エピック以下</option>
+          </select>
+        </div>
+
+        <div class="setting-row" style="margin-top:8px;">
+          <div>
+            <strong>自動処理モード</strong>
+            <div class="hint-text">銘付き装備を自動で欠片分解して厳選できます</div>
+          </div>
+          <select id="setting-autoloot-mode" class="strategy-select">
+            <option value="sell" ${autoLootMode === "sell" ? "selected" : ""}>売却のみ</option>
+            <option value="dismantle_affixed" ${autoLootMode === "dismantle_affixed" ? "selected" : ""}>銘付き分解／無銘売却</option>
           </select>
         </div>
 
@@ -219,6 +231,17 @@ export function renderSettingsModal(container, state, snapshot, handlers) {
     lastSettingsFeedback = "自動売却フィルターを更新しました。";
     handlers.onChangeAutoSell(e.target.value);
   });
+
+  const autoLootModeSel = container.querySelector("#setting-autoloot-mode");
+  if (autoLootModeSel) {
+    autoLootModeSel.addEventListener("change", (e) => {
+      lastSettingsFeedback =
+        e.target.value === "dismantle_affixed"
+          ? "自動処理モードを『銘付き分解／無銘売却』に変更しました。"
+          : "自動処理モードを『売却のみ』に変更しました。";
+      handlers.onChangeAutoLootMode?.(e.target.value);
+    });
+  }
 
   container.querySelector("#btn-toggle-mastery-log").addEventListener("click", () => {
     lastSettingsFeedback = `熟練度の上昇ログ表示を ${!showMasteryGainLog ? "ON" : "OFF"} にしました。`;
