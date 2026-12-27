@@ -419,6 +419,10 @@ export class BattleEngine {
 
     if (isBoss) {
       templates.push(getEnemyById(options.enemyId) || getEnemyById("boss_chapel_warden"));
+      for (const escId of options.spot?.boss_escorts || []) {
+        const escTpl = getEnemyById(escId);
+        if (escTpl) templates.push(escTpl);
+      }
     } else {
       for (let i = 0; i < count; i++) {
         if (i === 0 && options.enemyId) {
@@ -1698,20 +1702,33 @@ export class BattleEngine {
       const idx = seenByTemplate[template.id] || 0;
       seenByTemplate[template.id] = idx + 1;
       const suffix = countsByTemplate[template.id] > 1 ? letters[idx] || String(idx + 1) : "";
-      const isBossUnit = Boolean(options.isBoss || template.is_boss);
+      const isBossUnit = Boolean(template.is_boss || (options.isBoss && index === 0));
+      const isBossEscort = Boolean(options.isBoss && !isBossUnit);
+      const baseTplLv = template.level || 1;
+      const effectiveEliteMult = options.isElite
+        ? isDungeon && baseTplLv >= 24
+          ? 1.45
+          : isDungeon && baseTplLv >= 12
+            ? 1.35
+            : 1.2
+        : 1.0;
       const scaleSecretMob = Boolean(isSecretRealm && !isBossUnit && targetLevel);
 
-      let effLv = template.level || 1;
-      let maxHp = Math.round(template.stats.HP * eliteMult);
-      let atk = Math.round(template.stats.ATK * eliteMult);
-      let matk = Math.round(template.stats.MATK * eliteMult);
+      let effLv = baseTplLv;
+      let maxHp = Math.round(template.stats.HP * effectiveEliteMult);
+      let atk = Math.round(template.stats.ATK * effectiveEliteMult);
+      let matk = Math.round(template.stats.MATK * effectiveEliteMult);
       let def = template.stats.DEF;
       let mdef = template.stats.MDEF;
       let spd = template.stats.SPD;
       let tec = template.stats.TEC;
-      let exp = Math.round((template.exp || 20) * eliteMult);
-      let gold = Math.round((template.gold || 10) * eliteMult);
-      let baseName = options.isElite ? `強敵・${template.name}` : template.name;
+      let exp = Math.round((template.exp || 20) * effectiveEliteMult);
+      let gold = Math.round((template.gold || 10) * effectiveEliteMult);
+      let baseName = options.isElite
+        ? `強敵・${template.name}`
+        : isBossEscort
+          ? `護衛・${template.name}`
+          : template.name;
 
       // 秘境の雑魚敵は推奨Lv（Lv.75〜105）相当へ自動スケーリング
       if (scaleSecretMob) {
@@ -1756,16 +1773,43 @@ export class BattleEngine {
           spd = Math.max(spd, Math.round(70 + effLv * 1.95));
           enemyDefIgnoreRate = 0.35;
         } else if (isBossUnit) {
-          offenseMult = 1.45;
-          spd = Math.max(spd, Math.round((spd + effLv * 1.75) * 1.15));
+          if (!isBabel && effLv >= 33) {
+            maxHp = Math.round(maxHp * 1.6);
+            offenseMult = 1.78;
+            spd = Math.max(spd, Math.round((spd + effLv * 1.75) * 1.15));
+            spd = Math.round(spd * 1.28);
+          } else if (!isBabel && effLv >= 21) {
+            maxHp = Math.round(maxHp * 1.45);
+            offenseMult = 1.7;
+            spd = Math.max(spd, Math.round((spd + effLv * 1.75) * 1.15));
+            spd = Math.round(spd * 1.22);
+          } else if (!isBabel && effLv >= 11) {
+            maxHp = Math.round(maxHp * 1.25);
+            offenseMult = 1.58;
+            spd = Math.max(spd, Math.round((spd + effLv * 1.75) * 1.15));
+            spd = Math.round(spd * 1.15);
+          } else {
+            offenseMult = 1.45;
+            spd = Math.max(spd, Math.round((spd + effLv * 1.75) * 1.15));
+          }
           enemyDefIgnoreRate = 0.25;
         } else if (isSecretRealm) {
           offenseMult = 1.25;
           spd = Math.max(spd, Math.round(55 + effLv * 1.7));
+          if (isBossEscort) {
+            maxHp = Math.round(maxHp * 0.85);
+          }
           enemyDefIgnoreRate = 0.25;
         } else {
           offenseMult = 1.32;
           spd = Math.max(spd, Math.round(spd + effLv * 1.45));
+          if (isBossEscort && effLv >= 12) {
+            maxHp = Math.round(maxHp * 1.15);
+            spd = Math.round(spd * 1.1);
+          }
+          if (isDungeon && options.isElite && effLv >= 12) {
+            spd = Math.round(spd * (effLv >= 24 ? 1.22 : 1.15));
+          }
           enemyDefIgnoreRate = 0.15;
         }
         atk = Math.round(atk * offenseMult);

@@ -24,7 +24,7 @@ export const MONSTER_ANALYSIS_THRESHOLDS = {
  * @returns {"boss"|"rare"|"normal"}
  */
 export function getEnemyCategory(enemy) {
-  if (enemy?.is_boss) return "boss";
+  if (enemy?.is_boss || enemy?.is_boss_escort) return "boss";
   if (enemy?.is_rare) return "rare";
   return "normal";
 }
@@ -84,6 +84,11 @@ export function buildEnemyRegionIndex() {
       }
       if (spot.boss_id) {
         addEntry(spot.boss_id);
+      }
+      if (Array.isArray(spot.boss_escorts)) {
+        for (const escId of spot.boss_escorts) {
+          addEntry(escId);
+        }
       }
       if (spot.strong_enemy_id) {
         addEntry(spot.strong_enemy_id);

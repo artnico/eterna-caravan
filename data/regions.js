@@ -234,6 +234,7 @@ export const REGIONS = [
           { enemy_id: "storm_jelly", weight: 25 }
         ],
         boss_id: "boss_sunken_kraken",
+        boss_escorts: ["ghost_sailor"],
         bonus_key_drop: {
           id: "relic_dungeon_tactician",
           name: "迷宮踏破の作戦盤（迷宮道中オート）",
@@ -264,6 +265,7 @@ export const REGIONS = [
           { enemy_id: "deep_sahuagin", weight: 30 }
         ],
         boss_id: "boss_sea_dragon",
+        boss_escorts: ["abyss_siren"],
         bonus_key_drop: {
           id: "key_chrono_gear",
           name: "疾風の時空歯車（2倍速解放）",
@@ -294,6 +296,7 @@ export const REGIONS = [
           { enemy_id: "deep_sahuagin", weight: 35 }
         ],
         boss_id: "boss_steam_admiral",
+        boss_escorts: ["escort_corsair_duelist"],
         unlock_region_id: "gearheim",
         first_clear_reward: {
           gold: 680,
@@ -327,6 +330,7 @@ export const REGIONS = [
           { enemy_id: "coral_golem", weight: 35 }
         ],
         boss_id: "boss_abyssal_leviathan",
+        boss_escorts: ["escort_corsair_duelist", "escort_astral_seraph"],
         first_clear_reward: {
           gold: 12000,
           message: "秘境踏破！『深淵海溝の竜宮跡』を制覇し 12000 G を獲得した！"
@@ -426,6 +430,7 @@ export const REGIONS = [
           { enemy_id: "brass_knight", weight: 25 }
         ],
         boss_id: "boss_automaton_queen",
+        boss_escorts: ["escort_clockwork_medic", "automaton_turret"],
         first_clear_reward: {
           crest_id: "crest_thunder_emperor",
           gold: 1100,
@@ -457,6 +462,7 @@ export const REGIONS = [
           { enemy_id: "arc_drone", weight: 25 }
         ],
         boss_id: "boss_clockwork_chronos",
+        boss_escorts: ["escort_clockwork_medic", "clockwork_bat"],
         bonus_key_drop: {
           id: "key_astral_chrono",
           name: "星辰の時空儀（4倍速解放）",
@@ -487,6 +493,7 @@ export const REGIONS = [
           { enemy_id: "arc_drone", weight: 30 }
         ],
         boss_id: "boss_rail_colossus",
+        boss_escorts: ["escort_iron_vanguard", "escort_clockwork_medic"],
         unlock_region_id: "zahar",
         first_clear_reward: {
           gold: 1300,
@@ -613,6 +620,7 @@ export const REGIONS = [
           { enemy_id: "desert_bandit", weight: 25 }
         ],
         boss_id: "boss_mirage_ifrit",
+        boss_escorts: ["escort_mirage_archer", "mirage_djinn"],
         first_clear_reward: {
           crest_id: "crest_mirage_flame",
           gold: 1900,
@@ -638,6 +646,7 @@ export const REGIONS = [
           { enemy_id: "sand_scorpion", weight: 25 }
         ],
         boss_id: "boss_solar_pharaoh",
+        boss_escorts: ["escort_obsidian_oracle", "mummy_priest"],
         first_clear_reward: {
           crest_id: "crest_sun_king",
           gold: 2000,
@@ -663,6 +672,7 @@ export const REGIONS = [
           { enemy_id: "desert_bandit", weight: 25 }
         ],
         boss_id: "boss_cursed_anubis",
+        boss_escorts: ["escort_mirage_archer", "escort_obsidian_oracle"],
         first_clear_reward: {
           crest_id: "crest_cursed_king",
           gold: 2300,
@@ -688,6 +698,7 @@ export const REGIONS = [
           { enemy_id: "obsidian_jackal", weight: 35 }
         ],
         boss_id: "boss_sand_emperor",
+        boss_escorts: ["escort_obsidian_oracle", "escort_mirage_archer"],
         unlock_region_id: "nornheim",
         first_clear_reward: {
           gold: 2400,
@@ -715,6 +726,7 @@ export const REGIONS = [
           { enemy_id: "sand_scorpion", weight: 30 }
         ],
         boss_id: "boss_mirage_emperor",
+        boss_escorts: ["escort_obsidian_oracle", "escort_void_assassin"],
         first_clear_reward: {
           gold: 18000,
           message: "秘境踏破！『永劫蜃気楼の黄金宮』を制覇し 18000 G を獲得した！"
@@ -814,6 +826,7 @@ export const REGIONS = [
           { enemy_id: "frost_mage", weight: 25 }
         ],
         boss_id: "boss_ice_brunhilde",
+        boss_escorts: ["escort_valkyrie_shield", "einherjar_knight"],
         first_clear_reward: {
           crest_id: "crest_ice_valkyrie",
           gold: 3200,
@@ -839,6 +852,7 @@ export const REGIONS = [
           { enemy_id: "glacier_wyvern", weight: 30 }
         ],
         boss_id: "boss_frost_dragon",
+        boss_escorts: ["escort_valkyrie_shield", "blizzard_spirit"],
         first_clear_reward: {
           crest_id: "crest_frost_dragon",
           gold: 3500,
@@ -864,6 +878,7 @@ export const REGIONS = [
           { enemy_id: "glacier_wyvern", weight: 35 }
         ],
         boss_id: "boss_sky_gatekeeper",
+        boss_escorts: ["escort_valkyrie_shield", "glacier_wyvern"],
         unlock_region_id: "aeterna",
         first_clear_reward: {
           gold: 4000,
@@ -990,6 +1005,7 @@ export const REGIONS = [
           { enemy_id: "void_construct", weight: 25 }
         ],
         boss_id: "boss_void_dragon",
+        boss_escorts: ["escort_astral_seraph", "escort_void_assassin"],
         first_clear_reward: {
           crest_id: "crest_void_star",
           gold: 7000,
@@ -1015,6 +1031,7 @@ export const REGIONS = [
           { enemy_id: "starlight_seraph", weight: 30 }
         ],
         boss_id: "boss_eternal_sovereign",
+        boss_escorts: ["escort_astral_seraph", "escort_void_assassin"],
         first_clear_reward: {
           crest_id: "crest_astral_ring",
           gold: 10000,
@@ -1042,6 +1059,7 @@ export const REGIONS = [
           { enemy_id: "starlight_seraph", weight: 30 }
         ],
         boss_id: "boss_origin_astral",
+        boss_escorts: ["escort_astral_seraph", "escort_void_assassin"],
         first_clear_reward: {
           gold: 30000,
           message: "究極制覇！秘境『原初星環の深淵』を踏破し 30000 G を獲得した！"

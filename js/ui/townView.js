@@ -2034,6 +2034,7 @@ function renderTavernSubTab(state, region) {
 function buildSpotDropHintHtml(spot, state) {
   const enemyIds = [...(spot.enemy_pool || []).map((e) => e.enemy_id)];
   if (spot.boss_id) enemyIds.push(spot.boss_id);
+  if (Array.isArray(spot.boss_escorts)) enemyIds.push(...spot.boss_escorts);
 
   const prefLabels = new Set();
   const uniqueMap = new Map();
