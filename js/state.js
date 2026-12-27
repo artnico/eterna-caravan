@@ -15,6 +15,7 @@ import {
   MASTERIES,
   SHARED_PARTY_PASSIVE_KEYS,
   getMasteryById,
+  getMasteryRank,
   computeMasteryPassiveValue,
   isSharedMastery
 } from "../data/masteries.js";
@@ -1260,10 +1261,24 @@ export function calculateCharacterStats(character, state = activeStateRef) {
     }
   }
 
-  // 2. 装備固定値・装備モディファイア・装備固有ユニーク効果を合算（固有パッシブの武器カテゴリ適性倍率を適用）
+  // 2. 装備固定値・装備モディファイア・装備固有ユニーク効果を合算（固有パッシブの武器カテゴリ適性倍率・紋章共鳴増幅を適用）
   const innateDef = resolveInnatePassive(character);
   const weaponAff = innateDef?.weaponAffinity || null;
   const uniqueEffects = { ...(innateDef?.uniqueEffects || {}) };
+
+  let crestPowerBonusPct = 0;
+  for (const spec of getCharacterActivePassiveSpecs(character)) {
+    const cVal = Number(spec.skill?.unique_effects?.crestPowerBonusPct) || 0;
+    if (cVal <= 0) continue;
+    const passiveMult =
+      1 + Math.max(0, spec.level - 1) * SKILL_GROWTH_CONFIG.passiveScalePerLv * spec.growthScale;
+    crestPowerBonusPct += cVal * passiveMult;
+  }
+  if (crestPowerBonusPct > 0) {
+    const crestAlchemyRank = getMasteryRank(state, character, "crest_alchemy_arts");
+    crestPowerBonusPct = Math.min(160, Math.round((crestPowerBonusPct + crestAlchemyRank * 1.5) * 10) / 10);
+    uniqueEffects.crestPowerBonusPct = Math.round(crestPowerBonusPct);
+  }
 
   for (const rawEquip of Object.values(character.equipment || {})) {
     if (!rawEquip) continue;
@@ -1274,15 +1289,24 @@ export function calculateCharacterStats(character, state = activeStateRef) {
     const hasAffinity = Boolean(
       weaponAff && eqType && Array.isArray(weaponAff.types) && weaponAff.types.includes(eqType)
     );
+    const isCrestBoosted = item.slot === "crest" && crestPowerBonusPct > 0;
     const statSource = item.stats || item.base_stats || {};
     for (const [statKey, val] of Object.entries(statSource)) {
       if (equipFlat[statKey] !== undefined) {
-        const bonusVal = hasAffinity ? Math.round(val * ((weaponAff.bonusPct || 0) / 100)) : 0;
+        const bonusVal = hasAffinity
+          ? Math.round(val * ((weaponAff.bonusPct || 0) / 100))
+          : isCrestBoosted
+            ? Math.round(val * (crestPowerBonusPct / 100))
+            : 0;
         const totalVal = val + bonusVal;
         equipFlat[statKey] += totalVal;
         if (totalVal !== 0) {
           equipSources[statKey].push({
-            name: hasAffinity ? `${item.name}（適性+${weaponAff.bonusPct}%）` : item.name,
+            name: hasAffinity
+              ? `${item.name}（適性+${weaponAff.bonusPct}%）`
+              : isCrestBoosted
+                ? `${item.name}（紋章共鳴+${Math.round(crestPowerBonusPct)}%）`
+                : item.name,
             value: totalVal
           });
         }
@@ -1291,7 +1315,11 @@ export function calculateCharacterStats(character, state = activeStateRef) {
 
     for (const [modKey, val] of Object.entries(item.modifiers || {})) {
       const numVal = Array.isArray(val) ? Math.round((val[0] + val[1]) / 2) : Number(val) || 0;
-      mods[modKey] = (mods[modKey] || 0) + numVal;
+      const boostedVal =
+        isCrestBoosted && modKey !== "assist_extra_hits"
+          ? Math.round(numVal * (1 + crestPowerBonusPct / 100) * 10) / 10
+          : numVal;
+      mods[modKey] = (mods[modKey] || 0) + boostedVal;
     }
 
     const equipUnique = item.unique_effect?.uniqueEffects;
@@ -1348,6 +1376,7 @@ export function calculateCharacterStats(character, state = activeStateRef) {
       }
     }
     for (const [uKey, uVal] of Object.entries(skill.unique_effects || {})) {
+      if (uKey === "crestPowerBonusPct") continue;
       if (uKey === "gutsOnce") {
         uniqueEffects.gutsOnce = Math.max(uniqueEffects.gutsOnce || 0, Math.floor(Number(uVal) || 0));
       } else if (uKey === "healCleanseCount" || uKey === "assistExtraHits") {

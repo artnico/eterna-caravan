@@ -1,5 +1,5 @@
 /**
- * ジョブツリー（Tier 1〜4 全42職）・成長傾向・解放条件・ジョブMASTER＆BP振り分けのマスターデータ
+ * ジョブツリー（Tier 1〜4 全50職）・成長傾向・解放条件・ジョブMASTER＆BP振り分けのマスターデータ
  */
 
 /**
@@ -855,7 +855,7 @@ export const JOBS = [
     description: "群島連合ベルーガ仕込みの水圧乱射と豪運で財宝を奪い取る自由の複合職。",
     unlock_conditions: {
       jobs: { thief: 18, engineer: 15 },
-      masteries: { dagger_arts: 7, ranged_gun_arts: 7 }
+      masteries: { dagger_arts: 7, ranged_gun_arts: 7, trade_negotiation: 4, lockpick_trap: 4 }
     },
     stat_multipliers: {
       HP: 1.10,
@@ -1039,7 +1039,7 @@ export const JOBS = [
     description: "鉄壁の重装甲と全体貫通電磁砲・全体治癒を併せ持つ最強クラスの複合職。",
     unlock_conditions: {
       jobs: { paladin: 15, magi_gunner: 15 },
-      masteries: { heavy_artillery_arts: 5 }
+      masteries: { heavy_artillery_arts: 5, master_craft_arts: 3 }
     },
     stat_multipliers: {
       HP: 1.35,
@@ -1413,7 +1413,7 @@ export const JOBS = [
     description: "大魔導と精霊術を極め、魔導書から星辰の破壊魔法を連発する最高峰アタッカー。",
     unlock_conditions: {
       jobs: { archmage: 15, elementalist: 15 },
-      masteries: { archmage_arts: 4, grimoire_arts: 5 }
+      masteries: { archmage_arts: 4, grimoire_arts: 5, crest_alchemy_arts: 3 }
     },
     stat_multipliers: {
       HP: 0.95,
@@ -1595,7 +1595,7 @@ export const JOBS = [
     description: "星詠みと賢者の叡智を統合した万能大賢者。星辰の全体大魔法と大回復＆浄化を自在に操る。",
     unlock_conditions: {
       jobs: { sage: 25, star_weaver: 20 },
-      masteries: { archmage_arts: 8, grimoire_arts: 10 }
+      masteries: { archmage_arts: 8, grimoire_arts: 10, crest_alchemy_arts: 6 }
     },
     stat_multipliers: {
       HP: 1.12,
@@ -1667,7 +1667,7 @@ export const JOBS = [
     description: "重装機神のさらに先へ至った機動要塞。自身の防御力をそのまま砲撃火力へ変換し敵軍を粉砕する。",
     unlock_conditions: {
       jobs: { aegis_machina: 25 },
-      masteries: { heavy_artillery_arts: 8, railgun_thunder_arts: 8, magazine_arts: 10 }
+      masteries: { heavy_artillery_arts: 8, railgun_thunder_arts: 8, magazine_arts: 10, master_craft_arts: 6 }
     },
     stat_multipliers: {
       HP: 1.54,
@@ -1703,7 +1703,7 @@ export const JOBS = [
     description: "拳聖を超越した武の到達点。5〜6連打の怒涛拳撃と高倍率カウンターで瞬く間に敵を葬る。",
     unlock_conditions: {
       jobs: { fist_saint: 25 },
-      masteries: { flash_martial_arts: 10, martial_arts: 15 }
+      masteries: { flash_martial_arts: 10, martial_arts: 15, trial_conquest_lore: 4 }
     },
     stat_multipliers: {
       HP: 1.38,
@@ -1836,6 +1836,296 @@ export const JOBS = [
       { level: 4, skillId: "skill_t4_elm_thunder_flood" },
       { level: 7, skillId: "passive_t4_elm_genesis_core" },
       { level: 10, skillId: "skill_t4_elm_world_alchemy" }
+    ]
+  },
+
+  // === 冒険系熟練度主役・新ジョブ8職（Tier 2:3 / Tier 3:3 / Tier 4:2） ===
+  {
+    id: "ruin_explorer",
+    name: "遺跡探検家",
+    tier: 2,
+    master_bonus: { stat_pct_bonus: { SPD: 0.03, LUK: 0.03 }, modifiers: { drop_rate_pct: 4, eva_pct: 3 }, summary: "SPD/LUK+3% / ドロップ+4% / 回避+3%" },
+    role: "前衛/後衛・先制踏破＆罠解除職",
+    description: "開錠術と踏破学を武器に迷宮を駆け抜ける探検家。高速の妨害技とドロップ補助で探索を支える。",
+    unlock_conditions: {
+      jobs: { thief: 15 },
+      masteries: { lockpick_trap: 4, expedition_lore: 4 }
+    },
+    stat_multipliers: {
+      HP: 1.02,
+      MP: 1.05,
+      ATK: 1.12,
+      DEF: 0.96,
+      MATK: 0.92,
+      MDEF: 0.98,
+      SPD: 1.28,
+      TEC: 1.20,
+      LUK: 1.24
+    },
+    level_up_growth: { HP: 10, MP: 3, ATK: 3, DEF: 2, MATK: 2, MDEF: 2, SPD: 4, TEC: 3, LUK: 4 },
+    equip_weapons: ["dagger", "sword", "bow"],
+    fixed_skills: [
+      "skill_exp_trap_wire",
+      "skill_exp_relic_whip",
+      "skill_exp_quick_camp",
+      "passive_exp_pathfinder"
+    ],
+    learnable_skills: [
+      { level: 4, skillId: "skill_exp_lockbreak_strike" },
+      { level: 7, skillId: "passive_exp_keen_eye" },
+      { level: 10, skillId: "skill_exp_ancient_trigger" }
+    ]
+  },
+  {
+    id: "apothecary",
+    name: "薬師",
+    tier: 2,
+    master_bonus: { stat_pct_bonus: { HP: 0.03, MDEF: 0.03 }, modifiers: { heal_power_pct: 5, status_resist_pct: 5 }, summary: "HP/MDEF+3% / 回復力+5% / 異常耐性+5%" },
+    role: "後衛・全体浄化回復＆毒霧支援",
+    description: "調合学と採集学を極めた治療と毒薬の専門家。全体浄化回復と腐食フラスコで長期戦を安定させる。",
+    unlock_conditions: {
+      jobs: { cleric: 12, mage: 10 },
+      masteries: { alchemy_potion: 4, gathering_excavation: 4 }
+    },
+    stat_multipliers: {
+      HP: 1.08,
+      MP: 1.22,
+      ATK: 0.82,
+      DEF: 0.98,
+      MATK: 1.18,
+      MDEF: 1.22,
+      SPD: 1.08,
+      TEC: 1.18,
+      LUK: 1.14
+    },
+    level_up_growth: { HP: 10, MP: 5, ATK: 1, DEF: 2, MATK: 4, MDEF: 4, SPD: 2, TEC: 3, LUK: 3 },
+    equip_weapons: ["mace", "staff", "wand"],
+    fixed_skills: [
+      "skill_apo_herbal_salve",
+      "skill_apo_venom_mist",
+      "skill_apo_panacea_drop",
+      "passive_apo_herbology"
+    ],
+    learnable_skills: [
+      { level: 4, skillId: "skill_apo_acid_flask" },
+      { level: 7, skillId: "passive_apo_vital_brew" },
+      { level: 10, skillId: "skill_apo_miracle_elixir" }
+    ]
+  },
+  {
+    id: "merchant_lord",
+    name: "豪商",
+    tier: 2,
+    master_bonus: { stat_pct_bonus: { LUK: 0.04 }, modifiers: { gold_gain_pct: 8, rare_material_rate: 5 }, summary: "LUK+4% / 獲得G+8% / レア素材+5%" },
+    role: "後衛・金貨砲撃＆隊商支援職",
+    description: "交易術と鑑定学で財を成す隊商の頭領。交易術ランク連動の射撃技と獲得G・素材補正が魅力。",
+    unlock_conditions: {
+      jobs: { thief: 12, engineer: 10 },
+      masteries: { trade_negotiation: 4, appraisal_treasure: 4 }
+    },
+    stat_multipliers: {
+      HP: 1.04,
+      MP: 1.08,
+      ATK: 1.14,
+      DEF: 1.00,
+      MATK: 0.96,
+      MDEF: 1.02,
+      SPD: 1.14,
+      TEC: 1.18,
+      LUK: 1.32
+    },
+    level_up_growth: { HP: 10, MP: 4, ATK: 3, DEF: 2, MATK: 2, MDEF: 2, SPD: 3, TEC: 3, LUK: 5 },
+    equip_weapons: ["gun", "bow", "dagger"],
+    fixed_skills: [
+      "skill_mer_coin_shot",
+      "skill_mer_caravan_cheer",
+      "skill_mer_tariff_strike",
+      "passive_mer_golden_eye"
+    ],
+    learnable_skills: [
+      { level: 4, skillId: "skill_mer_bullion_rain" },
+      { level: 7, skillId: "passive_mer_supply_line" },
+      { level: 10, skillId: "skill_mer_fortune_cannon" }
+    ]
+  },
+  {
+    id: "crest_weaver",
+    name: "紋章術師",
+    tier: 3,
+    master_bonus: { stat_pct_bonus: { MATK: 0.04, TEC: 0.03 }, modifiers: { reaction_dmg_pct: 6, crit_pct: 4 }, summary: "MATK+4% / TEC+3% / 連携+6% / 会心+4%" },
+    role: "後衛・紋章共鳴＆属性刻印アタッカー",
+    description: "装備中クレストの力を大幅に増幅し、希少度や強化値に応じて威力が跳ね上がる『紋章共鳴』を操る術師。",
+    unlock_conditions: {
+      jobs: { archmage: 15, alchemist: 15 },
+      masteries: { crest_alchemy_arts: 4, appraisal_treasure: 6 }
+    },
+    stat_multipliers: {
+      HP: 1.00,
+      MP: 1.38,
+      ATK: 0.85,
+      DEF: 1.02,
+      MATK: 1.40,
+      MDEF: 1.24,
+      SPD: 1.22,
+      TEC: 1.34,
+      LUK: 1.20
+    },
+    level_up_growth: { HP: 10, MP: 7, ATK: 1, DEF: 2, MATK: 6, MDEF: 4, SPD: 3, TEC: 4, LUK: 3 },
+    equip_weapons: ["wand", "staff"],
+    fixed_skills: [
+      "skill_crw_rune_burst",
+      "skill_crw_prism_seal",
+      "skill_crw_aegis_glyph",
+      "passive_crw_crest_amp"
+    ],
+    learnable_skills: [
+      { level: 4, skillId: "skill_crw_catalyst_detonate" },
+      { level: 7, skillId: "passive_crw_astral_inscription" },
+      { level: 10, skillId: "skill_crw_grand_sigil" }
+    ]
+  },
+  {
+    id: "forge_saint",
+    name: "鍛冶聖",
+    tier: 3,
+    master_bonus: { stat_pct_bonus: { DEF: 0.05, HP: 0.04 }, modifiers: { cover_pct: 6, thorns_pct: 8 }, summary: "DEF+5% / HP+4% / かばう+6% / 棘+8%" },
+    role: "前衛・DEF砲撃＆かばう棘反射タンク",
+    description: "鍛冶学と大工房秘伝を体現する神匠。味方をかばい棘で反撃しつつ、DEFを加算した灼熱重撃を叩き込む。",
+    unlock_conditions: {
+      jobs: { clock_knight: 15, paladin: 15 },
+      masteries: { master_craft_arts: 4, smithing_alchemy: 8 }
+    },
+    stat_multipliers: {
+      HP: 1.34,
+      MP: 1.06,
+      ATK: 1.24,
+      DEF: 1.42,
+      MATK: 0.90,
+      MDEF: 1.18,
+      SPD: 1.02,
+      TEC: 1.16,
+      LUK: 1.08
+    },
+    level_up_growth: { HP: 15, MP: 3, ATK: 4, DEF: 6, MATK: 1, MDEF: 3, SPD: 2, TEC: 3, LUK: 2 },
+    equip_weapons: ["mace", "axe", "sword"],
+    fixed_skills: [
+      "skill_fgs_anvil_smash",
+      "skill_fgs_temper_aegis",
+      "skill_fgs_molten_wave",
+      "passive_fgs_master_armor"
+    ],
+    learnable_skills: [
+      { level: 4, skillId: "skill_fgs_hammer_judgment" },
+      { level: 7, skillId: "passive_fgs_tempered_edge" },
+      { level: 10, skillId: "skill_fgs_celestial_forge" }
+    ]
+  },
+  {
+    id: "caravan_king",
+    name: "隊商王",
+    tier: 3,
+    master_bonus: { stat_pct_bonus: { LUK: 0.05, SPD: 0.03 }, modifiers: { gold_gain_pct: 10, drop_rate_pct: 5, rarity_up_pct: 6 }, summary: "LUK+5% / SPD+3% / G+10% / ドロップ+5% / レア度+6%" },
+    role: "後衛・交易支援＆援護斉射リーダー",
+    description: "豪商と探検家の頂点に立つキャラバン総帥。援護追撃・全体回復加速・トレハン倍率すべてが高水準。",
+    unlock_conditions: {
+      jobs: { merchant_lord: 15, ruin_explorer: 15 },
+      masteries: { master_craft_arts: 4, trade_negotiation: 8 }
+    },
+    stat_multipliers: {
+      HP: 1.16,
+      MP: 1.20,
+      ATK: 1.28,
+      DEF: 1.08,
+      MATK: 1.02,
+      MDEF: 1.10,
+      SPD: 1.28,
+      TEC: 1.28,
+      LUK: 1.44
+    },
+    level_up_growth: { HP: 12, MP: 4, ATK: 4, DEF: 2, MATK: 2, MDEF: 2, SPD: 4, TEC: 4, LUK: 5 },
+    equip_weapons: ["gun", "bow", "sword"],
+    fixed_skills: [
+      "skill_cvk_guild_volley",
+      "skill_cvk_grand_logistics",
+      "skill_cvk_appraisal_pierce",
+      "passive_cvk_trade_empire"
+    ],
+    learnable_skills: [
+      { level: 4, skillId: "skill_cvk_gilded_flurry" },
+      { level: 7, skillId: "passive_cvk_caravan_bond" },
+      { level: 10, skillId: "skill_cvk_sovereign_caravan" }
+    ]
+  },
+  {
+    id: "astral_crest_monarch",
+    name: "万象の紋章王",
+    tier: 4,
+    master_bonus: { stat_pct_bonus: { MATK: 0.06, TEC: 0.05 }, modifiers: { reaction_dmg_pct: 10, crit_dmg_pct: 10 }, summary: "MATK+6% / TEC+5% / 連携+10% / 会心ダメ+10%" },
+    role: "後衛・極限紋章共鳴＆三重元素支配者",
+    description: "紋章術師と星詠みの頂点。クレスト能力を基礎+75%（紋章練成学で更に上昇）増幅し、星紋奥義で戦場を制圧する。",
+    unlock_conditions: {
+      jobs: { crest_weaver: 25, star_weaver: 20 },
+      masteries: { crest_alchemy_arts: 8, trial_conquest_lore: 6 }
+    },
+    stat_multipliers: {
+      HP: 1.18,
+      MP: 1.56,
+      ATK: 0.90,
+      DEF: 1.12,
+      MATK: 1.62,
+      MDEF: 1.42,
+      SPD: 1.38,
+      TEC: 1.54,
+      LUK: 1.34
+    },
+    level_up_growth: { HP: 12, MP: 8, ATK: 1, DEF: 2, MATK: 8, MDEF: 4, SPD: 4, TEC: 6, LUK: 3 },
+    equip_weapons: ["wand", "staff"],
+    fixed_skills: [
+      "skill_t4_acm_astral_sigil",
+      "skill_t4_acm_prismatic_ring",
+      "skill_t4_acm_sanctuary_crest",
+      "passive_t4_acm_sovereign_crest"
+    ],
+    learnable_skills: [
+      { level: 4, skillId: "skill_t4_acm_fusion_nova" },
+      { level: 7, skillId: "passive_t4_acm_infinity_matrix" },
+      { level: 10, skillId: "skill_t4_acm_genesis_crest" }
+    ]
+  },
+  {
+    id: "babel_arbiter",
+    name: "星塔の調停者",
+    tier: 4,
+    master_bonus: { stat_pct_bonus: { HP: 0.05, DEF: 0.05, LUK: 0.05 }, modifiers: { boss_dmg_pct: 8, drop_rate_pct: 6, rarity_up_pct: 8 }, summary: "HP/DEF/LUK+5% / ボス+8% / ドロップ+6% / レア度+8%" },
+    role: "前衛/後衛・試練制覇＆不屈攻癒の調停者",
+    description: "バベルの塔と秘境を踏破した者だけが至る極致職。試練踏破学に連動した奥義と不屈・かばう・全体回復を備える。",
+    unlock_conditions: {
+      jobs: { caravan_king: 25, forge_saint: 20 },
+      masteries: { trial_conquest_lore: 8, master_craft_arts: 8, expedition_lore: 12 }
+    },
+    stat_multipliers: {
+      HP: 1.48,
+      MP: 1.32,
+      ATK: 1.42,
+      DEF: 1.46,
+      MATK: 1.24,
+      MDEF: 1.36,
+      SPD: 1.34,
+      TEC: 1.38,
+      LUK: 1.50
+    },
+    level_up_growth: { HP: 16, MP: 6, ATK: 5, DEF: 5, MATK: 3, MDEF: 4, SPD: 4, TEC: 4, LUK: 5 },
+    equip_weapons: ["sword", "mace", "gun"],
+    fixed_skills: [
+      "skill_t4_bar_babel_breaker",
+      "skill_t4_bar_caravan_bastion",
+      "skill_t4_bar_world_barrage",
+      "passive_t4_bar_trial_sovereign"
+    ],
+    learnable_skills: [
+      { level: 4, skillId: "skill_t4_bar_elixir_strike" },
+      { level: 7, skillId: "passive_t4_bar_eternal_journey" },
+      { level: 10, skillId: "skill_t4_bar_eterna_verdict" }
     ]
   }
 ];

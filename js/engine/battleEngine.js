@@ -23,6 +23,7 @@ import {
   isPureTwoHandedWeapon,
   getSubWeaponType,
   getEquipmentElement,
+  getItemById,
   getMaterialById
 } from "../../data/items.js";
 import {
@@ -4641,6 +4642,33 @@ export class BattleEngine {
       attacker.side === "ally" && attacker.crescendoStacks > 0 && crescendoPer > 0
         ? 1 + (attacker.crescendoStacks * crescendoPer) / 100
         : 1.0;
+    const allyModel =
+      attacker.side === "ally"
+        ? (this.state.party || []).find((c) => c.id === attacker.id) || null
+        : null;
+    let crestResonanceMult = 1.0;
+    if (allyModel && skill.crest_resonance) {
+      const eqCrest = allyModel.equipment?.crest;
+      if (eqCrest) {
+        const rarityBonusMap = { common: 15, magic: 22, rare: 30, epic: 40, legendary: 52 };
+        const baseCrestDef = getItemById(eqCrest.baseId || eqCrest.id);
+        const rarityPct = rarityBonusMap[eqCrest.rarity] || 15;
+        const fusionPct = baseCrestDef?.fusion_only ? 15 : 0;
+        const enhancePct = Math.min(20, (Number(eqCrest.enhanceLevel) || 0) * 2);
+        crestResonanceMult = 1 + (rarityPct + fusionPct + enhancePct) / 100;
+      }
+    }
+    let masteryScaleMult = 1.0;
+    if (allyModel && skill.mastery_scale?.masteryId) {
+      const mRank = getMasteryRank(this.state, allyModel, skill.mastery_scale.masteryId);
+      const mPct = Math.min(
+        Number(skill.mastery_scale.maxPct) || 60,
+        mRank * (Number(skill.mastery_scale.pctPerRank) || 2)
+      );
+      if (mPct > 0) {
+        masteryScaleMult = 1 + mPct / 100;
+      }
+    }
     const rand = 0.95 + Math.random() * 0.1;
 
     const finalDamage = Math.max(
@@ -4657,6 +4685,8 @@ export class BattleEngine {
           bossMult *
           lockOnDmgMult *
           crescendoMult *
+          crestResonanceMult *
+          masteryScaleMult *
           critMult *
           rand
       )

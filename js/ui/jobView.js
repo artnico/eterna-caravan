@@ -459,6 +459,7 @@ export function renderJobView(container, state, handlers = {}) {
                     <strong>${jobDef.name}</strong>
                     <span class="badge badge-subtle">Tier ${jobDef.tier}</span>
                     ${isMaster ? `<span class="badge badge-master">👑 MASTER</span>` : `<span class="badge badge-subtle">MASTER JLv.${masterLv} (+${masterBp}BP)</span>`}
+                    ${status.alreadyLearned && !status.requirements.every((r) => r.met) ? `<span class="badge badge-subtle">習得済・再転職可</span>` : ""}
                     <span class="badge ${jobProg.level > 0 ? "badge-job-lv" : "badge-subtle"}">JLv.${jobProg.level}</span>
                   </div>
                   ${actionHtml}

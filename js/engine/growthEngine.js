@@ -665,8 +665,9 @@ export function resetMasterBoosts(state, character) {
  * @returns {{ unlocked: boolean, requirements: Array<{ label: string, current: number, target: number, met: boolean }> }}
  */
 export function getJobUnlockStatus(character, jobDef, state = getActiveStateRef()) {
+  const alreadyLearned = (character?.jobLevels?.[jobDef?.id]?.level || 0) >= 1;
   if (!jobDef || !jobDef.unlock_conditions) {
-    return { unlocked: true, requirements: [] };
+    return { unlocked: true, alreadyLearned, requirements: [] };
   }
 
   const requirements = [];
@@ -694,8 +695,8 @@ export function getJobUnlockStatus(character, jobDef, state = getActiveStateRef(
     });
   }
 
-  const unlocked = requirements.every((r) => r.met);
-  return { unlocked, requirements };
+  const unlocked = alreadyLearned || requirements.every((r) => r.met);
+  return { unlocked, alreadyLearned, requirements };
 }
 
 /**
