@@ -970,10 +970,9 @@ body {
 
 .equip-slot-row {
   display: flex;
-  justify-content: space-between;
-  align-items: center;
-  gap: 8px;
-  padding: 6px 8px;
+  flex-direction: column;
+  gap: 4px;
+  padding: 7px 9px;
   background-color: var(--bg-card-sub);
   border-radius: 6px;
   border: 1px solid transparent;
@@ -985,16 +984,33 @@ body {
   background-color: rgba(255, 209, 102, 0.08);
 }
 
+.equip-slot-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  min-width: 0;
+}
+
 .equip-slot-label-wrap {
   display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  gap: 3px;
-  flex-shrink: 0;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 5px;
+  min-width: 0;
 }
 
 .equip-slot-name {
   color: var(--text-muted);
+  font-size: 11px;
+  font-weight: 600;
+  flex-shrink: 0;
+}
+
+.equip-slot-actions {
+  display: flex;
+  align-items: center;
+  gap: 5px;
   flex-shrink: 0;
 }
 
@@ -1017,12 +1033,18 @@ body {
 }
 
 .equip-item-info {
-  text-align: right;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 0;
+  text-align: left;
 }
 
 .equip-item-name {
   display: block;
   font-weight: 600;
+  line-height: 1.35;
+  overflow-wrap: anywhere;
 }
 
 .equip-item-name.empty-slot {
@@ -1030,9 +1052,22 @@ body {
   font-weight: 400;
 }
 
+.equip-item-badges {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
+}
+
 .equip-item-stats {
   font-size: 11px;
   color: var(--accent-green);
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.equip-slot-row .equip-stats-toggle:not(.equip-stats-toggle-open) {
+  padding: 2px 0;
 }
 
 .equip-stats-toggle {
@@ -1235,6 +1270,7 @@ body {
 
 .equip-item-head {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   justify-content: flex-end;
   gap: 6px;
@@ -1260,6 +1296,8 @@ body {
   padding: 2px 8px;
   font-size: 11px;
   border-radius: 5px;
+  white-space: nowrap;
+  flex-shrink: 0;
 }
 
 .btn-mini:disabled {
@@ -1317,6 +1355,11 @@ body {
   align-items: center;
   justify-content: space-between;
   gap: 8px;
+}
+
+.inv-item-top {
+  flex-wrap: wrap;
+  gap: 4px 8px;
 }
 
 .inv-item-actions {
@@ -2392,10 +2435,22 @@ body {
 
 .forge-target-top {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
-  gap: 6px;
+  gap: 4px 6px;
   font-size: 12px;
+}
+
+.forge-detail-head {
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 8px;
+}
+
+.forge-detail-badges {
+  flex-wrap: wrap;
+  align-items: center;
 }
 
 .forge-subblock {

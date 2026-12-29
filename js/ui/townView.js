@@ -520,11 +520,11 @@ function renderForgeSubTab(state, region) {
               >
                 <div class="forge-target-top">
                   <span class="equip-item-name rarity-${item.rarity}">[${rMeta.label}] ${formatEquipmentName(item)}</span>
-                  <span>
+                  <div class="equip-item-badges">
                     ${formatEquipElementBadge(item)}
                     ${item.isUniqueDrop ? `<span class="badge badge-unique">★固有</span>` : ""}
                     <span class="badge badge-subtle">${label}</span>
-                  </span>
+                  </div>
                 </div>
                 <div class="hint-text" style="margin:2px 0 0;">${formatStatsLine(item.stats)}</div>
               </button>
@@ -749,9 +749,9 @@ function renderForgeSubTab(state, region) {
 
     detailHtml = `
       <section class="card">
-        <div class="section-header-row">
+        <div class="section-header-row forge-detail-head">
           <span class="equip-item-name rarity-${item.rarity}">[${rMeta.label}] ${formatEquipmentName(item)}</span>
-          <span class="btn-group">
+          <span class="btn-group forge-detail-badges">
             <button type="button" class="btn btn-mini btn-toggle-equip-detail ${globalDetailed ? "btn-primary" : ""}">
               ${globalDetailed ? "📋 内訳: 詳細" : "📋 内訳: 簡易"}
             </button>

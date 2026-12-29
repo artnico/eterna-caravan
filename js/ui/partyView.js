@@ -618,7 +618,7 @@ export function renderPartyView(container, state, handlers = {}) {
   const equipRows = EQUIP_SLOTS.map((slot) => {
     const item = selectedChar.equipment?.[slot.id] || null;
     const detailed = item ? isItemDetailed(item) : false;
-    const itemStatsHtml = item ? renderEquipStatsBlock(item, detailed, { align: "right" }) : "";
+    const itemStatsHtml = item ? renderEquipStatsBlock(item, detailed, { align: "left" }) : "";
     const rMeta = item ? RARITY_META[item.rarity] || RARITY_META.common : null;
     const handOrRuleLabel = item
       ? slot.id === "main_weapon"
@@ -635,38 +635,47 @@ export function renderPartyView(container, state, handlers = {}) {
       else if (mainHanded === "two_hand_gun") emptyText = "未装備（弾倉のみ装備可）";
     }
 
+    const badgeParts = [
+      handOrRuleLabel ? `<span class="badge badge-subtle">${handOrRuleLabel}</span>` : "",
+      item ? formatEquipElementBadge(item) : "",
+      item ? formatEquipSetBadge(item, stats.activeSets || []) : "",
+      item?.grant_skill_id ? `<span class="badge badge-eq-skill">⚡固有技</span>` : "",
+      item?.isAlchemized ? `<span class="badge badge-alchemy">⚗️錬成</span>` : "",
+      item?.isUniqueDrop ? `<span class="badge badge-unique">★固有</span>` : ""
+    ].filter(Boolean);
+    const badgesHtml =
+      badgeParts.length > 0 ? `<div class="equip-item-badges">${badgeParts.join("")}</div>` : "";
+
     const isSlotPinned = Boolean(selectedChar.pinnedEquipSlots?.[slot.id]);
     return `
       <div class="equip-slot-row ${isSlotPinned ? "slot-pinned" : ""}">
-        <div class="equip-slot-label-wrap">
-          <span class="equip-slot-name">${slot.label}</span>
-          <button
-            type="button"
-            class="btn-slot-pin ${isSlotPinned ? "pinned" : ""}"
-            data-char-id="${selectedChar.id}"
-            data-slot-id="${slot.id}"
-            title="${isSlotPinned ? "固定解除（おすすめ装備の対象に戻す）" : "この部位を固定（おすすめ装備で変更しない）"}"
-          >📌${isSlotPinned ? "固定中" : ""}</button>
+        <div class="equip-slot-header">
+          <div class="equip-slot-label-wrap">
+            <span class="equip-slot-name">${slot.label}</span>
+            <button
+              type="button"
+              class="btn-slot-pin ${isSlotPinned ? "pinned" : ""}"
+              data-char-id="${selectedChar.id}"
+              data-slot-id="${slot.id}"
+              title="${isSlotPinned ? "固定解除（おすすめ装備の対象に戻す）" : "この部位を固定（おすすめ装備で変更しない）"}"
+            >📌${isSlotPinned ? "固定中" : ""}</button>
+          </div>
+          ${
+            item
+              ? `<div class="equip-slot-actions">
+                  <button type="button" class="btn btn-mini btn-lock-toggle ${item.locked ? "locked" : ""}" data-uid="${item.uid}" title="${item.locked ? "ロック解除" : "売却保護ロック"}">${item.locked ? "🔒" : "🔓"}</button>
+                  <button type="button" class="btn btn-mini btn-unequip" data-char-id="${selectedChar.id}" data-slot-id="${slot.id}" ${
+                    isOnExpedition ? "disabled" : ""
+                  }>外す</button>
+                </div>`
+              : ""
+          }
         </div>
         <div class="equip-item-info">
-          <div class="equip-item-head">
-            <span class="equip-item-name ${item ? "rarity-" + item.rarity : "empty-slot"}">
-              ${item ? `[${rMeta.label}] ${formatEquipmentName(item)}` : emptyText}
-            </span>
-            ${handOrRuleLabel ? `<span class="badge badge-subtle">${handOrRuleLabel}</span>` : ""}
-            ${item ? formatEquipElementBadge(item) : ""}
-            ${item ? formatEquipSetBadge(item, stats.activeSets || []) : ""}
-            ${item?.grant_skill_id ? `<span class="badge badge-eq-skill">⚡固有技</span>` : ""}
-            ${item?.isAlchemized ? `<span class="badge badge-alchemy">⚗️錬成</span>` : ""}
-            ${item?.isUniqueDrop ? `<span class="badge badge-unique">★固有</span>` : ""}
-            ${
-              item
-                ? `<button type="button" class="btn btn-mini btn-lock-toggle ${item.locked ? "locked" : ""}" data-uid="${item.uid}" title="${item.locked ? "ロック解除" : "売却保護ロック"}">${item.locked ? "🔒" : "🔓"}</button><button type="button" class="btn btn-mini btn-unequip" data-char-id="${selectedChar.id}" data-slot-id="${slot.id}" ${
-                    isOnExpedition ? "disabled" : ""
-                  }>外す</button>`
-                : ""
-            }
-          </div>
+          <span class="equip-item-name ${item ? "rarity-" + item.rarity : "empty-slot"}">
+            ${item ? `[${rMeta.label}] ${formatEquipmentName(item)}` : emptyText}
+          </span>
+          ${badgesHtml}
           ${itemStatsHtml}
           ${
             !detailed && item?.unique_effect?.description
@@ -1573,7 +1582,7 @@ function renderInventorySection(state, selectedChar, isOnExpedition = false) {
                 <div class="inv-item-card ${item.locked ? "inv-item-locked" : ""}">
                   <div class="inv-item-top">
                     <span class="equip-item-name rarity-${item.rarity}">[${rMeta.label}] ${formatEquipmentName(item)}</span>
-                    <span>
+                    <div class="equip-item-badges">
                       ${handOrRuleLabel ? `<span class="badge badge-subtle">${handOrRuleLabel}</span>` : ""}
                       ${formatEquipElementBadge(item)}
                       ${formatEquipSetBadge(item, activeSetsForBadges)}
@@ -1581,7 +1590,7 @@ function renderInventorySection(state, selectedChar, isOnExpedition = false) {
                       ${item.isAlchemized ? `<span class="badge badge-alchemy">⚗️錬成</span>` : ""}
                       ${item.isUniqueDrop ? `<span class="badge badge-unique">★固有</span>` : ""}
                       <span class="badge badge-subtle">${item.sub_category || "その他"}</span>
-                    </span>
+                    </div>
                   </div>
                   ${diffHtml}
                   ${detailHtml}
