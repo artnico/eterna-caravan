@@ -86,6 +86,48 @@ export const STATUS_META = {
   }
 };
 
+/**
+ * 戦闘中の一時バフ定義（状態異常 statuses とは分離管理し、浄化で消えない）
+ */
+export const BUFF_META = {
+  holy_ward: {
+    id: "holy_ward",
+    name: "聖光加護",
+    icon: "✨",
+    colorClass: "buff-holy",
+    allyValuePct: 15,
+    enemyValuePct: 8,
+    description: "被ダメージを軽減する聖なる加護（味方-15% / 敵-8%）。"
+  },
+  earth_fortify: {
+    id: "earth_fortify",
+    name: "堅牢結界",
+    icon: "🪨",
+    colorClass: "buff-earth",
+    allyValuePct: 25,
+    enemyValuePct: 12,
+    description: "DEF・MDEFを上昇させる岩盤の結界（味方+25% / 敵+12%）。"
+  },
+  dark_surge: {
+    id: "dark_surge",
+    name: "深淵高揚",
+    icon: "🌑",
+    colorClass: "buff-dark",
+    allyValuePct: 15,
+    enemyValuePct: 8,
+    description: "ATK・MATKを上昇させる深淵の力（味方+15% / 敵+8%）。"
+  }
+};
+
+/**
+ * バフIDから表示・効果メタ情報を取得する
+ * @param {string} buffId
+ * @returns {object|null}
+ */
+export function getBuffMeta(buffId) {
+  return BUFF_META[buffId] || null;
+}
+
 export const SKILLS = [
   {
     id: "skill_basic_attack",
@@ -110,7 +152,8 @@ export const SKILLS = [
     element: "none",
     tags: ["weapon:sword", "action:melee"],
     apply_status: null,
-    description: "鋭い斬撃で敵単体に1.20倍の物理ダメージを与える。"
+    crit_bonus_pct: 10,
+    description: "鋭い斬撃で敵単体に1.20倍の物理ダメージを与える。（会心率+10%）"
   },
   {
     id: "skill_heavy_cleave",
@@ -122,7 +165,8 @@ export const SKILLS = [
     element: "none",
     tags: ["weapon:sword", "action:melee", "trigger:heavy_impact"],
     apply_status: null,
-    description: "1.38倍の重撃。感電中の敵に『超電導ブレイク』、凍結中の敵に『シャッター』が発動！"
+    def_ignore_rate: 0.1,
+    description: "1.38倍の重撃。感電中の敵に『超電導ブレイク』、凍結中の敵に『シャッター』が発動！（防御10%無視）"
   },
   {
     id: "skill_guard_stance",
@@ -157,7 +201,8 @@ export const SKILLS = [
     element: "fire",
     tags: ["element:fire", "action:magic"],
     apply_status: { id: "burn", chance: 0.48, duration: 2 },
-    description: "火球で1.25倍の火属性魔法ダメージ＋炎上付与。浸水/凍結/毒の起爆にも有効。"
+    def_ignore_rate: 0.1,
+    description: "火球で1.25倍の火属性魔法ダメージ＋炎上付与。浸水/凍結/毒の起爆にも有効。（防御10%無視）"
   },
   {
     id: "skill_thunder_shot",
@@ -169,7 +214,8 @@ export const SKILLS = [
     element: "thunder",
     tags: ["element:thunder", "action:magic"],
     apply_status: { id: "shock", chance: 0.65, duration: 3 },
-    description: "雷撃で1.18倍の雷属性ダメージ＋高確率で『感電』付与。浸水中の敵に『広域麻痺』が発動！"
+    def_ignore_rate: 0.1,
+    description: "雷撃で1.18倍の雷属性ダメージ＋高確率で『感電』付与。浸水中の敵に『広域麻痺』が発動！（防御10%無視）"
   },
   {
     id: "skill_frost_bolt",
@@ -181,7 +227,8 @@ export const SKILLS = [
     element: "ice",
     tags: ["element:ice", "action:magic"],
     apply_status: { id: "freeze", chance: 0.58, duration: 2 },
-    description: "氷弾を放ち1.18倍の氷属性ダメージ＋高確率で『凍結』を付与する。"
+    def_ignore_rate: 0.1,
+    description: "氷弾を放ち1.18倍の氷属性ダメージ＋高確率で『凍結』を付与する。（防御10%無視）"
   },
   {
     id: "skill_aqua_shot",
@@ -193,7 +240,8 @@ export const SKILLS = [
     element: "water",
     tags: ["element:water", "action:magic"],
     apply_status: { id: "wet", chance: 0.62, duration: 3 },
-    description: "水弾で1.25倍の水属性ダメージ＋高確率で『浸水』付与。炎上中の敵に『蒸気噴出』が発動！"
+    def_ignore_rate: 0.15,
+    description: "水弾で1.25倍の水属性ダメージ＋高確率で『浸水』付与。炎上中の敵に『蒸気噴出』が発動！（防御15%無視）"
   },
   {
     id: "skill_tidal_surge",
@@ -205,7 +253,8 @@ export const SKILLS = [
     element: "water",
     tags: ["element:water", "action:magic"],
     apply_status: { id: "wet", chance: 0.65, duration: 3 },
-    description: "大波で1.45倍の水属性ダメージ＋『浸水』付与。炎上中の敵に『蒸気噴出』が発動！"
+    def_ignore_rate: 0.18,
+    description: "大波で1.45倍の水属性ダメージ＋『浸水』付与。炎上中の敵に『蒸気噴出』が発動！（防御18%無視）"
   },
   {
     id: "skill_meditate",
@@ -241,7 +290,8 @@ export const SKILLS = [
     element: "none",
     tags: ["weapon:dagger", "action:melee", "trigger:assassin"],
     apply_status: null,
-    description: "素早い突きで1.15倍の物理ダメージを与える。"
+    crit_bonus_pct: 16,
+    description: "素早い突きで1.15倍の物理ダメージを与える。（会心率+16%）"
   },
   {
     id: "skill_poison_fang",
@@ -253,7 +303,8 @@ export const SKILLS = [
     element: "none",
     tags: ["weapon:dagger", "action:melee"],
     apply_status: { id: "poison", chance: 0.62, duration: 3 },
-    description: "毒刃で1.20倍の物理ダメージ＋高確率で『毒』を付与する。"
+    crit_bonus_pct: 10,
+    description: "毒刃で1.20倍の物理ダメージ＋高確率で『毒』を付与する。（会心率+10%）"
   },
   {
     id: "skill_gale_edge",
@@ -264,8 +315,9 @@ export const SKILLS = [
     stat_type: "ATK",
     element: "wind",
     tags: ["weapon:dagger", "element:wind", "action:melee"],
-    apply_status: null,
-    description: "風を纏う短剣技。炎上中の敵に『烈火拡散』、毒状態の敵に『猛毒爆破』を起爆！"
+    apply_status: { id: "slow", chance: 0.45, duration: 2 },
+    crit_bonus_pct: 10,
+    description: "風を纏う短剣技。炎上中の敵に『烈火拡散』、毒状態の敵に『猛毒爆破』を起爆＆確率で『鈍足』を付与。（会心率+10%）"
   },
   {
     id: "skill_assassin_rush",
@@ -277,7 +329,8 @@ export const SKILLS = [
     element: "none",
     tags: ["weapon:dagger", "action:melee", "action:martial", "trigger:assassin"],
     apply_status: null,
-    description: "弱体・状態異常が2種以上ついた敵に当てると『急所連撃（最大+2連撃）』が発動！"
+    crit_bonus_pct: 10,
+    description: "弱体・状態異常が2種以上ついた敵に当てると『急所連撃（最大+2連撃）』が発動！（会心率+10%）"
   },
   {
     id: "skill_evasive_step",
@@ -314,7 +367,8 @@ export const SKILLS = [
     element: "fire",
     tags: ["weapon:sword", "element:fire", "action:spellblade"],
     apply_status: { id: "burn", chance: 0.48, duration: 2 },
-    description: "炎の魔剣技。浸水/凍結/毒の起爆にも対応する火属性複合攻撃。"
+    crit_bonus_pct: 16,
+    description: "炎の魔剣技。浸水/凍結/毒の起爆にも対応する火属性複合攻撃。（会心率+16%）"
   },
   {
     id: "skill_frost_blade",
@@ -327,7 +381,8 @@ export const SKILLS = [
     element: "ice",
     tags: ["weapon:sword", "element:ice", "action:spellblade"],
     apply_status: { id: "freeze", chance: 0.58, duration: 2 },
-    description: "氷の魔剣技。ATKとMATKの複合倍率で氷属性ダメージ＋『凍結』を付与する。"
+    crit_bonus_pct: 16,
+    description: "氷の魔剣技。ATKとMATKの複合倍率で氷属性ダメージ＋『凍結』を付与する。（会心率+16%）"
   },
   {
     id: "skill_thunder_blade",
@@ -340,7 +395,8 @@ export const SKILLS = [
     element: "thunder",
     tags: ["weapon:sword", "element:thunder", "action:spellblade"],
     apply_status: { id: "shock", chance: 0.58, duration: 3 },
-    description: "雷の魔剣技。感電付与に加え、浸水中の敵には『広域麻痺』を起爆する。"
+    crit_bonus_pct: 16,
+    description: "雷の魔剣技。感電付与に加え、浸水中の敵には『広域麻痺』を起爆する。（会心率+16%）"
   },
   {
     id: "skill_arcane_burst",
@@ -352,7 +408,8 @@ export const SKILLS = [
     element: "fire",
     tags: ["weapon:sword", "element:fire", "action:spellblade"],
     apply_status: null,
-    description: "魔力を剣先から解放する1.85倍の火属性奥義。"
+    def_ignore_rate: 0.18,
+    description: "魔力を剣先から解放する1.85倍の火属性奥義。（防御18%無視）"
   },
   {
     id: "passive_spellblade",
@@ -372,7 +429,8 @@ export const SKILLS = [
     element: "wind",
     tags: ["element:wind", "action:magic"],
     apply_status: null,
-    description: "紋章の力で風の刃を巻き起こす。炎上中の敵に『烈火拡散』、毒の敵に『猛毒爆破』が発動！"
+    def_ignore_rate: 0.18,
+    description: "紋章の力で風の刃を巻き起こす。炎上中の敵に『烈火拡散』、毒の敵に『猛毒爆破』が発動！（防御18%無視）"
   },
   {
     id: "skill_defend",
@@ -502,7 +560,8 @@ export const SKILLS = [
     element: "holy",
     tags: ["element:holy", "action:magic"],
     apply_status: null,
-    description: "聖光の閃きで敵単体に1.22倍の聖属性ダメージを与える。"
+    def_ignore_rate: 0.1,
+    description: "聖光の閃きで敵単体に1.22倍の聖属性ダメージを与える。（防御10%無視）"
   },
   {
     id: "skill_divine_judgment",
@@ -510,7 +569,7 @@ export const SKILLS = [
     type: "active",
     target: "all",
     mp_cost: 14,
-    power_rate: 1.45,
+    power_rate: 1.25,
     stat_type: "MATK",
     element: "holy",
     tags: ["element:holy", "action:magic"],
@@ -528,7 +587,8 @@ export const SKILLS = [
     element: "holy",
     tags: ["weapon:spear", "element:holy", "action:melee"],
     apply_status: null,
-    description: "聖気を纏った槍の一閃。物理と魔法の複合倍率で貫く。"
+    def_ignore_rate: 0.15,
+    description: "聖気を纏った槍の一閃。物理と魔法の複合倍率で貫く。（防御15%無視）"
   },
   {
     id: "passive_holy_grace",
@@ -550,7 +610,8 @@ export const SKILLS = [
     element: "thunder",
     tags: ["weapon:gun", "element:thunder", "action:ranged"],
     apply_status: { id: "shock", chance: 0.62, duration: 3 },
-    description: "帯電弾を撃ち込み1.22倍の雷属性ダメージ＋高確率で『感電』を付与する。"
+    def_ignore_rate: 0.1,
+    description: "帯電弾を撃ち込み1.22倍の雷属性ダメージ＋高確率で『感電』を付与する。（防御10%無視）"
   },
   {
     id: "skill_flare_cannon",
@@ -562,7 +623,8 @@ export const SKILLS = [
     element: "fire",
     tags: ["weapon:gun", "element:fire", "action:ranged"],
     apply_status: { id: "burn", chance: 0.52, duration: 2 },
-    description: "焼夷弾を撃ち出し1.30倍の火属性ダメージ＋『炎上』を付与する。"
+    def_ignore_rate: 0.1,
+    description: "焼夷弾を撃ち出し1.30倍の火属性ダメージ＋『炎上』を付与する。（防御10%無視）"
   },
   {
     id: "skill_armor_piercer",
@@ -583,7 +645,7 @@ export const SKILLS = [
     type: "active",
     target: "all",
     mp_cost: 15,
-    power_rate: 1.5,
+    power_rate: 1.29,
     def_ignore_rate: 0.25,
     stat_type: "ATK",
     hybrid_matk_rate: 0.4,
@@ -602,7 +664,8 @@ export const SKILLS = [
     element: "fire",
     tags: ["weapon:gun", "element:fire", "action:magic"],
     apply_status: { id: "poison", chance: 0.65, duration: 3 },
-    description: "錬金爆薬を投擲し、火属性ダメージと同時に『毒』を付与する。"
+    def_ignore_rate: 0.15,
+    description: "錬金爆薬を投擲し、火属性ダメージと同時に『毒』を付与する。（防御15%無視）"
   },
   {
     id: "skill_alch_elixir",
@@ -629,7 +692,8 @@ export const SKILLS = [
     element: "water",
     tags: ["weapon:gun", "element:water", "action:ranged"],
     apply_status: { id: "wet", chance: 0.62, duration: 3 },
-    description: "水圧弾を連射し1.45倍の水属性ダメージ＋高確率で『浸水』を付与する。"
+    def_ignore_rate: 0.18,
+    description: "水圧弾を連射し1.45倍の水属性ダメージ＋高確率で『浸水』を付与する。（防御18%無視）"
   },
   {
     id: "skill_dragon_dive",
@@ -641,7 +705,8 @@ export const SKILLS = [
     element: "wind",
     tags: ["weapon:spear", "element:wind", "action:melee", "trigger:heavy_impact"],
     apply_status: null,
-    description: "上空からの竜騎士降下強襲。1.80倍の風属性重撃で各種リアクションを起爆！"
+    def_ignore_rate: 0.18,
+    description: "上空からの竜騎士降下強襲。1.80倍の風属性重撃で各種リアクションを起爆！（防御18%無視）"
   },
   {
     id: "skill_aegis_buster",
@@ -649,7 +714,7 @@ export const SKILLS = [
     type: "active",
     target: "all",
     mp_cost: 16,
-    power_rate: 1.65,
+    power_rate: 1.42,
     def_ignore_rate: 0.3,
     stat_type: "ATK",
     element: "thunder",
@@ -677,7 +742,8 @@ export const SKILLS = [
     element: "none",
     tags: ["weapon:shield", "action:melee", "trigger:heavy_impact"],
     apply_status: { id: "stun", chance: 0.35, duration: 1 },
-    description: "盾で強打する重撃技。リアクション起爆に加え、確率で『スタン』させる。"
+    def_ignore_rate: 0.15,
+    description: "盾で強打する重撃技。リアクション起爆に加え、確率で『スタン』させる。（防御15%無視）"
   },
   {
     id: "skill_holy_aegis",
@@ -704,7 +770,8 @@ export const SKILLS = [
     element: "none",
     tags: ["weapon:axe", "action:melee", "trigger:heavy_impact"],
     apply_status: null,
-    description: "渾身の力で斧を振り下ろす1.95倍の特大重撃。"
+    def_ignore_rate: 0.15,
+    description: "渾身の力で斧を振り下ろす1.95倍の特大重撃。（防御15%無視）"
   },
   {
     id: "skill_earthquake_smash",
@@ -716,7 +783,8 @@ export const SKILLS = [
     element: "earth",
     tags: ["weapon:axe", "element:earth", "action:melee", "trigger:heavy_impact"],
     apply_status: { id: "armor_break", chance: 0.55, duration: 3 },
-    description: "大地を砕く土属性の重撃。確率で敵の『防御低下』を付与する。"
+    def_ignore_rate: 0.15,
+    description: "大地を砕く土属性の重撃。確率で敵の『防御低下』を付与する。（防御15%無視）"
   },
   {
     id: "skill_shadow_execute",
@@ -728,7 +796,8 @@ export const SKILLS = [
     element: "dark",
     tags: ["weapon:dagger", "element:dark", "action:melee", "trigger:assassin"],
     apply_status: null,
-    description: "闇を纏う暗殺技。状態異常2種以上の敵に『急所連撃』を叩き込む。"
+    crit_bonus_pct: 14,
+    description: "闇を纏う暗殺技。状態異常2種以上の敵に『急所連撃』を叩き込む。（会心率+14%）"
   },
   {
     id: "skill_snipe_arrow",
@@ -740,7 +809,8 @@ export const SKILLS = [
     element: "wind",
     tags: ["weapon:bow", "element:wind", "action:ranged"],
     apply_status: null,
-    description: "風を切る矢で1.50倍の風属性遠距離ダメージを与える。"
+    crit_bonus_pct: 14,
+    description: "風を切る矢で1.50倍の風属性遠距離ダメージを与える。（会心率+14%）"
   },
   {
     id: "skill_frost_arrow",
@@ -752,7 +822,8 @@ export const SKILLS = [
     element: "ice",
     tags: ["weapon:bow", "element:ice", "action:ranged"],
     apply_status: { id: "freeze", chance: 0.58, duration: 2 },
-    description: "冷気を宿した矢で1.40倍の氷属性ダメージ＋高確率で『凍結』を付与する。"
+    crit_bonus_pct: 14,
+    description: "冷気を宿した矢で1.40倍の氷属性ダメージ＋高確率で『凍結』を付与する。（会心率+14%）"
   },
   {
     id: "skill_meteor_flare",
@@ -760,7 +831,7 @@ export const SKILLS = [
     type: "active",
     target: "all",
     mp_cost: 16,
-    power_rate: 1.65,
+    power_rate: 1.42,
     stat_type: "MATK",
     element: "fire",
     tags: ["element:fire", "element:earth", "action:magic"],
@@ -777,7 +848,8 @@ export const SKILLS = [
     element: "earth",
     tags: ["element:earth", "action:magic"],
     apply_status: { id: "slow", chance: 0.58, duration: 2 },
-    description: "重力場で敵を押し潰し、1.55倍の土属性ダメージ＋『鈍足』を付与する。"
+    def_ignore_rate: 0.15,
+    description: "重力場で敵を押し潰し、1.55倍の土属性ダメージ＋『鈍足』を付与する。（防御15%無視）"
   },
   {
     id: "skill_dark_curse",
@@ -789,7 +861,8 @@ export const SKILLS = [
     element: "dark",
     tags: ["element:dark", "action:curse", "action:magic"],
     apply_status: { id: "poison", chance: 0.65, duration: 3 },
-    description: "呪いの霧で1.35倍の闇属性ダメージ＋高確率で『毒』を付与する。"
+    def_ignore_rate: 0.15,
+    description: "呪いの霧で1.35倍の闇属性ダメージ＋高確率で『毒』を付与する。（防御15%無視）"
   },
   {
     id: "skill_abyss_bind",
@@ -800,8 +873,9 @@ export const SKILLS = [
     stat_type: "MATK",
     element: "dark",
     tags: ["element:dark", "action:curse", "action:magic"],
-    apply_status: { id: "armor_break", chance: 0.65, duration: 3 },
-    description: "影の鎖で動きを縛り、闇属性ダメージ＋高確率で『防御低下』を付与する。"
+    apply_status: { id: "slow", chance: 0.65, duration: 3 },
+    def_ignore_rate: 0.15,
+    description: "影の鎖で動きを縛り、闇属性ダメージ＋高確率で『鈍足』を付与する。（防御15%無視）"
   },
   {
     id: "skill_shadow_needle",
@@ -814,7 +888,8 @@ export const SKILLS = [
     element: "dark",
     tags: ["weapon:dagger", "element:dark", "action:curse", "trigger:assassin"],
     apply_status: null,
-    description: "物理と闇魔導の複合連撃。弱体化した敵には『急所連撃』が発動する。"
+    crit_bonus_pct: 16,
+    description: "物理と闇魔導の複合連撃。弱体化した敵には『急所連撃』が発動する。（会心率+16%）"
   },
 
   // --- 追加パッシブ ---
@@ -909,7 +984,7 @@ export const SKILLS = [
     type: "active",
     target: "all",
     mp_cost: 24,
-    power_rate: 1.85,
+    power_rate: 1.7,
     stat_type: "MATK",
     element: "fire",
     cooldown_turns: 3,
@@ -941,7 +1016,7 @@ export const SKILLS = [
     type: "active",
     target: "all",
     mp_cost: 24,
-    power_rate: 1.78,
+    power_rate: 1.64,
     stat_type: "ATK",
     hybrid_matk_rate: 0.35,
     element: "dark",
@@ -957,7 +1032,7 @@ export const SKILLS = [
     type: "active",
     target: "all",
     mp_cost: 14,
-    power_rate: 1.55,
+    power_rate: 1.33,
     stat_type: "MATK",
     element: "thunder",
     tags: ["element:thunder", "action:magic"],
@@ -970,7 +1045,7 @@ export const SKILLS = [
     type: "active",
     target: "all",
     mp_cost: 14,
-    power_rate: 1.6,
+    power_rate: 1.38,
     stat_type: "MATK",
     element: "fire",
     tags: ["element:fire", "element:holy", "action:magic"],
@@ -983,7 +1058,7 @@ export const SKILLS = [
     type: "active",
     target: "all",
     mp_cost: 14,
-    power_rate: 1.6,
+    power_rate: 1.38,
     stat_type: "MATK",
     element: "ice",
     tags: ["element:ice", "action:magic"],
@@ -996,7 +1071,7 @@ export const SKILLS = [
     type: "active",
     target: "all",
     mp_cost: 16,
-    power_rate: 1.85,
+    power_rate: 1.59,
     def_ignore_rate: 0.35,
     stat_type: "MATK",
     element: "holy",
@@ -1232,7 +1307,7 @@ export const SKILLS = [
     type: "active",
     target: "all",
     mp_cost: 9,
-    power_rate: 1.05,
+    power_rate: 0.9,
     stat_type: "ATK",
     element: "wind",
     tags: ["weapon:sword", "action:melee"],
@@ -1268,7 +1343,7 @@ export const SKILLS = [
     type: "active",
     target: "all",
     mp_cost: 11,
-    power_rate: 1.05,
+    power_rate: 0.9,
     stat_type: "MATK",
     element: "water",
     tags: ["element:water", "action:magic"],
@@ -1289,7 +1364,7 @@ export const SKILLS = [
     type: "active",
     target: "all",
     mp_cost: 18,
-    power_rate: 1.55,
+    power_rate: 1.33,
     stat_type: "MATK",
     element: "fire",
     tags: ["element:fire", "action:magic"],
@@ -1308,7 +1383,8 @@ export const SKILLS = [
     element: "thunder",
     tags: ["weapon:dagger", "element:thunder", "action:melee", "action:martial"],
     apply_status: { id: "shock", chance: 0.55, duration: 3 },
-    description: "電光を纏った刃で素早く斬りつけ、『感電』状態を付与する。"
+    crit_bonus_pct: 10,
+    description: "電光を纏った刃で素早く斬りつけ、『感電』状態を付与する。（会心率+10%）"
   },
   {
     id: "passive_thief_follow_up",
@@ -1329,7 +1405,8 @@ export const SKILLS = [
     element: "dark",
     tags: ["weapon:dagger", "element:dark", "action:melee", "trigger:assassin"],
     apply_status: { id: "poison", chance: 0.65, duration: 3 },
-    description: "闇の双牙で急所を突き、『毒』付与と『急所連撃』の起爆を兼ねる。"
+    crit_bonus_pct: 10,
+    description: "闇の双牙で急所を突き、『毒』付与と『急所連撃』の起爆を兼ねる。（会心率+10%）"
   },
   // 聖職者
   {
@@ -1361,7 +1438,7 @@ export const SKILLS = [
     type: "active",
     target: "all",
     mp_cost: 16,
-    power_rate: 1.45,
+    power_rate: 1.25,
     stat_type: "MATK",
     element: "holy",
     tags: ["element:holy", "action:magic"],
@@ -1397,7 +1474,7 @@ export const SKILLS = [
     type: "active",
     target: "all",
     mp_cost: 16,
-    power_rate: 1.45,
+    power_rate: 1.25,
     def_ignore_rate: 0.2,
     stat_type: "ATK",
     element: "thunder",
@@ -1428,7 +1505,7 @@ export const SKILLS = [
     type: "active",
     target: "all",
     mp_cost: 13,
-    power_rate: 1.48,
+    power_rate: 1.27,
     stat_type: "MATK",
     element: "water",
     tags: ["element:water", "action:magic"],
@@ -1441,13 +1518,13 @@ export const SKILLS = [
     type: "active",
     target: "all",
     mp_cost: 13,
-    power_rate: 1.42,
+    power_rate: 1.22,
     def_ignore_rate: 0.2,
     stat_type: "ATK",
     element: "earth",
     tags: ["element:earth", "action:melee"],
-    apply_status: { id: "armor_break", chance: 0.55, duration: 3 },
-    description: "防御20%無視の黄金の砂嵐で敵全体を薙ぎ払い、『防御低下』を与える。"
+    apply_status: { id: "slow", chance: 0.55, duration: 3 },
+    description: "防御20%無視の黄金の砂嵐で敵全体を薙ぎ払い、『鈍足』を与える。"
   },
 
   // 序盤〜中盤の敵固有ドロップ（13種）
@@ -1463,7 +1540,8 @@ export const SKILLS = [
     element: "none",
     tags: ["weapon:dagger", "action:melee"],
     apply_status: null,
-    description: "素早い2連撃を放ち、自身の行動後CTを+25加速する短剣固有技。"
+    crit_bonus_pct: 16,
+    description: "素早い2連撃を放ち、自身の行動後CTを+25加速する短剣固有技。（会心率+16%）"
   },
   {
     id: "skill_eq_stone_bash",
@@ -1475,7 +1553,8 @@ export const SKILLS = [
     element: "earth",
     tags: ["weapon:shield", "element:earth", "action:melee", "trigger:heavy_impact"],
     apply_status: { id: "armor_break", chance: 0.55, duration: 3 },
-    description: "石像の重みで叩きつける重撃。『防御低下』付与とブレイク起爆を狙う。"
+    def_ignore_rate: 0.18,
+    description: "石像の重みで叩きつける重撃。『防御低下』付与とブレイク起爆を狙う。（防御18%無視）"
   },
   {
     id: "skill_eq_soul_drain_slash",
@@ -1488,7 +1567,8 @@ export const SKILLS = [
     element: "dark",
     tags: ["weapon:sword", "element:dark", "action:melee"],
     apply_status: null,
-    description: "闇の斬撃で与ダメージの30%を自身のHPとして吸収する。"
+    crit_bonus_pct: 16,
+    description: "闇の斬撃で与ダメージの30%を自身のHPとして吸収する。（会心率+16%）"
   },
   {
     id: "skill_eq_sacred_vow_blade",
@@ -1502,7 +1582,8 @@ export const SKILLS = [
     element: "holy",
     tags: ["weapon:sword", "element:holy", "action:melee", "trigger:heavy_impact"],
     apply_status: null,
-    description: "魔力複合の聖なる重撃で斬り裂き、与ダメージの20%を吸収する。"
+    def_ignore_rate: 0.18,
+    description: "魔力複合の聖なる重撃で斬り裂き、与ダメージの20%を吸収する。（防御18%無視）"
   },
   {
     id: "skill_eq_jelly_arc_pulse",
@@ -1510,7 +1591,7 @@ export const SKILLS = [
     type: "active",
     target: "all",
     mp_cost: 10,
-    power_rate: 1.2,
+    power_rate: 1.03,
     stat_type: "MATK",
     element: "thunder",
     tags: ["weapon:wand", "element:thunder", "action:magic"],
@@ -1528,7 +1609,8 @@ export const SKILLS = [
     element: "water",
     tags: ["weapon:spear", "element:water", "action:melee"],
     apply_status: { id: "wet", chance: 0.52, duration: 3 },
-    description: "水の三叉槍で3連突きを繰り出し、確率で『浸水』を付与する。"
+    def_ignore_rate: 0.18,
+    description: "水の三叉槍で3連突きを繰り出し、確率で『浸水』を付与する。（防御18%無視）"
   },
   {
     id: "skill_eq_kraken_maelstrom_staff",
@@ -1536,7 +1618,7 @@ export const SKILLS = [
     type: "active",
     target: "all",
     mp_cost: 13,
-    power_rate: 1.45,
+    power_rate: 1.25,
     stat_type: "MATK",
     element: "water",
     tags: ["weapon:staff", "element:water", "action:magic"],
@@ -1568,7 +1650,8 @@ export const SKILLS = [
     element: "thunder",
     tags: ["weapon:gun", "element:thunder", "action:ranged"],
     apply_status: null,
-    description: "奏鳴銃で雷弾の3連奏を放ち、行動後CTを+25加速する。"
+    def_ignore_rate: 0.18,
+    description: "奏鳴銃で雷弾の3連奏を放ち、行動後CTを+25加速する。（防御18%無視）"
   },
   {
     id: "skill_eq_chrono_accel",
@@ -1598,7 +1681,8 @@ export const SKILLS = [
     element: "dark",
     tags: ["weapon:dagger", "action:melee", "trigger:assassin"],
     apply_status: { id: "poison", chance: 0.75, duration: 3 },
-    description: "毒を帯びた暗殺2連撃。高確率で『毒』を与え急所連撃を起爆できる。"
+    crit_bonus_pct: 16,
+    description: "毒を帯びた暗殺2連撃。高確率で『毒』を与え急所連撃を起爆できる。（会心率+16%）"
   },
   {
     id: "skill_eq_mirage_flare_book",
@@ -1606,7 +1690,7 @@ export const SKILLS = [
     type: "active",
     target: "all",
     mp_cost: 12,
-    power_rate: 1.38,
+    power_rate: 1.19,
     stat_type: "MATK",
     element: "fire",
     tags: ["sub:grimoire", "element:fire", "action:magic"],
@@ -1624,7 +1708,8 @@ export const SKILLS = [
     element: "earth",
     tags: ["weapon:bow", "element:earth", "action:ranged"],
     apply_status: { id: "slow", chance: 0.55, duration: 3 },
-    description: "砂礫を纏った2連射を放ち、確率で『鈍足』を付与する。"
+    crit_bonus_pct: 16,
+    description: "砂礫を纏った2連射を放ち、確率で『鈍足』を付与する。（会心率+16%）"
   },
 
   // 終盤の敵固有ドロップ＆ダンジョン製作（8種）
@@ -1638,8 +1723,8 @@ export const SKILLS = [
     stat_type: "ATK",
     element: "dark",
     tags: ["weapon:axe", "element:dark", "action:melee", "trigger:heavy_impact"],
-    apply_status: { id: "armor_break", chance: 0.65, duration: 3 },
-    description: "防御35%無視の漆黒の剛斧撃。『防御低下』付与とブレイク起爆を兼ねる。"
+    apply_status: { id: "poison", chance: 0.65, duration: 3 },
+    description: "防御35%無視の漆黒の剛斧撃。『毒』付与とブレイク起爆を兼ねる。"
   },
   {
     id: "skill_eq_frozen_nova_wand",
@@ -1647,7 +1732,7 @@ export const SKILLS = [
     type: "active",
     target: "all",
     mp_cost: 13,
-    power_rate: 1.48,
+    power_rate: 1.27,
     stat_type: "MATK",
     element: "ice",
     tags: ["weapon:wand", "element:ice", "action:magic"],
@@ -1689,7 +1774,7 @@ export const SKILLS = [
     type: "active",
     target: "all",
     mp_cost: 15,
-    power_rate: 1.68,
+    power_rate: 1.44,
     def_ignore_rate: 0.3,
     stat_type: "MATK",
     element: "dark",
@@ -1717,7 +1802,7 @@ export const SKILLS = [
     type: "active",
     target: "all",
     mp_cost: 16,
-    power_rate: 1.82,
+    power_rate: 1.57,
     def_ignore_rate: 0.4,
     guaranteed_crit: true,
     stat_type: "ATK",
@@ -1749,7 +1834,7 @@ export const SKILLS = [
     target: "all",
     mp_cost: 24,
     cooldown_turns: 3,
-    power_rate: 1.45,
+    power_rate: 1.33,
     hybrid_matk_rate: 0.4,
     def_ignore_rate: 0.25,
     stat_type: "ATK",
@@ -1765,7 +1850,7 @@ export const SKILLS = [
     target: "all",
     mp_cost: 24,
     cooldown_turns: 3,
-    power_rate: 0.8,
+    power_rate: 0.85,
     hits: 2,
     crit_bonus_pct: 30,
     stat_type: "ATK",
@@ -1781,7 +1866,7 @@ export const SKILLS = [
     target: "all",
     mp_cost: 28,
     cooldown_turns: 3,
-    power_rate: 1.7,
+    power_rate: 1.56,
     def_ignore_rate: 0.4,
     guaranteed_crit: true,
     lifesteal_pct: 20,
@@ -1817,10 +1902,10 @@ export const SKILLS = [
     power_rate: 2.05,
     def_ignore_rate: 0.4,
     stat_type: "ATK",
-    element: "none",
-    tags: ["weapon:greatsword", "weapon:two_hand", "action:melee", "trigger:heavy_impact"],
+    element: "earth",
+    tags: ["weapon:greatsword", "weapon:two_hand", "action:melee", "trigger:heavy_impact", "element:earth"],
     apply_status: { id: "armor_break", chance: 0.7, duration: 3 },
-    description: "防御40%無視の無属性超重撃を叩き込み、高確率で『防御低下』を与える。重撃連携の起爆可（CD:3）。"
+    description: "防御40%無視の土属性超重撃を叩き込み、高確率で『防御低下』を与える。重撃連携の起爆可（CD:3）。"
   },
   {
     id: "skill_eq_bahamut_megaflare",
@@ -1922,7 +2007,8 @@ export const SKILLS = [
     element: "holy",
     tags: ["weapon:sword", "element:holy", "action:melee", "trigger:heavy_impact"],
     apply_status: { id: "armor_break", chance: 0.45, duration: 2 },
-    description: "聖なる十字斬りで敵を砕き、確率で『防御低下』を与える。重撃連携の起爆可。"
+    def_ignore_rate: 0.15,
+    description: "聖なる十字斬りで敵を砕き、確率で『防御低下』を与える。重撃連携の起爆可。（防御15%無視）"
   },
   {
     id: "passive_pal_fortress",
@@ -1940,7 +2026,7 @@ export const SKILLS = [
     type: "active",
     target: "all",
     mp_cost: 16,
-    power_rate: 1.55,
+    power_rate: 1.33,
     hybrid_matk_rate: 0.45,
     def_ignore_rate: 0.25,
     stat_type: "ATK",
@@ -1962,7 +2048,8 @@ export const SKILLS = [
     element: "none",
     tags: ["weapon:axe", "action:melee", "trigger:heavy_impact"],
     apply_status: null,
-    description: "狂乱の剛撃で敵を切り裂き、与ダメージの25%をHPとして吸収する。"
+    def_ignore_rate: 0.15,
+    description: "狂乱の剛撃で敵を切り裂き、与ダメージの25%をHPとして吸収する。（防御15%無視）"
   },
   {
     id: "passive_ber_fury",
@@ -1979,7 +2066,7 @@ export const SKILLS = [
     type: "active",
     target: "all",
     mp_cost: 17,
-    power_rate: 1.78,
+    power_rate: 1.53,
     def_ignore_rate: 0.35,
     stat_type: "ATK",
     element: "earth",
@@ -2000,7 +2087,8 @@ export const SKILLS = [
     element: "dark",
     tags: ["weapon:dagger", "element:dark", "action:melee", "trigger:assassin"],
     apply_status: { id: "poison", chance: 0.78, duration: 3 },
-    description: "暗殺2連撃で高確率の『毒』を植え付け、急所連撃を起爆する。"
+    crit_bonus_pct: 14,
+    description: "暗殺2連撃で高確率の『毒』を植え付け、急所連撃を起爆する。（会心率+14%）"
   },
   {
     id: "passive_asn_lethal",
@@ -2034,7 +2122,7 @@ export const SKILLS = [
     type: "active",
     target: "all",
     mp_cost: 11,
-    power_rate: 0.72,
+    power_rate: 0.62,
     hits: 2,
     stat_type: "ATK",
     element: "wind",
@@ -2079,7 +2167,8 @@ export const SKILLS = [
     element: "fire",
     tags: ["weapon:staff", "element:fire", "action:magic"],
     apply_status: { id: "burn", chance: 0.6, duration: 3 },
-    description: "紅蓮の魔弾3連射で敵を焼き、高確率で『炎上』を与える。"
+    def_ignore_rate: 0.15,
+    description: "紅蓮の魔弾3連射で敵を焼き、高確率で『炎上』を与える。（防御15%無視）"
   },
   {
     id: "passive_arc_overload",
@@ -2096,7 +2185,7 @@ export const SKILLS = [
     type: "active",
     target: "all",
     mp_cost: 20,
-    power_rate: 2.02,
+    power_rate: 1.74,
     def_ignore_rate: 0.3,
     stat_type: "MATK",
     element: "fire",
@@ -2112,7 +2201,7 @@ export const SKILLS = [
     type: "active",
     target: "all",
     mp_cost: 12,
-    power_rate: 1.32,
+    power_rate: 1.14,
     stat_type: "MATK",
     element: "dark",
     tags: ["weapon:wand", "element:dark", "action:magic"],
@@ -2134,14 +2223,14 @@ export const SKILLS = [
     type: "active",
     target: "all",
     mp_cost: 17,
-    power_rate: 1.72,
+    power_rate: 1.48,
     def_ignore_rate: 0.3,
     lifesteal_pct: 25,
     stat_type: "MATK",
     element: "dark",
     tags: ["weapon:wand", "element:dark", "action:magic"],
-    apply_status: { id: "armor_break", chance: 0.65, duration: 3 },
-    description: "魔防30%無視・吸血25%の闇波動で敵全体を蝕み、『防御低下』を与える奥義。"
+    apply_status: { id: "poison", chance: 0.65, duration: 3 },
+    description: "魔防30%無視・吸血25%の闇波動で敵全体を蝕み、『毒』を与える奥義。"
   },
 
   // 司祭 (priest)
@@ -2151,7 +2240,7 @@ export const SKILLS = [
     type: "active",
     target: "all",
     mp_cost: 13,
-    power_rate: 1.48,
+    power_rate: 1.27,
     stat_type: "MATK",
     element: "holy",
     tags: ["weapon:staff", "element:holy", "action:magic"],
@@ -2198,7 +2287,8 @@ export const SKILLS = [
     element: "holy",
     tags: ["weapon:spear", "element:holy", "action:melee"],
     apply_status: null,
-    description: "魔力を宿した聖槍で鋭い2連突きを繰り出す。"
+    def_ignore_rate: 0.15,
+    description: "魔力を宿した聖槍で鋭い2連突きを繰り出す。（防御15%無視）"
   },
   {
     id: "passive_bmd_war_prayer",
@@ -2215,14 +2305,14 @@ export const SKILLS = [
     type: "active",
     target: "all",
     mp_cost: 16,
-    power_rate: 1.65,
+    power_rate: 1.42,
     hybrid_matk_rate: 0.45,
     lifesteal_pct: 22,
     stat_type: "ATK",
-    element: "holy",
-    tags: ["weapon:spear", "element:holy", "action:melee"],
-    apply_status: { id: "armor_break", chance: 0.5, duration: 2 },
-    description: "聖なる槍風で敵全体を薙ぎ払い、吸血22%と『防御低下』をもたらす奥義。"
+    element: "ice",
+    tags: ["weapon:spear", "action:melee", "element:ice"],
+    apply_status: { id: "slow", chance: 0.5, duration: 2 },
+    description: "氷の槍風で敵全体を薙ぎ払い、吸血22%と『鈍足』をもたらす奥義。"
   },
 
   // 魔導砲手 (magi_gunner)
@@ -2232,7 +2322,7 @@ export const SKILLS = [
     type: "active",
     target: "all",
     mp_cost: 13,
-    power_rate: 0.8,
+    power_rate: 0.69,
     hits: 2,
     stat_type: "ATK",
     element: "fire",
@@ -2255,7 +2345,7 @@ export const SKILLS = [
     type: "active",
     target: "all",
     mp_cost: 18,
-    power_rate: 1.88,
+    power_rate: 1.62,
     def_ignore_rate: 0.4,
     stat_type: "ATK",
     element: "thunder",
@@ -2271,12 +2361,12 @@ export const SKILLS = [
     type: "active",
     target: "all",
     mp_cost: 11,
-    power_rate: 1.35,
+    power_rate: 1.16,
     stat_type: "MATK",
     element: "water",
     tags: ["weapon:gun", "element:water", "action:magic"],
-    apply_status: { id: "armor_break", chance: 0.72, duration: 3 },
-    description: "強酸の錬金薬を投擲し、敵全体に高確率で『防御低下』を与える。"
+    apply_status: { id: "wet", chance: 0.72, duration: 3 },
+    description: "強酸の錬金薬を投擲し、敵全体に高確率で『浸水』を与える。"
   },
   {
     id: "passive_alc_catalyst",
@@ -2318,7 +2408,8 @@ export const SKILLS = [
     element: "thunder",
     tags: ["weapon:sword", "element:thunder", "action:melee", "action:magic", "trigger:heavy_impact"],
     apply_status: { id: "shock", chance: 0.6, duration: 3 },
-    description: "剣技と雷魔導を高次元で融合させた一撃。『感電』と重撃連携を狙う。"
+    def_ignore_rate: 0.18,
+    description: "剣技と雷魔導を高次元で融合させた一撃。『感電』と重撃連携を狙う。（防御18%無視）"
   },
   {
     id: "passive_msw_runic_edge",
@@ -2335,7 +2426,7 @@ export const SKILLS = [
     type: "active",
     target: "all",
     mp_cost: 18,
-    power_rate: 1.85,
+    power_rate: 1.59,
     hybrid_matk_rate: 0.65,
     def_ignore_rate: 0.35,
     stat_type: "ATK",
@@ -2357,7 +2448,8 @@ export const SKILLS = [
     element: "water",
     tags: ["weapon:sword", "element:water", "action:melee"],
     apply_status: { id: "wet", chance: 0.65, duration: 3 },
-    description: "波飛沫を纏う3連斬で敵を切り刻み、『浸水』を付与する。"
+    crit_bonus_pct: 16,
+    description: "波飛沫を纏う3連斬で敵を切り刻み、『浸水』を付与する。（会心率+16%）"
   },
   {
     id: "passive_pir_plunder_king",
@@ -2374,7 +2466,7 @@ export const SKILLS = [
     type: "active",
     target: "all",
     mp_cost: 17,
-    power_rate: 0.96,
+    power_rate: 0.83,
     hits: 2,
     crit_bonus_pct: 25,
     stat_type: "ATK",
@@ -2413,7 +2505,7 @@ export const SKILLS = [
     type: "active",
     target: "all",
     mp_cost: 18,
-    power_rate: 1.92,
+    power_rate: 1.65,
     def_ignore_rate: 0.4,
     guaranteed_crit: true,
     stat_type: "ATK",
@@ -2430,13 +2522,13 @@ export const SKILLS = [
     type: "active",
     target: "all",
     mp_cost: 14,
-    power_rate: 1.62,
+    power_rate: 1.39,
     def_ignore_rate: 0.25,
     stat_type: "MATK",
-    element: "holy",
-    tags: ["weapon:staff", "element:holy", "action:magic"],
-    apply_status: null,
-    description: "魔防25%無視の七色光線で敵全体を貫く賢者の上位魔法。"
+    element: "water",
+    tags: ["weapon:staff", "action:magic", "element:water"],
+    apply_status: { id: "wet", chance: 0.5, duration: 2 },
+    description: "魔防25%無視の七色光線で敵全体を貫く賢者の上位水魔法（確率で『浸水』）。"
   },
   {
     id: "passive_sag_omni_mind",
@@ -2477,7 +2569,8 @@ export const SKILLS = [
     element: "dark",
     tags: ["weapon:dagger", "element:dark", "action:melee", "trigger:assassin"],
     apply_status: { id: "slow", chance: 0.72, duration: 3 },
-    description: "闇糸を纏う2連斬。高確率で『鈍足』を与え、急所連撃を起爆する。"
+    crit_bonus_pct: 16,
+    description: "闇糸を纏う2連斬。高確率で『鈍足』を与え、急所連撃を起爆する。（会心率+16%）"
   },
   {
     id: "passive_shb_night_veil",
@@ -2512,7 +2605,7 @@ export const SKILLS = [
     type: "active",
     target: "all",
     mp_cost: 14,
-    power_rate: 0.85,
+    power_rate: 0.73,
     hits: 2,
     stat_type: "ATK",
     element: "thunder",
@@ -2536,13 +2629,13 @@ export const SKILLS = [
     type: "active",
     target: "all",
     mp_cost: 20,
-    power_rate: 2.0,
+    power_rate: 1.72,
     def_ignore_rate: 0.45,
     stat_type: "ATK",
-    element: "holy",
-    tags: ["weapon:gun", "element:holy", "action:ranged", "trigger:heavy_impact"],
+    element: "ice",
+    tags: ["weapon:gun", "action:ranged", "trigger:heavy_impact", "element:ice"],
     apply_status: { id: "armor_break", chance: 0.7, duration: 3 },
-    description: "防御45%無視の軌道照射砲で敵全体を焦土と化する重装機神奥義。"
+    description: "防御45%無視の軌道照射砲で敵全体を凍てつかせる氷属性の重装機神奥義。"
   },
 
   // === 新規 Tier 2（5職）固有スキル＆段階習得スキル（32種） ===
@@ -2572,7 +2665,8 @@ export const SKILLS = [
     element: "wind",
     tags: ["weapon:sword", "element:wind", "action:melee"],
     apply_status: null,
-    description: "風を切る神速の2連斬撃。"
+    crit_bonus_pct: 14,
+    description: "風を切る神速の2連斬撃。（会心率+14%）"
   },
   {
     id: "passive_kengo_mind_eye",
@@ -2634,7 +2728,8 @@ export const SKILLS = [
     element: "none",
     tags: ["action:martial", "action:melee"],
     apply_status: null,
-    description: "息もつかせぬ3連打を叩き込む体術の基本連撃。"
+    crit_bonus_pct: 14,
+    description: "息もつかせぬ3連打を叩き込む体術の基本連撃。（会心率+14%）"
   },
   {
     id: "skill_monk_chakra_heal",
@@ -2663,8 +2758,8 @@ export const SKILLS = [
     stat_type: "ATK",
     element: "earth",
     tags: ["action:martial", "element:earth", "action:melee", "trigger:heavy_impact"],
-    apply_status: { id: "armor_break", chance: 0.5, duration: 2 },
-    description: "防御25%無視の重い掌打。重撃連携の起爆と『防御低下』に対応。"
+    apply_status: { id: "slow", chance: 0.5, duration: 2 },
+    description: "防御25%無視の重い掌打。重撃連携の起爆と『鈍足』に対応。"
   },
   {
     id: "passive_monk_swift_body",
@@ -2681,7 +2776,7 @@ export const SKILLS = [
     type: "active",
     target: "all",
     mp_cost: 12,
-    power_rate: 1.32,
+    power_rate: 1.14,
     self_ct_bonus: 20,
     stat_type: "ATK",
     element: "wind",
@@ -2722,7 +2817,7 @@ export const SKILLS = [
     type: "active",
     target: "all",
     mp_cost: 10,
-    power_rate: 1.25,
+    power_rate: 1.08,
     stat_type: "MATK",
     element: "water",
     tags: ["weapon:wand", "element:water", "action:magic"],
@@ -2739,7 +2834,8 @@ export const SKILLS = [
     element: "wind",
     tags: ["weapon:wand", "element:wind", "action:magic"],
     apply_status: { id: "slow", chance: 0.5, duration: 2 },
-    description: "風の刃を貫かせる単体魔法。確率で『鈍足』を与える。"
+    def_ignore_rate: 0.15,
+    description: "風の刃を貫かせる単体魔法。確率で『鈍足』を与える。（防御15%無視）"
   },
   {
     id: "skill_ele_quake_spike",
@@ -2769,7 +2865,7 @@ export const SKILLS = [
     type: "active",
     target: "all",
     mp_cost: 13,
-    power_rate: 1.38,
+    power_rate: 1.19,
     stat_type: "MATK",
     element: "ice",
     tags: ["weapon:wand", "element:ice", "action:magic"],
@@ -2792,7 +2888,7 @@ export const SKILLS = [
     type: "active",
     target: "all",
     mp_cost: 17,
-    power_rate: 0.94,
+    power_rate: 0.81,
     hits: 2,
     def_ignore_rate: 0.25,
     stat_type: "MATK",
@@ -2830,7 +2926,8 @@ export const SKILLS = [
     element: "wind",
     tags: ["element:wind", "action:magic", "action:combo"],
     apply_status: null,
-    description: "音の刃で敵を討ち、自身の行動後CTを+25加速する。"
+    def_ignore_rate: 0.15,
+    description: "音の刃で敵を討ち、自身の行動後CTを+25加速する。（防御15%無視）"
   },
   {
     id: "passive_bard_melody",
@@ -2847,7 +2944,7 @@ export const SKILLS = [
     type: "active",
     target: "all",
     mp_cost: 12,
-    power_rate: 1.36,
+    power_rate: 1.17,
     stat_type: "MATK",
     element: "thunder",
     tags: ["element:thunder", "action:magic", "action:combo"],
@@ -2905,7 +3002,8 @@ export const SKILLS = [
     element: "fire",
     tags: ["weapon:gun", "element:fire", "action:ranged"],
     apply_status: { id: "burn", chance: 0.52, duration: 2 },
-    description: "高圧蒸気弾を撃ち込み、確率で『炎上』を与える。"
+    def_ignore_rate: 0.15,
+    description: "高圧蒸気弾を撃ち込み、確率で『炎上』を与える。（防御15%無視）"
   },
   {
     id: "passive_clk_armor_drive",
@@ -2928,7 +3026,8 @@ export const SKILLS = [
     element: "thunder",
     tags: ["weapon:gun", "weapon:sword", "element:thunder", "action:melee"],
     apply_status: { id: "shock", chance: 0.5, duration: 2 },
-    description: "銃剣一体の2連撃。自身の行動後CTを+25加速する。"
+    def_ignore_rate: 0.15,
+    description: "銃剣一体の2連撃。自身の行動後CTを+25加速する。（防御15%無視）"
   },
   {
     id: "passive_clk_precision_frame",
@@ -2945,7 +3044,7 @@ export const SKILLS = [
     type: "active",
     target: "all",
     mp_cost: 16,
-    power_rate: 0.88,
+    power_rate: 0.76,
     hits: 2,
     def_ignore_rate: 0.3,
     stat_type: "ATK",
@@ -3010,7 +3109,7 @@ export const SKILLS = [
     type: "active",
     target: "all",
     mp_cost: 19,
-    power_rate: 0.98,
+    power_rate: 0.84,
     hits: 2,
     def_ignore_rate: 0.35,
     guaranteed_crit: true,
@@ -3034,7 +3133,8 @@ export const SKILLS = [
     element: "dark",
     tags: ["weapon:greatsword", "element:dark", "action:melee", "trigger:heavy_impact"],
     apply_status: null,
-    description: "漆黒の斬撃で与ダメージの35%をHP吸収するドレイン重撃。"
+    def_ignore_rate: 0.18,
+    description: "漆黒の斬撃で与ダメージの35%をHP吸収するドレイン重撃。（防御18%無視）"
   },
   {
     id: "skill_dkn_abyss_cleave",
@@ -3042,12 +3142,12 @@ export const SKILLS = [
     type: "active",
     target: "all",
     mp_cost: 14,
-    power_rate: 1.55,
+    power_rate: 1.33,
     stat_type: "ATK",
     element: "dark",
     tags: ["weapon:greatsword", "element:dark", "action:melee"],
-    apply_status: { id: "armor_break", chance: 0.65, duration: 3 },
-    description: "敵全体を闇の波動で切り払い、『防御低下』を与える。"
+    apply_status: { id: "poison", chance: 0.65, duration: 3 },
+    description: "敵全体を闇の波動で切り払い、『毒』を与える。"
   },
   {
     id: "passive_dkn_dark_pact",
@@ -3088,7 +3188,7 @@ export const SKILLS = [
     type: "active",
     target: "all",
     mp_cost: 19,
-    power_rate: 1.95,
+    power_rate: 1.68,
     def_ignore_rate: 0.35,
     lifesteal_pct: 30,
     stat_type: "ATK",
@@ -3119,7 +3219,7 @@ export const SKILLS = [
     type: "active",
     target: "all",
     mp_cost: 13,
-    power_rate: 0.8,
+    power_rate: 0.69,
     hits: 2,
     stat_type: "ATK",
     element: "earth",
@@ -3142,12 +3242,12 @@ export const SKILLS = [
     type: "active",
     target: "all",
     mp_cost: 13,
-    power_rate: 1.4,
+    power_rate: 1.2,
     stat_type: "ATK",
     element: "earth",
     tags: ["weapon:bow", "element:earth", "action:ranged"],
-    apply_status: { id: "armor_break", chance: 0.72, duration: 3 },
-    description: "罠矢で敵全体へ高確率の『防御低下』を与える。"
+    apply_status: { id: "slow", chance: 0.72, duration: 3 },
+    description: "罠矢で敵全体へ高確率の『鈍足』を与える。"
   },
   {
     id: "passive_trh_jackpot",
@@ -3164,7 +3264,7 @@ export const SKILLS = [
     type: "active",
     target: "all",
     mp_cost: 17,
-    power_rate: 0.96,
+    power_rate: 0.83,
     hits: 2,
     def_ignore_rate: 0.3,
     crit_bonus_pct: 30,
@@ -3187,7 +3287,8 @@ export const SKILLS = [
     element: "ice",
     tags: ["weapon:spear", "element:ice", "action:melee"],
     apply_status: { id: "freeze", chance: 0.65, duration: 2 },
-    description: "魔力を込めた氷槍で敵を貫き、高確率で『凍結』させる。"
+    def_ignore_rate: 0.18,
+    description: "魔力を込めた氷槍で敵を貫き、高確率で『凍結』させる。（防御18%無視）"
   },
   {
     id: "skill_vlk_frost_aegis",
@@ -3241,7 +3342,7 @@ export const SKILLS = [
     type: "active",
     target: "all",
     mp_cost: 18,
-    power_rate: 1.9,
+    power_rate: 1.63,
     hybrid_matk_rate: 0.5,
     def_ignore_rate: 0.35,
     stat_type: "ATK",
@@ -3258,12 +3359,12 @@ export const SKILLS = [
     type: "active",
     target: "all",
     mp_cost: 14,
-    power_rate: 1.68,
+    power_rate: 1.44,
     stat_type: "MATK",
-    element: "holy",
-    tags: ["sub:grimoire", "element:holy", "action:magic"],
+    element: "ice",
+    tags: ["sub:grimoire", "action:magic", "element:ice"],
     apply_status: null,
-    description: "星辰の彗星群を降り注がせ、敵全体へ大ダメージを与える。"
+    description: "氷結の彗星群を降り注がせ、敵全体へ大ダメージを与える。"
   },
   {
     id: "skill_stw_starlight_weave",
@@ -3276,7 +3377,8 @@ export const SKILLS = [
     element: "thunder",
     tags: ["sub:grimoire", "element:thunder", "action:magic"],
     apply_status: { id: "shock", chance: 0.65, duration: 3 },
-    description: "星雷の魔弾を3連射し、高確率で『感電』を与える。"
+    def_ignore_rate: 0.18,
+    description: "星雷の魔弾を3連射し、高確率で『感電』を与える。（防御18%無視）"
   },
   {
     id: "passive_stw_celestial_tome",
@@ -3293,7 +3395,7 @@ export const SKILLS = [
     type: "active",
     target: "all",
     mp_cost: 16,
-    power_rate: 1.78,
+    power_rate: 1.53,
     def_ignore_rate: 0.35,
     stat_type: "MATK",
     element: "fire",
@@ -3316,7 +3418,7 @@ export const SKILLS = [
     type: "active",
     target: "all",
     mp_cost: 22,
-    power_rate: 2.15,
+    power_rate: 1.85,
     def_ignore_rate: 0.4,
     guaranteed_crit: true,
     stat_type: "MATK",
@@ -3339,7 +3441,8 @@ export const SKILLS = [
     element: "none",
     tags: ["action:martial", "action:melee"],
     apply_status: null,
-    description: "神速の4連掌打を叩き込み、行動後CTを+25加速する。"
+    crit_bonus_pct: 16,
+    description: "神速の4連掌打を叩き込み、行動後CTを+25加速する。（会心率+16%）"
   },
   {
     id: "skill_fst_zen_pulse",
@@ -3422,7 +3525,8 @@ export const SKILLS = [
     attack_party_heal_hp_pct: 0.12,
     tags: ["weapon:sword", "element:holy", "action:melee", "action:spellblade", "action:heal"],
     apply_status: null,
-    description: "攻癒一体：聖属性の魔力複合斬撃を与え、生存中の味方全員のHPを回復（魔力0.75倍＋最大HP12%）。"
+    crit_bonus_pct: 20,
+    description: "攻癒一体：聖属性の魔力複合斬撃を与え、生存中の味方全員のHPを回復（魔力0.75倍＋最大HP12%）。（会心率+20%）"
   },
   {
     id: "skill_t4_cel_astral_combo",
@@ -3434,10 +3538,10 @@ export const SKILLS = [
     hybrid_matk_rate: 0.3,
     crit_bonus_pct: 20,
     stat_type: "ATK",
-    element: "holy",
-    tags: ["weapon:sword", "element:holy", "action:melee", "action:spellblade"],
+    element: "ice",
+    tags: ["weapon:sword", "action:melee", "action:spellblade", "element:ice"],
     apply_status: null,
-    description: "会心率+20%の聖光4連斬（魔力30%複合）。"
+    description: "会心率+20%の星氷4連斬（魔力30%複合）。"
   },
   {
     id: "skill_t4_cel_holy_cleave",
@@ -3445,7 +3549,7 @@ export const SKILLS = [
     type: "active",
     target: "all",
     mp_cost: 20,
-    power_rate: 1.65,
+    power_rate: 1.42,
     hybrid_matk_rate: 0.4,
     def_ignore_rate: 0.25,
     stat_type: "ATK",
@@ -3470,16 +3574,16 @@ export const SKILLS = [
     type: "active",
     target: "all",
     mp_cost: 22,
-    power_rate: 1.75,
+    power_rate: 1.51,
     hybrid_matk_rate: 0.5,
     stat_type: "ATK",
-    element: "holy",
+    element: "water",
     attack_party_heal_rate: 0.9,
     attack_party_heal_hp_pct: 0.16,
     attack_cleanse_count: 1,
-    tags: ["weapon:sword", "element:holy", "action:spellblade", "action:heal"],
-    apply_status: null,
-    description: "攻癒一体：敵全体へ星光波を放ち、味方全体のHPを回復（最大HP16%＋魔力0.9倍）＆異常1件浄化。"
+    tags: ["weapon:sword", "action:spellblade", "action:heal", "element:water"],
+    apply_status: { id: "wet", chance: 0.5, duration: 2 },
+    description: "攻癒一体：敵全体へ星水波（確率で『浸水』）を放ち、味方全体のHPを回復（最大HP16%＋魔力0.9倍）＆異常1件浄化。"
   },
   {
     id: "passive_t4_cel_sovereign_aura",
@@ -3535,7 +3639,7 @@ export const SKILLS = [
     type: "active",
     target: "all",
     mp_cost: 18,
-    power_rate: 1.85,
+    power_rate: 1.59,
     low_hp_bonus_pct: 60,
     stat_type: "ATK",
     element: "dark",
@@ -3554,7 +3658,8 @@ export const SKILLS = [
     element: "fire",
     tags: ["weapon:axe", "element:fire", "action:melee"],
     apply_status: { id: "burn", chance: 0.55, duration: 3 },
-    description: "火属性の剛撃で32%を吸血し、確率で『炎上』(3T)を付与。"
+    def_ignore_rate: 0.22,
+    description: "火属性の剛撃で32%を吸血し、確率で『炎上』(3T)を付与。（防御22%無視）"
   },
   {
     id: "passive_t4_aby_desperation",
@@ -3572,15 +3677,15 @@ export const SKILLS = [
     type: "active",
     target: "all",
     mp_cost: 22,
-    power_rate: 2.25,
+    power_rate: 1.94,
     self_hp_cost_pct: 0.15,
     low_hp_bonus_pct: 100,
     def_ignore_rate: 0.35,
     stat_type: "ATK",
     element: "dark",
     tags: ["weapon:axe", "element:dark", "action:melee", "trigger:heavy_impact"],
-    apply_status: { id: "armor_break", chance: 0.75, duration: 3 },
-    description: "背水全体技：最大HP15%を消費し敵全体へ防御35%無視の絶撃。HP減少で威力最大+100%。"
+    apply_status: { id: "poison", chance: 0.75, duration: 3 },
+    description: "背水全体技：最大HP15%を消費し敵全体へ防御35%無視の絶撃。HP減少で威力最大+100%＋高確率で『毒』。"
   },
   {
     id: "passive_t4_aby_undying_soul",
@@ -3647,7 +3752,7 @@ export const SKILLS = [
     type: "active",
     target: "all",
     mp_cost: 20,
-    power_rate: 1.65,
+    power_rate: 1.42,
     hybrid_matk_rate: 0.35,
     stat_type: "ATK",
     element: "water",
@@ -3678,7 +3783,8 @@ export const SKILLS = [
     element: "ice",
     tags: ["weapon:spear", "element:ice", "action:melee", "action:heal"],
     apply_status: null,
-    description: "攻癒一体：単体へ氷竜槍を貫き、味方全体のHPを回復（最大HP14%＋魔力0.7倍）。"
+    def_ignore_rate: 0.22,
+    description: "攻癒一体：単体へ氷竜槍を貫き、味方全体のHPを回復（最大HP14%＋魔力0.7倍）。（防御22%無視）"
   },
   {
     id: "passive_t4_drg_sky_dominion",
@@ -3696,7 +3802,7 @@ export const SKILLS = [
     type: "active",
     target: "all",
     mp_cost: 27,
-    power_rate: 1.1,
+    power_rate: 0.95,
     hits: 3,
     def_ignore_rate: 0.45,
     self_ct_bonus: 35,
@@ -3716,7 +3822,7 @@ export const SKILLS = [
     type: "active",
     target: "all",
     mp_cost: 20,
-    power_rate: 1.15,
+    power_rate: 0.99,
     hits: 2,
     stat_type: "MATK",
     element: "fire",
@@ -3769,15 +3875,15 @@ export const SKILLS = [
     type: "active",
     target: "all",
     mp_cost: 22,
-    power_rate: 1.85,
+    power_rate: 1.59,
     stat_type: "MATK",
-    element: "holy",
+    element: "water",
     attack_party_heal_rate: 1.15,
     attack_party_heal_hp_pct: 0.18,
     attack_cleanse_count: 1,
-    tags: ["element:holy", "action:magic", "action:heal"],
-    apply_status: null,
-    description: "攻癒一体：敵全体へ聖星魔法を放ち、味方全体のHP回復（最大HP18%＋魔力1.15倍）＆異常1浄化。"
+    tags: ["action:magic", "action:heal", "element:water"],
+    apply_status: { id: "wet", chance: 0.5, duration: 2 },
+    description: "攻癒一体：敵全体へ星水魔法（確率で『浸水』）を放ち、味方全体のHP回復（最大HP18%＋魔力1.15倍）＆異常1浄化。"
   },
   {
     id: "passive_t4_ast_omni_wisdom",
@@ -3795,7 +3901,7 @@ export const SKILLS = [
     type: "active",
     target: "all",
     mp_cost: 30,
-    power_rate: 1.35,
+    power_rate: 1.16,
     hits: 3,
     def_ignore_rate: 0.45,
     crit_bonus_pct: 30,
@@ -3830,7 +3936,7 @@ export const SKILLS = [
     type: "active",
     target: "all",
     mp_cost: 18,
-    power_rate: 1.45,
+    power_rate: 1.25,
     stat_type: "ATK",
     element: "dark",
     tags: ["weapon:dagger", "element:dark", "action:melee", "action:curse"],
@@ -3853,7 +3959,8 @@ export const SKILLS = [
     element: "wind",
     tags: ["weapon:dagger", "element:wind", "action:melee"],
     apply_status: { id: "slow", chance: 0.55, duration: 2 },
-    description: "4連風刃で斬り刻み、確率『鈍足』＋自身のCT+30。"
+    crit_bonus_pct: 20,
+    description: "4連風刃で斬り刻み、確率『鈍足』＋自身のCT+30。（会心率+20%）"
   },
   {
     id: "passive_t4_shd_executioner",
@@ -3877,7 +3984,8 @@ export const SKILLS = [
     tags: ["weapon:dagger", "element:dark", "action:melee", "action:curse", "trigger:assassin"],
     apply_status: { id: "stun", chance: 0.55, duration: 1 },
     extra_apply_statuses: [{ id: "poison", chance: 0.75, duration: 3 }],
-    description: "異常1種ごと+25%の暗殺撃。高確率で『スタン』＋『毒』を付与。"
+    crit_bonus_pct: 20,
+    description: "異常1種ごと+25%の暗殺撃。高確率で『スタン』＋『毒』を付与。（会心率+20%）"
   },
   {
     id: "passive_t4_shd_night_lord",
@@ -3916,10 +4024,10 @@ export const SKILLS = [
     def_to_atk_rate: 0.85,
     def_ignore_rate: 0.3,
     stat_type: "ATK",
-    element: "none",
-    tags: ["weapon:gun", "action:melee", "trigger:heavy_impact"],
+    element: "earth",
+    tags: ["weapon:gun", "action:melee", "trigger:heavy_impact", "element:earth"],
     apply_status: { id: "armor_break", chance: 0.6, duration: 3 },
-    description: "装甲砲撃：自身のDEFの85%を攻撃力に加算して撃つ防御30%無視の重砲。高確率で防御低下。"
+    description: "装甲砲撃：自身のDEFの85%を攻撃力に加算して撃つ土属性・防御30%無視の重砲。高確率で防御低下。"
   },
   {
     id: "skill_t4_dmx_aegis_barrage",
@@ -3927,7 +4035,7 @@ export const SKILLS = [
     type: "active",
     target: "all",
     mp_cost: 20,
-    power_rate: 1.55,
+    power_rate: 1.33,
     def_to_atk_rate: 0.7,
     stat_type: "ATK",
     element: "thunder",
@@ -3992,7 +4100,7 @@ export const SKILLS = [
     type: "active",
     target: "all",
     mp_cost: 29,
-    power_rate: 2.5,
+    power_rate: 2.15,
     def_to_atk_rate: 1.2,
     def_ignore_rate: 0.55,
     guaranteed_crit: true,
@@ -4028,10 +4136,10 @@ export const SKILLS = [
     power_rate: 2.15,
     def_ignore_rate: 0.5,
     stat_type: "ATK",
-    element: "wind",
-    tags: ["action:martial", "element:wind", "action:melee", "trigger:heavy_impact"],
+    element: "earth",
+    tags: ["action:martial", "action:melee", "trigger:heavy_impact", "element:earth"],
     apply_status: { id: "armor_break", chance: 0.65, duration: 3 },
-    description: "防御50%無視の衝撃掌打。高確率で防御低下＆重撃連携起爆。"
+    description: "防御50%無視の土属性の衝撃掌打。高確率で防御低下＆重撃連携起爆。"
   },
   {
     id: "skill_t4_god_ki_burst",
@@ -4066,7 +4174,7 @@ export const SKILLS = [
     type: "active",
     target: "all",
     mp_cost: 20,
-    power_rate: 0.55,
+    power_rate: 0.47,
     hits: 4,
     crit_bonus_pct: 20,
     stat_type: "ATK",
@@ -4109,13 +4217,13 @@ export const SKILLS = [
     type: "active",
     target: "all",
     mp_cost: 16,
-    power_rate: 0.72,
+    power_rate: 0.62,
     hits: 3,
     stat_type: "ATK",
-    element: "none",
-    tags: ["weapon:gun", "action:melee"],
-    apply_status: null,
-    description: "敵全体へ3連の黄金弾をばら撒く周回特化斉射。"
+    element: "water",
+    tags: ["weapon:gun", "action:melee", "element:water"],
+    apply_status: { id: "wet", chance: 0.55, duration: 2 },
+    description: "敵全体へ3連の水属性の黄金弾をばら撒く周回特化斉射（確率で『浸水』）。"
   },
   {
     id: "skill_t4_cor_lucky_snipe",
@@ -4128,8 +4236,8 @@ export const SKILLS = [
     stat_type: "ATK",
     element: "wind",
     tags: ["weapon:bow", "element:wind", "action:melee"],
-    apply_status: { id: "armor_break", chance: 0.55, duration: 2 },
-    description: "会心率+55%・防御35%無視の急所狙撃。確率で防御低下。"
+    apply_status: { id: "poison", chance: 0.55, duration: 2 },
+    description: "会心率+55%・防御35%無視の急所狙撃。確率で毒。"
   },
   {
     id: "skill_t4_cor_plunder_gale",
@@ -4137,7 +4245,7 @@ export const SKILLS = [
     type: "active",
     target: "all",
     mp_cost: 18,
-    power_rate: 1.55,
+    power_rate: 1.33,
     stat_type: "ATK",
     element: "water",
     tags: ["weapon:bow", "element:water", "action:melee"],
@@ -4186,7 +4294,7 @@ export const SKILLS = [
     type: "active",
     target: "all",
     mp_cost: 26,
-    power_rate: 0.9,
+    power_rate: 0.77,
     hits: 4,
     crit_bonus_pct: 40,
     party_ct_bonus: 18,
@@ -4227,7 +4335,8 @@ export const SKILLS = [
     attack_party_heal_hp_pct: 0.14,
     tags: ["element:holy", "action:magic", "action:heal"],
     apply_status: { id: "armor_break", chance: 0.5, duration: 2 },
-    description: "攻癒一体：単体へ聖光魔法を与え、味方全体のHPを回復（最大HP14%＋魔力0.9倍）。"
+    def_ignore_rate: 0.22,
+    description: "攻癒一体：単体へ聖光魔法を与え、味方全体のHPを回復（最大HP14%＋魔力0.9倍）。（防御22%無視）"
   },
   {
     id: "skill_t4_ser_pure_grace",
@@ -4261,7 +4370,7 @@ export const SKILLS = [
     type: "active",
     target: "all",
     mp_cost: 21,
-    power_rate: 1.75,
+    power_rate: 1.51,
     stat_type: "MATK",
     element: "holy",
     attack_party_heal_rate: 1.0,
@@ -4307,7 +4416,7 @@ export const SKILLS = [
     type: "active",
     target: "all",
     mp_cost: 18,
-    power_rate: 1.55,
+    power_rate: 1.33,
     stat_type: "MATK",
     element: "fire",
     tags: ["element:fire", "element:thunder", "element:ice", "action:magic"],
@@ -4324,7 +4433,7 @@ export const SKILLS = [
     type: "active",
     target: "all",
     mp_cost: 19,
-    power_rate: 1.75,
+    power_rate: 1.51,
     status_count_bonus_pct: 30,
     stat_type: "MATK",
     element: "wind",
@@ -4344,7 +4453,8 @@ export const SKILLS = [
     tags: ["element:ice", "element:fire", "action:magic"],
     apply_status: { id: "freeze", chance: 0.7, duration: 2 },
     extra_apply_statuses: [{ id: "burn", chance: 0.7, duration: 2 }],
-    description: "2連元素撃で『凍結』と『炎上』を同時に刻む連携起点魔法。"
+    def_ignore_rate: 0.22,
+    description: "2連元素撃で『凍結』と『炎上』を同時に刻む連携起点魔法。（防御22%無視）"
   },
   {
     id: "passive_t4_elm_cycle",
@@ -4362,7 +4472,7 @@ export const SKILLS = [
     type: "active",
     target: "all",
     mp_cost: 21,
-    power_rate: 1.85,
+    power_rate: 1.59,
     stat_type: "MATK",
     element: "thunder",
     tags: ["element:thunder", "element:water", "action:magic"],
@@ -4386,7 +4496,7 @@ export const SKILLS = [
     type: "active",
     target: "all",
     mp_cost: 30,
-    power_rate: 1.3,
+    power_rate: 1.12,
     hits: 3,
     status_count_bonus_pct: 40,
     def_ignore_rate: 0.35,
@@ -4409,7 +4519,7 @@ export const SKILLS = [
     target: "all",
     mp_cost: 32,
     cooldown_turns: 3,
-    power_rate: 0.9,
+    power_rate: 0.85,
     hits: 3,
     attack_party_heal_rate: 0.85,
     attack_party_heal_hp_pct: 0.14,
@@ -4428,7 +4538,7 @@ export const SKILLS = [
     target: "all",
     mp_cost: 36,
     cooldown_turns: 3,
-    power_rate: 2.0,
+    power_rate: 1.84,
     def_ignore_rate: 0.35,
     party_ct_bonus: 20,
     stat_type: "MATK",
@@ -4448,15 +4558,15 @@ export const SKILLS = [
     target: "all",
     mp_cost: 32,
     cooldown_turns: 3,
-    power_rate: 1.75,
+    power_rate: 1.61,
     def_to_atk_rate: 0.8,
     def_ignore_rate: 0.3,
     stat_type: "ATK",
     element: "earth",
     tags: ["element:earth", "action:melee", "trigger:heavy_impact"],
-    apply_status: { id: "armor_break", chance: 0.8, duration: 3 },
+    apply_status: { id: "slow", chance: 0.8, duration: 3 },
     extra_apply_statuses: [{ id: "stun", chance: 0.45, duration: 1 }],
-    description: "固有奥義（装甲重撃）：自身のDEF80%加算・防御30%無視の全体土撃＋防御低下＆スタン（CD:3）。"
+    description: "固有奥義（装甲重撃）：自身のDEF80%加算・防御30%無視の全体土撃＋鈍足＆スタン（CD:3）。"
   },
   {
     id: "skill_eq_behemoth_apocalypse",
@@ -4483,7 +4593,7 @@ export const SKILLS = [
     target: "all",
     mp_cost: 36,
     cooldown_turns: 3,
-    power_rate: 1.08,
+    power_rate: 0.99,
     hits: 3,
     guaranteed_crit: true,
     def_ignore_rate: 0.45,
@@ -4503,7 +4613,7 @@ export const SKILLS = [
     target: "all",
     mp_cost: 42,
     cooldown_turns: 3,
-    power_rate: 1.15,
+    power_rate: 1.06,
     hits: 4,
     guaranteed_crit: true,
     def_ignore_rate: 0.5,
@@ -4528,10 +4638,10 @@ export const SKILLS = [
     def_ignore_rate: 0.4,
     self_ct_bonus: 25,
     stat_type: "ATK",
-    element: "holy",
-    tags: ["weapon:sword", "element:holy", "action:melee", "trigger:heavy_impact"],
+    element: "ice",
+    tags: ["weapon:sword", "action:melee", "trigger:heavy_impact", "element:ice"],
     apply_status: null,
-    description: "固有奥義：確定会心・防御40%無視の聖光3連斬（重撃連携起爆可）＋自身CT+25（CD:3）。"
+    description: "固有奥義：確定会心・防御40%無視の氷星3連斬（重撃連携起爆可）＋自身CT+25（CD:3）。"
   },
   {
     id: "skill_eq_babel_star_barrier",
@@ -4558,7 +4668,7 @@ export const SKILLS = [
     target: "all",
     mp_cost: 42,
     cooldown_turns: 3,
-    power_rate: 1.15,
+    power_rate: 1.06,
     hits: 4,
     guaranteed_crit: true,
     def_ignore_rate: 0.5,
@@ -4588,7 +4698,8 @@ export const SKILLS = [
     tags: ["action:melee", "adventure:explore"],
     apply_status: { id: "slow", chance: 0.6, duration: 2 },
     extra_apply_status: { id: "armor_break", chance: 0.45, duration: 2 },
-    description: "仕掛け線で足を絡め取り、鈍足と防御低下を狙う。踏破学ランクで威力UP（最大+50%）。"
+    crit_bonus_pct: 14,
+    description: "仕掛け線で足を絡め取り、鈍足と防御低下を狙う。踏破学ランクで威力UP（最大+50%）。（会心率+14%）"
   },
   {
     id: "skill_exp_relic_whip",
@@ -4596,7 +4707,7 @@ export const SKILLS = [
     type: "active",
     target: "all",
     mp_cost: 11,
-    power_rate: 1.18,
+    power_rate: 1.01,
     stat_type: "ATK",
     element: "wind",
     mastery_scale: { masteryId: "lockpick_trap", pctPerRank: 2, maxPct: 50 },
@@ -4659,14 +4770,14 @@ export const SKILLS = [
     type: "active",
     target: "all",
     mp_cost: 18,
-    power_rate: 1.55,
+    power_rate: 1.33,
     guaranteed_crit: true,
     stat_type: "ATK",
-    element: "none",
+    element: "earth",
     mastery_scale: { masteryId: "expedition_lore", pctPerRank: 2.5, maxPct: 60 },
-    tags: ["action:melee", "trigger:heavy_impact", "adventure:explore"],
+    tags: ["action:melee", "trigger:heavy_impact", "adventure:explore", "element:earth"],
     apply_status: null,
-    description: "古代遺跡の仕掛けを敵全体で起爆する確定会心の重撃。踏破学ランクで威力UP（最大+60%）。"
+    description: "古代遺跡の仕掛けを敵全体で起爆する土属性の確定会心の重撃。踏破学ランクで威力UP（最大+60%）。"
   },
 
   // 2. 薬師 (apothecary)
@@ -4692,7 +4803,7 @@ export const SKILLS = [
     type: "active",
     target: "all",
     mp_cost: 12,
-    power_rate: 1.2,
+    power_rate: 1.03,
     stat_type: "MATK",
     element: "water",
     mastery_scale: { masteryId: "alchemy_potion", pctPerRank: 2, maxPct: 50 },
@@ -4736,12 +4847,13 @@ export const SKILLS = [
     power_rate: 1.6,
     status_count_bonus_pct: 20,
     stat_type: "MATK",
-    element: "wind",
+    element: "water",
     mastery_scale: { masteryId: "alchemy_potion", pctPerRank: 2.5, maxPct: 55 },
-    tags: ["element:wind", "action:magic", "adventure:potion"],
-    apply_status: { id: "armor_break", chance: 0.65, duration: 3 },
+    tags: ["action:magic", "adventure:potion", "element:water"],
+    apply_status: { id: "wet", chance: 0.65, duration: 3 },
     extra_apply_status: { id: "poison", chance: 0.6, duration: 3 },
-    description: "状態異常1種ごとに威力+20%。防御低下と毒を与える腐食薬。調合学ランクで威力UP（最大+55%）。"
+    def_ignore_rate: 0.15,
+    description: "状態異常1種ごとに威力+20%。浸水と毒を与える水属性の腐食薬。調合学ランクで威力UP（最大+55%）。（防御15%無視）"
   },
   {
     id: "passive_apo_vital_brew",
@@ -4783,7 +4895,8 @@ export const SKILLS = [
     mastery_scale: { masteryId: "trade_negotiation", pctPerRank: 2.5, maxPct: 60 },
     tags: ["action:ranged", "adventure:trade"],
     apply_status: null,
-    description: "特注金貨を2連射する豪快な射撃。交易術ランクで威力UP（最大+60%）。"
+    crit_bonus_pct: 14,
+    description: "特注金貨を2連射する豪快な射撃。交易術ランクで威力UP（最大+60%）。（会心率+14%）"
   },
   {
     id: "skill_mer_caravan_cheer",
@@ -4811,9 +4924,10 @@ export const SKILLS = [
     element: "none",
     mastery_scale: { masteryId: "trade_negotiation", pctPerRank: 2.5, maxPct: 55 },
     tags: ["action:ranged", "adventure:trade"],
-    apply_status: { id: "armor_break", chance: 0.6, duration: 3 },
+    apply_status: { id: "slow", chance: 0.6, duration: 3 },
     extra_apply_status: { id: "slow", chance: 0.55, duration: 2 },
-    description: "敵の装甲を削ぎ行動を鈍らせる取引の鉄槌。交易術ランクで威力UP（最大+55%）。"
+    crit_bonus_pct: 14,
+    description: "敵の装甲を削ぎ行動を鈍らせる取引の鉄槌。交易術ランクで威力UP（最大+55%）。（会心率+14%）"
   },
   {
     id: "passive_mer_golden_eye",
@@ -4830,13 +4944,13 @@ export const SKILLS = [
     type: "active",
     target: "all",
     mp_cost: 14,
-    power_rate: 1.35,
+    power_rate: 1.16,
     stat_type: "ATK",
-    element: "none",
+    element: "earth",
     mastery_scale: { masteryId: "trade_negotiation", pctPerRank: 2.5, maxPct: 60 },
-    tags: ["action:ranged", "trigger:heavy_impact", "adventure:trade"],
+    tags: ["action:ranged", "trigger:heavy_impact", "adventure:trade", "element:earth"],
     apply_status: null,
-    description: "敵全体へ金塊の雨を降らせる重撃。交易術ランクで威力UP（最大+60%）。"
+    description: "敵全体へ金塊の雨を降らせる土属性重撃。交易術ランクで威力UP（最大+60%）。"
   },
   {
     id: "passive_mer_supply_line",
@@ -4854,15 +4968,15 @@ export const SKILLS = [
     type: "active",
     target: "all",
     mp_cost: 20,
-    power_rate: 1.75,
+    power_rate: 1.51,
     guaranteed_crit: true,
     def_ignore_rate: 0.3,
     stat_type: "ATK",
-    element: "none",
+    element: "earth",
     mastery_scale: { masteryId: "trade_negotiation", pctPerRank: 3, maxPct: 75 },
-    tags: ["action:ranged", "trigger:heavy_impact", "adventure:trade"],
+    tags: ["action:ranged", "trigger:heavy_impact", "adventure:trade", "element:earth"],
     apply_status: null,
-    description: "確定会心・防御30%無視の黄金砲撃で敵全体を粉砕。交易術ランクで威力UP（最大+75%）。"
+    description: "確定会心・防御30%無視の土属性の黄金砲撃で敵全体を粉砕。交易術ランクで威力UP（最大+75%）。"
   },
 
   // 4. 紋章術師 (crest_weaver)
@@ -4878,7 +4992,8 @@ export const SKILLS = [
     mastery_scale: { masteryId: "crest_alchemy_arts", pctPerRank: 3, maxPct: 60 },
     tags: ["element:thunder", "action:magic"],
     apply_status: { id: "shock", chance: 0.65, duration: 2 },
-    description: "紋章共鳴（装備クレスト希少度・強化・融合限定で威力UP）。感電を狙う雷撃。紋章練成学ランクでも威力UP（最大+60%）。"
+    def_ignore_rate: 0.18,
+    description: "紋章共鳴（装備クレスト希少度・強化・融合限定で威力UP）。感電を狙う雷撃。紋章練成学ランクでも威力UP（最大+60%）。（防御18%無視）"
   },
   {
     id: "skill_crw_prism_seal",
@@ -4886,7 +5001,7 @@ export const SKILLS = [
     type: "active",
     target: "all",
     mp_cost: 15,
-    power_rate: 1.38,
+    power_rate: 1.19,
     stat_type: "MATK",
     element: "fire",
     crest_resonance: true,
@@ -4931,7 +5046,7 @@ export const SKILLS = [
     type: "active",
     target: "all",
     mp_cost: 17,
-    power_rate: 1.62,
+    power_rate: 1.39,
     status_count_bonus_pct: 22,
     stat_type: "MATK",
     element: "wind",
@@ -4956,7 +5071,7 @@ export const SKILLS = [
     type: "active",
     target: "all",
     mp_cost: 24,
-    power_rate: 1.05,
+    power_rate: 0.9,
     hits: 2,
     def_ignore_rate: 0.35,
     stat_type: "MATK",
@@ -4981,7 +5096,8 @@ export const SKILLS = [
     tags: ["element:fire", "action:melee", "trigger:heavy_impact"],
     apply_status: { id: "armor_break", chance: 0.75, duration: 3 },
     extra_apply_status: { id: "burn", chance: 0.55, duration: 3 },
-    description: "灼熱の鍛造槌で防御低下と炎上を刻む重撃。鍛冶学ランクで威力UP（最大+60%）。"
+    def_ignore_rate: 0.18,
+    description: "灼熱の鍛造槌で防御低下と炎上を刻む重撃。鍛冶学ランクで威力UP（最大+60%）。（防御18%無視）"
   },
   {
     id: "skill_fgs_temper_aegis",
@@ -5006,7 +5122,7 @@ export const SKILLS = [
     type: "active",
     target: "all",
     mp_cost: 15,
-    power_rate: 1.45,
+    power_rate: 1.25,
     def_to_atk_rate: 0.55,
     stat_type: "ATK",
     element: "fire",
@@ -5033,11 +5149,11 @@ export const SKILLS = [
     hits: 2,
     def_ignore_rate: 0.35,
     stat_type: "ATK",
-    element: "none",
+    element: "earth",
     mastery_scale: { masteryId: "smithing_alchemy", pctPerRank: 2.5, maxPct: 60 },
-    tags: ["action:melee", "trigger:heavy_impact"],
+    tags: ["action:melee", "trigger:heavy_impact", "element:earth"],
     apply_status: { id: "stun", chance: 0.3, duration: 1 },
-    description: "防御35%無視の2連重撃でスタンを狙う。鍛冶学ランクで威力UP（最大+60%）。"
+    description: "防御35%無視の土属性2連重撃でスタンを狙う。鍛冶学ランクで威力UP（最大+60%）。"
   },
   {
     id: "passive_fgs_tempered_edge",
@@ -5055,7 +5171,7 @@ export const SKILLS = [
     type: "active",
     target: "all",
     mp_cost: 23,
-    power_rate: 1.7,
+    power_rate: 1.46,
     def_to_atk_rate: 0.7,
     guaranteed_crit: true,
     stat_type: "ATK",
@@ -5073,7 +5189,7 @@ export const SKILLS = [
     type: "active",
     target: "all",
     mp_cost: 14,
-    power_rate: 0.85,
+    power_rate: 0.73,
     hits: 2,
     stat_type: "ATK",
     element: "none",
@@ -5135,8 +5251,9 @@ export const SKILLS = [
     element: "none",
     mastery_scale: { masteryId: "master_craft_arts", pctPerRank: 3, maxPct: 65 },
     tags: ["action:ranged", "adventure:trade"],
-    apply_status: { id: "armor_break", chance: 0.6, duration: 3 },
-    description: "防御低下を狙う3連黄金射撃。大工房秘伝ランクで威力UP（最大+65%）。"
+    apply_status: { id: "slow", chance: 0.6, duration: 3 },
+    crit_bonus_pct: 16,
+    description: "鈍足を狙う3連黄金射撃。大工房秘伝ランクで威力UP（最大+65%）。（会心率+16%）"
   },
   {
     id: "passive_cvk_caravan_bond",
@@ -5154,7 +5271,7 @@ export const SKILLS = [
     type: "active",
     target: "all",
     mp_cost: 24,
-    power_rate: 1.05,
+    power_rate: 0.9,
     hits: 2,
     attack_party_heal_rate: 1.0,
     attack_party_heal_hp_pct: 0.16,
@@ -5182,7 +5299,8 @@ export const SKILLS = [
     tags: ["element:thunder", "action:magic"],
     apply_status: { id: "shock", chance: 0.7, duration: 2 },
     extra_apply_status: { id: "armor_break", chance: 0.6, duration: 3 },
-    description: "紋章共鳴3連雷撃。感電・防御低下を狙う。紋章練成学ランクでも威力UP（最大+75%）。"
+    def_ignore_rate: 0.22,
+    description: "紋章共鳴3連雷撃。感電・防御低下を狙う。紋章練成学ランクでも威力UP（最大+75%）。（防御22%無視）"
   },
   {
     id: "skill_t4_acm_prismatic_ring",
@@ -5190,7 +5308,7 @@ export const SKILLS = [
     type: "active",
     target: "all",
     mp_cost: 20,
-    power_rate: 1.65,
+    power_rate: 1.42,
     stat_type: "MATK",
     element: "ice",
     crest_resonance: true,
@@ -5235,7 +5353,7 @@ export const SKILLS = [
     type: "active",
     target: "all",
     mp_cost: 22,
-    power_rate: 1.8,
+    power_rate: 1.55,
     status_count_bonus_pct: 28,
     def_ignore_rate: 0.35,
     stat_type: "MATK",
@@ -5261,7 +5379,7 @@ export const SKILLS = [
     type: "active",
     target: "all",
     mp_cost: 32,
-    power_rate: 1.1,
+    power_rate: 0.95,
     hits: 3,
     guaranteed_crit: true,
     def_ignore_rate: 0.45,
@@ -5287,11 +5405,11 @@ export const SKILLS = [
     def_to_atk_rate: 0.45,
     def_ignore_rate: 0.35,
     stat_type: "ATK",
-    element: "none",
+    element: "earth",
     mastery_scale: { masteryId: "trial_conquest_lore", pctPerRank: 3, maxPct: 80 },
-    tags: ["action:melee", "trigger:heavy_impact"],
+    tags: ["action:melee", "trigger:heavy_impact", "element:earth"],
     apply_status: null,
-    description: "DEFの45%をATK加算＆防御35%無視の2連重撃。試練踏破学ランクで威力UP（最大+80%）。"
+    description: "DEFの45%をATK加算＆防御35%無視の土属性2連重撃。試練踏破学ランクで威力UP（最大+80%）。"
   },
   {
     id: "skill_t4_bar_caravan_bastion",
@@ -5316,15 +5434,15 @@ export const SKILLS = [
     type: "active",
     target: "all",
     mp_cost: 20,
-    power_rate: 1.15,
+    power_rate: 0.99,
     hits: 2,
     stat_type: "ATK",
     element: "none",
     mastery_scale: { masteryId: "expedition_lore", pctPerRank: 2.5, maxPct: 75 },
     tags: ["action:ranged", "adventure:explore"],
-    apply_status: { id: "armor_break", chance: 0.65, duration: 3 },
+    apply_status: { id: "poison", chance: 0.65, duration: 3 },
     extra_apply_status: { id: "slow", chance: 0.6, duration: 2 },
-    description: "敵全体へ2連射撃し防御低下と鈍足を狙う。踏破学ランクで威力UP（最大+75%）。"
+    description: "敵全体へ2連射撃し毒と鈍足を狙う。踏破学ランクで威力UP（最大+75%）。"
   },
   {
     id: "passive_t4_bar_trial_sovereign",
@@ -5342,16 +5460,16 @@ export const SKILLS = [
     type: "active",
     target: "all",
     mp_cost: 21,
-    power_rate: 1.7,
+    power_rate: 1.46,
     attack_party_heal_rate: 1.1,
     attack_party_heal_hp_pct: 0.18,
     attack_cleanse_count: 1,
     stat_type: "ATK",
-    element: "holy",
+    element: "water",
     mastery_scale: { masteryId: "alchemy_potion", pctPerRank: 2.5, maxPct: 70 },
-    tags: ["element:holy", "action:melee", "action:heal", "adventure:potion"],
-    apply_status: null,
-    description: "攻癒一体：敵全体へ聖撃＋味方全体回復＆異常1浄化。調合学ランクで威力UP（最大+70%）。"
+    tags: ["action:melee", "action:heal", "adventure:potion", "element:water"],
+    apply_status: { id: "wet", chance: 0.55, duration: 2 },
+    description: "攻癒一体：敵全体へ水撃（確率で『浸水』）＋味方全体回復＆異常1浄化。調合学ランクで威力UP（最大+70%）。"
   },
   {
     id: "passive_t4_bar_eternal_journey",
@@ -5369,7 +5487,7 @@ export const SKILLS = [
     type: "active",
     target: "all",
     mp_cost: 32,
-    power_rate: 1.05,
+    power_rate: 0.9,
     hits: 3,
     guaranteed_crit: true,
     def_ignore_rate: 0.45,
@@ -5476,14 +5594,14 @@ export const SKILLS = [
     target: "all",
     mp_cost: 18,
     cooldown_turns: 2,
-    power_rate: 0.98,
+    power_rate: 0.84,
     hits: 2,
     stat_type: "ATK",
-    element: "none",
+    element: "earth",
     mastery_scale: { masteryId: "trade_negotiation", pctPerRank: 2.5, maxPct: 65 },
-    tags: ["action:ranged", "adventure:trade"],
+    tags: ["action:ranged", "adventure:trade", "element:earth"],
     apply_status: { id: "armor_break", chance: 0.55, duration: 2 },
-    description: "固有技：敵全体へ2連の黄金斉射（CD:2）。交易術ランクで威力UP（最大+65%）。"
+    description: "固有技：敵全体へ2連の土属性の黄金斉射（CD:2）。交易術ランクで威力UP（最大+65%）。"
   },
   {
     id: "skill_eq_eldorados_judgment",
@@ -5526,7 +5644,7 @@ export const SKILLS = [
     target: "all",
     mp_cost: 28,
     cooldown_turns: 3,
-    power_rate: 1.9,
+    power_rate: 1.75,
     def_to_atk_rate: 0.6,
     stat_type: "ATK",
     element: "fire",
@@ -5559,7 +5677,7 @@ export const SKILLS = [
     target: "all",
     mp_cost: 36,
     cooldown_turns: 3,
-    power_rate: 1.18,
+    power_rate: 1.09,
     hits: 3,
     guaranteed_crit: true,
     def_ignore_rate: 0.45,
@@ -5577,7 +5695,7 @@ export const SKILLS = [
     target: "all",
     mp_cost: 32,
     cooldown_turns: 3,
-    power_rate: 1.85,
+    power_rate: 1.7,
     status_count_bonus_pct: 30,
     crest_resonance: true,
     stat_type: "MATK",
@@ -5615,14 +5733,14 @@ export const SKILLS = [
     target: "all",
     mp_cost: 22,
     cooldown_turns: 3,
-    power_rate: 1.48,
+    power_rate: 1.36,
     party_ct_bonus: 14,
     stat_type: "ATK",
-    element: "none",
+    element: "earth",
     mastery_scale: { masteryId: "trade_negotiation", pctPerRank: 2.5, maxPct: 65 },
-    tags: ["action:ranged", "adventure:trade"],
+    tags: ["action:ranged", "adventure:trade", "element:earth"],
     apply_status: { id: "armor_break", chance: 0.55, duration: 2 },
-    description: "紋章固有技：敵全体攻撃＋味方全員CT+14（CD:3）。交易術ランクで威力UP。"
+    description: "紋章固有技：敵全体土撃＋味方全員CT+14（CD:3）。交易術ランクで威力UP。"
   },
   {
     id: "skill_crest_route_steam",
@@ -5631,7 +5749,7 @@ export const SKILLS = [
     target: "all",
     mp_cost: 26,
     cooldown_turns: 3,
-    power_rate: 1.75,
+    power_rate: 1.61,
     def_to_atk_rate: 0.55,
     stat_type: "ATK",
     element: "fire",
@@ -5647,7 +5765,7 @@ export const SKILLS = [
     target: "all",
     mp_cost: 34,
     cooldown_turns: 3,
-    power_rate: 1.12,
+    power_rate: 1.03,
     hits: 3,
     guaranteed_crit: true,
     crest_resonance: true,
@@ -5671,12 +5789,14 @@ export const SKILLS = [
     tags: ["element:thunder", "action:magic"],
     apply_status: { id: "shock", chance: 0.65, duration: 2 },
     extra_apply_status: { id: "armor_break", chance: 0.55, duration: 2 },
-    description: "固有技（紋章共鳴）：2連雷撃で感電＆防御低下を狙う（CD:2）。"
+    def_ignore_rate: 0.18,
+    description: "固有技（紋章共鳴）：2連雷撃で感電＆防御低下を狙う（CD:2）。（防御18%無視）"
   }
 ];
 
 /**
- * 状態異常・元素リアクション定義（全9種：完全データ駆動）
+ * 状態異常・元素リアクション定義（全12種：完全データ駆動）
+ * 消費ありコンボ（既存8種→新2種）を優先し、消費なし（聖光加護・急所連撃）を後段に配置
  */
 export const REACTIONS = [
   {
@@ -5687,11 +5807,11 @@ export const REACTIONS = [
     required_status: "shock",
     trigger_tags_any: ["trigger:heavy_impact"],
     consume_status: true,
-    damage_multiplier: 1.35,
+    damage_multiplier: 1.25,
     def_ignore_rate: 0.35,
     cancel_boss_charge: true,
     apply_stun_turns: 1,
-    summary: "防御35%無視・威力1.35倍＋スタン＆ボス予兆解除"
+    summary: "防御35%無視・威力1.25倍＋スタン＆ボス予兆解除"
   },
   {
     id: "reaction_shatter",
@@ -5701,10 +5821,10 @@ export const REACTIONS = [
     required_status: "freeze",
     trigger_tags_any: ["trigger:heavy_impact"],
     consume_status: true,
-    damage_multiplier: 1.3,
+    damage_multiplier: 1.22,
     guaranteed_crit: true,
     cancel_boss_charge: true,
-    summary: "会心確定・威力1.3倍＋ボス予兆解除"
+    summary: "会心確定・威力1.22倍＋ボス予兆解除"
   },
   {
     id: "reaction_electro_spread",
@@ -5714,12 +5834,12 @@ export const REACTIONS = [
     required_status: "wet",
     trigger_tags_any: ["element:thunder"],
     consume_status: true,
-    damage_multiplier: 1.2,
+    damage_multiplier: 1.15,
     splash_ratio: 0.4,
     apply_status: { id: "slow", duration: 2 },
     splash_status: { id: "slow", duration: 2 },
     cancel_boss_charge: true,
-    summary: "敵全体に雷伝播（40%拡散）＋鈍足＆ボス予兆解除"
+    summary: "敵全体に雷伝播（40%拡散）・威力1.15倍＋鈍足＆ボス予兆解除"
   },
   {
     id: "reaction_flame_storm",
@@ -5729,10 +5849,10 @@ export const REACTIONS = [
     required_status: "burn",
     trigger_tags_any: ["element:wind"],
     consume_status: true,
-    damage_multiplier: 1.25,
+    damage_multiplier: 1.18,
     splash_ratio: 0.45,
     splash_status: { id: "burn", duration: 2 },
-    summary: "炎を巻き上げ敵全体へ45%拡散＋炎上伝播"
+    summary: "炎を巻き上げ敵全体へ45%拡散・威力1.18倍＋炎上伝播"
   },
   {
     id: "reaction_vaporize_fire",
@@ -5742,9 +5862,9 @@ export const REACTIONS = [
     required_status: "wet",
     trigger_tags_any: ["element:fire"],
     consume_status: true,
-    damage_multiplier: 1.35,
+    damage_multiplier: 1.25,
     def_ignore_rate: 0.2,
-    summary: "水蒸気爆発で防御20%無視・威力1.35倍"
+    summary: "水蒸気爆発で防御20%無視・威力1.25倍"
   },
   {
     id: "reaction_vaporize_water",
@@ -5754,9 +5874,9 @@ export const REACTIONS = [
     required_status: "burn",
     trigger_tags_any: ["element:water"],
     consume_status: true,
-    damage_multiplier: 1.3,
+    damage_multiplier: 1.22,
     apply_status: { id: "armor_break", duration: 3 },
-    summary: "急冷蒸気で威力1.3倍＋防御低下(3T)"
+    summary: "急冷蒸気で威力1.22倍＋防御低下(3T)"
   },
   {
     id: "reaction_melt_crush",
@@ -5766,9 +5886,9 @@ export const REACTIONS = [
     required_status: "freeze",
     trigger_tags_any: ["element:fire"],
     consume_status: true,
-    damage_multiplier: 1.4,
+    damage_multiplier: 1.3,
     apply_status: { id: "armor_break", duration: 3 },
-    summary: "急激な温度差で威力1.4倍＋防御低下(3T)"
+    summary: "急激な温度差で威力1.3倍＋防御低下(3T)"
   },
   {
     id: "reaction_venom_burst",
@@ -5778,10 +5898,47 @@ export const REACTIONS = [
     required_status: "poison",
     trigger_tags_any: ["element:fire", "element:wind"],
     consume_status: true,
-    damage_multiplier: 1.3,
+    damage_multiplier: 1.22,
     splash_ratio: 0.4,
     apply_status: { id: "armor_break", duration: 2 },
-    summary: "毒気を起爆し威力1.3倍＋40%周囲拡散＋防御低下"
+    summary: "毒気を起爆し威力1.22倍＋40%周囲拡散＋防御低下"
+  },
+  {
+    id: "reaction_earth_crystal",
+    icon: "🪨",
+    name: "岩盤結晶",
+    combo_label: "防御低下 / 鈍足 ＋ 土属性",
+    required_statuses_any: ["armor_break", "slow"],
+    trigger_tags_any: ["element:earth"],
+    consume_status: true,
+    damage_multiplier: 1.15,
+    cancel_boss_charge: true,
+    grant_buff: { id: "earth_fortify", duration: 3, enemyDuration: 2, scope: "all_allies" },
+    summary: "威力1.15倍＋味方全員DEF/MDEF+25%(3T)＆ボス予兆解除"
+  },
+  {
+    id: "reaction_dark_resonance",
+    icon: "🌑",
+    name: "深淵共鳴",
+    combo_label: "毒 / 防御低下 / 鈍足 ＋ 闇属性",
+    required_statuses_any: ["poison", "armor_break", "slow"],
+    trigger_tags_any: ["element:dark"],
+    consume_status: true,
+    damage_multiplier: 1.15,
+    grant_buff: { id: "dark_surge", duration: 2, enemyDuration: 2, scope: "all_allies" },
+    summary: "威力1.15倍＋味方全員ATK/MATK+15%(2T)"
+  },
+  {
+    id: "reaction_holy_ward",
+    icon: "✨",
+    name: "聖光加護",
+    combo_label: "状態異常1種以上 ＋ 聖属性",
+    min_debuff_count: 1,
+    trigger_tags_any: ["element:holy"],
+    consume_status: false,
+    damage_multiplier: 1.12,
+    grant_buff: { id: "holy_ward", duration: 2, enemyDuration: 2, scope: "all_allies" },
+    summary: "異常消費なし・威力1.12倍＋味方全員被ダメ-15%(2T)"
   },
   {
     id: "reaction_assassin_chain",
@@ -5793,9 +5950,9 @@ export const REACTIONS = [
     consume_status: false,
     damage_multiplier: 1.1,
     extra_hits_per_debuff: 1,
-    extra_hit_power_rate: 0.35,
+    extra_hit_power_rate: 0.3,
     max_extra_hits: 2,
-    summary: "デバフ数に応じて追加連撃（最大+2回追撃）"
+    summary: "デバフ数に応じて追加連撃（0.3倍×最大2回追撃）"
   }
 ];
 
@@ -5815,6 +5972,16 @@ export function matchReaction(target, skill) {
     const tagMatch = triggers.some((tag) => skillTags.includes(tag));
     if (!tagMatch) continue;
 
+    if (Array.isArray(reaction.required_statuses_any) && reaction.required_statuses_any.length > 0) {
+      const matched = reaction.required_statuses_any.find((reqId) =>
+        targetStatuses.some((s) => s.id === reqId)
+      );
+      if (matched) {
+        return { ...reaction, _matchedStatusId: matched };
+      }
+      continue;
+    }
+
     if (reaction.min_debuff_count) {
       if (targetStatuses.length >= reaction.min_debuff_count) {
         return reaction;
@@ -5825,7 +5992,7 @@ export function matchReaction(target, skill) {
     if (reaction.required_status) {
       const hasStatus = targetStatuses.some((s) => s.id === reaction.required_status);
       if (hasStatus) {
-        return reaction;
+        return { ...reaction, _matchedStatusId: reaction.required_status };
       }
     }
   }

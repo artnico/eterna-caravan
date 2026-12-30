@@ -7,7 +7,8 @@ import {
   ELEMENT_LABELS,
   matchReaction,
   getSkillById,
-  getStatusMeta
+  getStatusMeta,
+  getBuffMeta
 } from "../../data/skills.js";
 import { getEffectiveMpCost } from "../state.js";
 import { SECRET_DEPTH_CONFIG, supportsSecretDepth } from "../../data/regions.js";
@@ -15,23 +16,35 @@ import { getCaravanRankDef, getCaravanFacilityById } from "../../data/caravan.js
 import { ENEMY_TRAIT_META } from "../../data/enemies.js";
 
 /**
- * 状態異常配列からバッジHTMLを生成する
+ * 状態異常・一時バフ配列からバッジHTMLを生成する
  * @param {Array<{id: string, duration: number}>} statuses
+ * @param {Array<{id: string, duration: number}>} [buffs=[]]
  * @returns {string}
  */
-function renderStatusBadgesHtml(statuses) {
-  if (!Array.isArray(statuses) || statuses.length === 0) {
-    return "";
-  }
-  return statuses
-    .map((s) => {
-      const meta = getStatusMeta(s.id);
-      const cls = meta ? meta.colorClass : "status-default";
-      const icon = meta ? meta.icon : "";
-      const name = meta ? meta.name : s.id;
-      return `<span class="status-pill ${cls}">${icon}${name}(${s.duration})</span>`;
-    })
-    .join("");
+function renderStatusBadgesHtml(statuses, buffs = []) {
+  const statusHtml = Array.isArray(statuses)
+    ? statuses
+        .map((s) => {
+          const meta = getStatusMeta(s.id);
+          const cls = meta ? meta.colorClass : "status-default";
+          const icon = meta ? meta.icon : "";
+          const name = meta ? meta.name : s.id;
+          return `<span class="status-pill ${cls}">${icon}${name}(${s.duration})</span>`;
+        })
+        .join("")
+    : "";
+  const buffHtml = Array.isArray(buffs)
+    ? buffs
+        .map((b) => {
+          const meta = getBuffMeta(b.id);
+          const cls = meta ? meta.colorClass : "buff-default";
+          const icon = meta ? meta.icon : "";
+          const name = meta ? meta.name : b.id;
+          return `<span class="status-pill buff-pill ${cls}">${icon}${name}(${b.duration})</span>`;
+        })
+        .join("")
+    : "";
+  return statusHtml + buffHtml;
 }
 
 /**
@@ -960,10 +973,10 @@ export function createExploreView(container, handlers) {
           row.chargeAlertEl.hidden = true;
         }
 
-        const statusKey = (enemy.statuses || []).map((s) => `${s.id}:${s.duration}`).join(",");
+        const statusKey = `${(enemy.statuses || []).map((s) => `${s.id}:${s.duration}`).join(",")}|${(enemy.buffs || []).map((b) => `${b.id}:${b.duration}`).join(",")}`;
         if (statusKey !== row.lastStatusKey) {
           row.lastStatusKey = statusKey;
-          row.statusBarEl.innerHTML = renderStatusBadgesHtml(enemy.statuses);
+          row.statusBarEl.innerHTML = renderStatusBadgesHtml(enemy.statuses, enemy.buffs);
         }
 
         row.hpTextEl.textContent = `${enemy.hp}/${enemy.maxHp}`;
@@ -995,10 +1008,10 @@ export function createExploreView(container, handlers) {
       row.jobNameEl.textContent = ally.jobName || "冒険者";
       row.jobLvEl.textContent = `JLv.${ally.jobLevel || 1}`;
 
-      const statusKey = (ally.statuses || []).map((s) => `${s.id}:${s.duration}`).join(",");
+      const statusKey = `${(ally.statuses || []).map((s) => `${s.id}:${s.duration}`).join(",")}|${(ally.buffs || []).map((b) => `${b.id}:${b.duration}`).join(",")}`;
       if (statusKey !== row.lastStatusKey) {
         row.lastStatusKey = statusKey;
-        row.statusBarEl.innerHTML = renderStatusBadgesHtml(ally.statuses);
+        row.statusBarEl.innerHTML = renderStatusBadgesHtml(ally.statuses, ally.buffs);
       }
 
       row.hpTextEl.textContent =

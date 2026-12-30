@@ -39,6 +39,8 @@ import {
 import {
   getSkillById,
   getStatusMeta,
+  BUFF_META,
+  getBuffMeta,
   matchReaction,
   ELEMENT_LABELS,
   SKILL_GROWTH_CONFIG
@@ -1958,6 +1960,7 @@ export class BattleEngine {
         maxMp: eStats.MP,
         ct: index * 8,
         statuses: [],
+        buffs: [],
         charging: false,
         chargeTurnCount: 0,
         chargeInterval: template.charge_interval || 3,
@@ -2059,6 +2062,7 @@ export class BattleEngine {
       maxMp: stats.MP,
       ct: Math.min(80, Math.max(0, stats.initCtPct || 0)),
       statuses: [],
+      buffs: [],
       defending: false,
       gutsUsed: false,
       shield: 0,
@@ -2307,26 +2311,88 @@ export class BattleEngine {
   }
 
   /**
-   * 行動終了時に持続ターンを1減少させて期限切れを解除する
+   * 行動終了時に持続ターンを1減少させて期限切れを解除する（状態異常・一時バフ）
    * @param {object} unit
    */
   _tickDownStatuses(unit) {
-    if (!Array.isArray(unit.statuses) || unit.statuses.length === 0) return;
-    const remaining = [];
-    for (const s of unit.statuses) {
-      const nextDur = s.duration - 1;
-      if (nextDur > 0) {
-        remaining.push({ ...s, duration: nextDur });
-      } else {
-        const meta = getStatusMeta(s.id);
-        appendBattleLog(
-          this.state,
-          `${unit.name} の【${meta ? meta.name : s.id}】が解除された。`,
-          "system"
-        );
+    if (Array.isArray(unit.statuses) && unit.statuses.length > 0) {
+      const remaining = [];
+      for (const s of unit.statuses) {
+        const nextDur = s.duration - 1;
+        if (nextDur > 0) {
+          remaining.push({ ...s, duration: nextDur });
+        } else {
+          const meta = getStatusMeta(s.id);
+          appendBattleLog(
+            this.state,
+            `${unit.name} の【${meta ? meta.name : s.id}】が解除された。`,
+            "system"
+          );
+        }
       }
+      unit.statuses = remaining;
     }
-    unit.statuses = remaining;
+
+    if (Array.isArray(unit.buffs) && unit.buffs.length > 0) {
+      const remainingBuffs = [];
+      for (const b of unit.buffs) {
+        if (b.skipNextTick) {
+          const { skipNextTick: _ignored, ...rest } = b;
+          remainingBuffs.push(rest);
+          continue;
+        }
+        const nextDur = b.duration - 1;
+        if (nextDur > 0) {
+          remainingBuffs.push({ ...b, duration: nextDur });
+        } else {
+          const meta = getBuffMeta(b.id);
+          appendBattleLog(
+            this.state,
+            `${unit.name} の【${meta ? meta.name : b.id}】の効果が切れた。`,
+            "system"
+          );
+        }
+      }
+      unit.buffs = remainingBuffs;
+    }
+  }
+
+  /**
+   * ユニットに一時バフを付与または持続ターン上書き更新する（無限スタックなし）
+   * @param {object} unit
+   * @param {string} buffId
+   * @param {number} duration
+   * @param {{ skipNextTick?: boolean }} [options]
+   */
+  _applyBuffToUnit(unit, buffId, duration, options = {}) {
+    if (!unit || !buffId || unit.hp <= 0) return;
+    if (!Array.isArray(unit.buffs)) unit.buffs = [];
+    const { skipNextTick = false } = options || {};
+    const dur = Math.max(1, Math.floor(Number(duration) || 2));
+    const existing = unit.buffs.find((b) => b.id === buffId);
+    if (existing) {
+      existing.duration = Math.max(existing.duration, dur);
+      if (skipNextTick) existing.skipNextTick = true;
+    } else {
+      const entry = { id: buffId, duration: dur };
+      if (skipNextTick) entry.skipNextTick = true;
+      unit.buffs.push(entry);
+    }
+  }
+
+  /**
+   * ユニットが保持する指定バフの効果値（%）を返す（敵側は控えめ値）
+   * @param {object} unit
+   * @param {string} buffId
+   * @returns {number}
+   */
+  _getUnitBuffPct(unit, buffId) {
+    if (!unit || !buffId || !Array.isArray(unit.buffs) || unit.buffs.length === 0) return 0;
+    const active = unit.buffs.some((b) => b.id === buffId && b.duration > 0);
+    if (!active) return 0;
+    const meta = getBuffMeta(buffId);
+    if (!meta) return 0;
+    return unit.side === "enemy" ? meta.enemyValuePct || 0 : meta.allyValuePct || 0;
   }
 
   /**
@@ -2788,6 +2854,7 @@ export class BattleEngine {
     let triggeredReaction = false;
     let triggeredBellHeal = false;
     let triggeredStarPursuit = false;
+    const grantedBuffIds = new Set();
     const hitCount = Math.max(1, Number(effectiveSkill.hits) || 1);
     const attackedTargets = [];
 
@@ -2918,9 +2985,10 @@ export class BattleEngine {
             "system"
           );
         }
-        if (reaction.consume_status && reaction.required_status) {
+        const consumeStatusId = reaction._matchedStatusId || reaction.required_status;
+        if (reaction.consume_status && consumeStatusId) {
           target.statuses = (target.statuses || []).filter(
-            (s) => s.id !== reaction.required_status
+            (s) => s.id !== consumeStatusId
           );
         }
         if (reaction.cancel_boss_charge && target.charging) {
@@ -2941,6 +3009,31 @@ export class BattleEngine {
           `${reaction.icon || "⚡"}【連携発動：${reaction.name}】${actor.name} の${elemTag}【${skill.name}】！ ${affText}${critText}${target.name} に ${hitLabel}${rawSumDmg} ダメージ！（残HP:${target.hp}）`,
           "reaction"
         );
+
+        if (reaction.grant_buff?.id) {
+          const buffId = reaction.grant_buff.id;
+          if (!grantedBuffIds.has(buffId)) {
+            grantedBuffIds.add(buffId);
+            const buffDur = reaction.grant_buff.duration || 2;
+            const bMeta = getBuffMeta(buffId);
+            if (reaction.grant_buff.scope === "all_allies") {
+              for (const a of this.allies || []) {
+                if (a.hp > 0) {
+                  this._applyBuffToUnit(a, buffId, buffDur, { skipNextTick: a.id === actor.id });
+                }
+              }
+              appendBattleLog(
+                this.state,
+                `↳ ${bMeta ? bMeta.icon : "✨"}【加護発動】${reaction.name} により味方全員へ【${
+                  bMeta ? bMeta.name : buffId
+                }】（${buffDur}T）が付与された！`,
+                "reaction"
+              );
+            } else if (actor.hp > 0) {
+              this._applyBuffToUnit(actor, buffId, buffDur, { skipNextTick: true });
+            }
+          }
+        }
 
         if (target.hp > 0 && reaction.apply_stun_turns > 0) {
           this._applyStatusToUnit(target, "stun", reaction.apply_stun_turns);
@@ -3442,20 +3535,55 @@ export class BattleEngine {
       if (chosen) return chosen;
     }
 
-    // リアクション起爆できる敵がいれば最優先
-    const reactionTarget = aliveEnemies.find((e) => this._findReaction(e, skill) !== null);
-    if (reactionTarget) return reactionTarget;
-
-    // 状態異常付与スキルならまだその状態異常が付いていない敵を優先
-    if (skill.apply_status) {
-      const unStatused = aliveEnemies.find(
-        (e) => !(e.statuses || []).some((st) => st.id === skill.apply_status.id)
-      );
-      if (unStatused) return unStatused;
+    // リアクション起爆できる敵が複数いる場合は、予兆解除・支援バフ・弱点・低HPを優先
+    const reactionCandidates = aliveEnemies
+      .map((enemy) => ({ enemy, reaction: this._findReaction(enemy, skill) }))
+      .filter((entry) => entry.reaction !== null);
+    if (reactionCandidates.length > 0) {
+      reactionCandidates.sort((a, b) => {
+        const aBreak = a.enemy.charging && a.reaction.cancel_boss_charge ? 1 : 0;
+        const bBreak = b.enemy.charging && b.reaction.cancel_boss_charge ? 1 : 0;
+        if (bBreak !== aBreak) return bBreak - aBreak;
+        const aBuff =
+          a.reaction.grant_buff?.id && this._needsSupportBuff(null, a.reaction.grant_buff.id) ? 1 : 0;
+        const bBuff =
+          b.reaction.grant_buff?.id && this._needsSupportBuff(null, b.reaction.grant_buff.id) ? 1 : 0;
+        if (bBuff !== aBuff) return bBuff - aBuff;
+        const aWeak =
+          skill.element && skill.element !== "none" && (a.enemy.weaknesses || []).includes(skill.element)
+            ? 1
+            : 0;
+        const bWeak =
+          skill.element && skill.element !== "none" && (b.enemy.weaknesses || []).includes(skill.element)
+            ? 1
+            : 0;
+        if (bWeak !== aWeak) return bWeak - aWeak;
+        return a.enemy.hp - b.enemy.hp;
+      });
+      return reactionCandidates[0].enemy;
     }
 
-    // 残HPが最も少ない敵から集中撃破
-    return [...aliveEnemies].sort((a, b) => a.hp - b.hp)[0] || aliveEnemies[0];
+    // 弱点属性または未付与状態異常を持つ敵を優先し、同率なら残HP最小から撃破
+    const scored = aliveEnemies.map((enemy) => {
+      const isWeak =
+        skill.element && skill.element !== "none" && (enemy.weaknesses || []).includes(skill.element)
+          ? 2
+          : 0;
+      const isResist =
+        skill.element && skill.element !== "none" && (enemy.resistances || []).includes(skill.element)
+          ? -1
+          : 0;
+      const needsStatus =
+        skill.apply_status && !(enemy.statuses || []).some((st) => st.id === skill.apply_status.id)
+          ? 1
+          : 0;
+      return { enemy, score: isWeak + isResist + needsStatus };
+    });
+    scored.sort((a, b) => {
+      if (b.score !== a.score) return b.score - a.score;
+      return a.enemy.hp - b.enemy.hp;
+    });
+    return scored[0]?.enemy || aliveEnemies[0];
   }
 
   /**
@@ -4108,6 +4236,7 @@ export class BattleEngine {
     }
 
     const assistCounteredIds = new Set();
+    const grantedEnemyBuffIds = new Set();
     let lastHitAlly = null;
     for (const target of targets) {
       if (actor.hp <= 0) break;
@@ -4129,8 +4258,9 @@ export class BattleEngine {
       const coverMult = target.id === coveredAllyId ? 1 - coverMitigation : 1.0;
       const lowHpCut =
         target.hp <= target.maxHp * 0.35 ? target.stats?.lowHpDmgCutPct || 0 : 0;
+      const holyWardPct = this._getUnitBuffPct(target, "holy_ward");
       const dmgCutMult =
-        1 - Math.min(65, (target.stats?.dmgCutPct || 0) + lowHpCut) / 100;
+        1 - Math.min(72, (target.stats?.dmgCutPct || 0) + lowHpCut + holyWardPct) / 100;
       const hpBeforeHit = target.hp;
       const finalDmg = Math.max(1, Math.round(result.damage * defendMult * dmgCutMult * coverMult));
       const { absorbed: mainAbsorbed } = this._applyDamageWithShield(target, finalDmg);
@@ -4150,9 +4280,10 @@ export class BattleEngine {
       const critText = result.isCrit ? "【痛恨!】" : "";
       const defText = `${target.defending ? "[防御軽減]" : ""}${mainAbsorbed > 0 ? `(障壁-${mainAbsorbed})` : ""}`;
       if (rawReaction) {
-        if (rawReaction.consume_status && rawReaction.required_status) {
+        const consumeStatusId = rawReaction._matchedStatusId || rawReaction.required_status;
+        if (rawReaction.consume_status && consumeStatusId) {
           target.statuses = (target.statuses || []).filter(
-            (s) => s.id !== rawReaction.required_status
+            (s) => s.id !== consumeStatusId
           );
         }
         appendBattleLog(
@@ -4160,6 +4291,22 @@ export class BattleEngine {
           `⚠️【敵の連携：${rawReaction.name}】${actor.name} の【${skill.name}】！ ${affText}${critText}${defText}${target.name} に ${finalDmg} ダメージ！（残HP:${target.hp}/${target.maxHp}）`,
           "warning"
         );
+        if (rawReaction.grant_buff?.id && actor.hp > 0) {
+          const buffId = rawReaction.grant_buff.id;
+          if (!grantedEnemyBuffIds.has(buffId)) {
+            grantedEnemyBuffIds.add(buffId);
+            const enemyDur = rawReaction.grant_buff.enemyDuration || 2;
+            const bMeta = getBuffMeta(buffId);
+            this._applyBuffToUnit(actor, buffId, enemyDur, { skipNextTick: true });
+            appendBattleLog(
+              this.state,
+              `↳ ${bMeta ? bMeta.icon : "⚠️"} ${actor.name} は【${
+                bMeta ? bMeta.name : buffId
+              }】（${enemyDur}T・効果半減）を得た！`,
+              "warning"
+            );
+          }
+        }
         const resistMult = 1 - Math.min(85, target.stats?.statusResistPct || 0) / 100;
         if (target.hp > 0 && rawReaction.apply_stun_turns > 0 && Math.random() < resistMult) {
           this._applyStatusToUnit(target, "stun", 1);
@@ -4457,10 +4604,15 @@ export class BattleEngine {
       return allyHealSkills[0];
     };
 
-    // 複数敵の誰かに起爆できるスキルがあれば取得
-    const reactionSkill = attackSkills.find((s) =>
-      aliveEnemies.some((e) => this._findReaction(e, s) !== null)
-    );
+    const charModel = (this.state.party || []).find((c) => c.id === actor.id) || null;
+    const resolveEffective = (s) => this._resolveAllyAttackSkill(charModel, s);
+
+    // 複数敵の誰かに起爆できるスキル一覧（武器付与属性も含めて判定）
+    const reactionSkills = attackSkills.filter((s) => {
+      const eff = resolveEffective(s);
+      return aliveEnemies.some((e) => this._findReaction(e, eff) !== null);
+    });
+    const reactionSkill = reactionSkills.length > 0 ? reactionSkills[0] : null;
     const anyEnemyNeedsStatus = (skill) =>
       skill.apply_status &&
       aliveEnemies.some((e) => !(e.statuses || []).some((st) => st.id === skill.apply_status.id));
@@ -4472,21 +4624,33 @@ export class BattleEngine {
       if (actor.hp <= actor.maxHp * 0.3 && selfHealSkills.length > 0) {
         return selfHealSkills[0];
       }
-      // 1. 起爆可能なら最優先
-      if (reactionSkill) {
-        return reactionSkill;
+      // 1. 起爆可能スキルが複数ある場合は期待価値（予兆解除・バフ・火力）が最大の技を選択
+      if (reactionSkills.length > 0) {
+        return [...reactionSkills].sort(
+          (a, b) =>
+            this._evaluateAllySkillScore(actor, charModel, b, aliveEnemies, "combo") -
+            this._evaluateAllySkillScore(actor, charModel, a, aliveEnemies, "combo")
+        )[0];
       }
-      // 2. 敵にまだ付与していない状態異常の起点スキルがあれば優先
-      const setupSkill = attackSkills.find((s) => anyEnemyNeedsStatus(s));
-      if (setupSkill) {
-        return setupSkill;
+      // 2. 敵にまだ付与していない状態異常の起点スキルがあれば期待価値最大を選択
+      const setupSkills = attackSkills.filter((s) => anyEnemyNeedsStatus(s));
+      if (setupSkills.length > 0) {
+        return [...setupSkills].sort(
+          (a, b) =>
+            this._evaluateAllySkillScore(actor, charModel, b, aliveEnemies, "combo") -
+            this._evaluateAllySkillScore(actor, charModel, a, aliveEnemies, "combo")
+        )[0];
       }
-      // 3. 起点持ちでない場合、起爆用の烈断撃は感電待ちのためMP節約しつつ低コスト技または通常攻撃
+      // 3. 起点持ちでない場合、起爆用の烈断撃は感電待ちのためMP節約しつつ非起爆技から期待価値最大を選択
       const nonTriggerAttacks = attackSkills.filter(
         (s) => !(s.tags || []).some((t) => t.startsWith("trigger:"))
       );
       if (nonTriggerAttacks.length > 0) {
-        return nonTriggerAttacks[0];
+        return [...nonTriggerAttacks].sort(
+          (a, b) =>
+            this._evaluateAllySkillScore(actor, charModel, b, aliveEnemies, "combo") -
+            this._evaluateAllySkillScore(actor, charModel, a, aliveEnemies, "combo")
+        )[0];
       }
       return basicAttack;
     }
@@ -4565,23 +4729,196 @@ export class BattleEngine {
       return bestSkill;
     }
 
-    // 全力攻撃（aggressive）
+    // 全力攻撃（aggressive）：敵数・弱点/耐性・確定会心・貫通・リアクション・支援バフ未付与を加味した期待価値最大を選択
     if (lowestAllyRatio <= 0.35 && allyHealSkills.length > 0) {
       return pickAllyHeal();
     }
     if (actor.hp <= actor.maxHp * 0.25 && selfHealSkills.length > 0) {
       return selfHealSkills[0];
     }
-    if (reactionSkill) {
-      return reactionSkill;
+    const aggrPool = attackSkills.length > 0 ? attackSkills : [basicAttack];
+    const sortedAggr = [...aggrPool].sort(
+      (a, b) =>
+        this._evaluateAllySkillScore(actor, charModel, b, aliveEnemies, "aggressive") -
+        this._evaluateAllySkillScore(actor, charModel, a, aliveEnemies, "aggressive")
+    );
+    return sortedAggr[0] || basicAttack;
+  }
+
+  /**
+   * 味方パーティに指定の一時バフが必要（未付与または残1T）かどうかを判定する
+   * @param {object|null} actor
+   * @param {string} buffId
+   * @returns {boolean}
+   */
+  _needsSupportBuff(actor, buffId) {
+    if (!buffId) return false;
+    const aliveAllies = (this.allies || []).filter((a) => a.hp > 0);
+    if (aliveAllies.length === 0) return false;
+    const hasFresh = (u) => (u?.buffs || []).some((b) => b.id === buffId && b.duration >= 2);
+    if (actor && !hasFresh(actor)) return true;
+    const needCount = aliveAllies.filter((a) => !hasFresh(a)).length;
+    return needCount >= Math.ceil(aliveAllies.length / 2);
+  }
+
+  /**
+   * 単体対象に対するスキルの期待ダメージ＋戦術価値スコアを算出する（乱数なし）
+   * @param {object} actor
+   * @param {object} target
+   * @param {object} effectiveSkill
+   * @param {string} strategy
+   * @returns {number}
+   */
+  _estimateSingleTargetDamageScore(actor, target, effectiveSkill, strategy = "aggressive") {
+    if (!actor || !target || !effectiveSkill) return 0;
+    const isMagic = effectiveSkill.stat_type === "MATK";
+    let attackStat = isMagic ? actor.stats.MATK : actor.stats.ATK;
+    if (effectiveSkill.hybrid_matk_rate) {
+      attackStat += (actor.stats.MATK || 0) * effectiveSkill.hybrid_matk_rate;
     }
-    if (attackSkills.length > 0) {
-      const sorted = [...attackSkills].sort(
-        (a, b) => (b.power_rate || 1) * (b.hits || 1) - (a.power_rate || 1) * (a.hits || 1)
+    const defToAtkRate =
+      (effectiveSkill.def_to_atk_rate || 0) +
+      (actor.stats?.uniqueEffects?.defToAtkPct || 0) / 100;
+    if (defToAtkRate > 0) {
+      attackStat += (actor.stats?.DEF || 0) * defToAtkRate;
+    }
+    const darkSurgePct = this._getUnitBuffPct(actor, "dark_surge");
+    if (darkSurgePct > 0) attackStat *= 1 + darkSurgePct / 100;
+
+    const reaction = this._findReaction(target, effectiveSkill);
+    const critChance = Math.min(
+      1,
+      Math.max(
+        0,
+        ((actor.stats.critRate || 5) + (effectiveSkill.crit_bonus_pct || 0)) / 100
+      )
+    );
+    const expectedCritMult =
+      reaction?.guaranteed_crit || effectiveSkill.guaranteed_crit
+        ? actor.stats.critMult || 1.5
+        : 1 + critChance * ((actor.stats.critMult || 1.5) - 1);
+
+    let rawDef = isMagic ? target.stats.MDEF : target.stats.DEF;
+    const earthFortifyPct = this._getUnitBuffPct(target, "earth_fortify");
+    if (earthFortifyPct > 0) rawDef *= 1 + earthFortifyPct / 100;
+    const armorBreakMult = (target.statuses || []).some((s) => s.id === "armor_break") ? 0.7 : 1.0;
+    const defIgnoreRate = Math.min(
+      0.9,
+      (effectiveSkill.def_ignore_rate || 0) +
+        (reaction?.def_ignore_rate || 0) +
+        Math.min(actor.stats?.caps?.defPenPct || 60, actor.stats?.defPenPct || 0) / 100 +
+        (effectiveSkill._isNonElementalMastery
+          ? NON_ELEMENTAL_WEAPON_CONFIG.pureDefIgnorePct / 100
+          : 0)
+    );
+    const effectiveDef = rawDef * armorBreakMult * (1 - defIgnoreRate);
+    const atkDefRatio = effectiveDef > 0 ? attackStat / effectiveDef : 2.0;
+    const armorWallMult = atkDefRatio < 1.0 ? Math.max(0.55, 0.55 + 0.45 * atkDefRatio) : 1.0;
+    const rowMult = !isMagic && actor.row === "front" ? 1.05 : 1.0;
+    const { powerMult: growthMult } = this._getSkillGrowthMults(actor, effectiveSkill);
+    const hits = Math.max(1, Number(effectiveSkill.hits) || 1);
+
+    let elementMult = 1.0;
+    if (effectiveSkill.element && effectiveSkill.element !== "none") {
+      if ((target.weaknesses || []).includes(effectiveSkill.element)) elementMult = 1.3;
+      else if ((target.resistances || []).includes(effectiveSkill.element)) elementMult = 0.7;
+      elementMult *= 1 + (actor.stats.elementDmgPct?.[effectiveSkill.element] || 0) / 100;
+    }
+
+    const aura = getPartyAuraBonuses(this.state);
+    const reactionMult = reaction
+      ? (reaction.damage_multiplier || 1.0) *
+        (1 + ((actor.stats?.reactionDmgPct || 0) + (aura?.partyReactionDmgPct || 0)) / 100)
+      : 1.0;
+    const defStatusCount = (target.statuses || []).length;
+    const perStatusPct =
+      (effectiveSkill.status_count_bonus_pct || 0) +
+      (actor.stats?.uniqueEffects?.perStatusDmgPct || 0);
+    const statusCountMult =
+      defStatusCount > 0 && perStatusPct > 0 ? 1 + defStatusCount * (perStatusPct / 100) : 1.0;
+    const missingHpRatio = actor.maxHp > 0 ? Math.max(0, 1 - actor.hp / actor.maxHp) : 0;
+    const lowHpPct =
+      (effectiveSkill.low_hp_bonus_pct || 0) +
+      (actor.stats?.uniqueEffects?.lowHpAtkBonusPct || 0);
+    const lowHpMult = lowHpPct > 0 ? 1 + missingHpRatio * (lowHpPct / 100) : 1.0;
+    const bossMult =
+      target.isBoss && (actor.stats?.bossDmgPct || 0) > 0
+        ? 1 + actor.stats.bossDmgPct / 100
+        : 1.0;
+    const enemyWardPct = this._getUnitBuffPct(target, "holy_ward");
+    const enemyWardMult = enemyWardPct > 0 ? 1 - enemyWardPct / 100 : 1.0;
+
+    let score =
+      attackStat *
+      (effectiveSkill.power_rate || 1.0) *
+      hits *
+      growthMult *
+      rowMult *
+      armorWallMult *
+      (80 / (80 + effectiveDef)) *
+      elementMult *
+      (effectiveSkill._isResonance ? 1.1 : 1.0) *
+      (effectiveSkill._isNonElementalMastery
+        ? 1 + NON_ELEMENTAL_WEAPON_CONFIG.pureDamageBonusPct / 100
+        : 1.0) *
+      reactionMult *
+      statusCountMult *
+      lowHpMult *
+      bossMult *
+      expectedCritMult *
+      enemyWardMult;
+
+    if (reaction) {
+      if (reaction.splash_ratio > 0) {
+        const otherCount = (this.enemies || []).filter((e) => e.hp > 0 && e.id !== target.id).length;
+        if (otherCount > 0) {
+          score *= 1 + reaction.splash_ratio * Math.min(3, otherCount) * 0.45;
+        }
+      }
+      if (reaction.extra_hits_per_debuff > 0) {
+        const extraHits = Math.min(
+          reaction.max_extra_hits || 3,
+          defStatusCount * reaction.extra_hits_per_debuff
+        );
+        if (extraHits > 0) {
+          score *= 1 + (extraHits * (reaction.extra_hit_power_rate || 0.3)) / hits;
+        }
+      }
+      if (target.charging && reaction.cancel_boss_charge) {
+        score *= 2.2;
+      }
+      if (reaction.grant_buff?.id && this._needsSupportBuff(actor, reaction.grant_buff.id)) {
+        score *= strategy === "combo" ? 2.0 : 1.65;
+      }
+    }
+
+    return score;
+  }
+
+  /**
+   * 味方スキルの全体／単体期待価値スコアを返す
+   * @param {object} actor
+   * @param {object|null} charModel
+   * @param {object} skill
+   * @param {Array<object>} aliveEnemies
+   * @param {string} strategy
+   * @returns {number}
+   */
+  _evaluateAllySkillScore(actor, charModel, skill, aliveEnemies, strategy = "aggressive") {
+    if (!skill || !Array.isArray(aliveEnemies) || aliveEnemies.length === 0) return 0;
+    const effectiveSkill = this._resolveAllyAttackSkill(charModel, skill);
+    if (effectiveSkill.target === "all") {
+      return aliveEnemies.reduce(
+        (sum, e) => sum + this._estimateSingleTargetDamageScore(actor, e, effectiveSkill, strategy),
+        0
       );
-      return sorted[0];
     }
-    return basicAttack;
+    let best = 0;
+    for (const e of aliveEnemies) {
+      const sc = this._estimateSingleTargetDamageScore(actor, e, effectiveSkill, strategy);
+      if (sc > best) best = sc;
+    }
+    return best;
   }
 
   /**
@@ -4604,6 +4941,10 @@ export class BattleEngine {
     if (defToAtkRate > 0) {
       attackStat += (attacker.stats?.DEF || 0) * defToAtkRate;
     }
+    const darkSurgePct = this._getUnitBuffPct(attacker, "dark_surge");
+    if (darkSurgePct > 0) {
+      attackStat *= 1 + darkSurgePct / 100;
+    }
 
     const lockOnStacks =
       this._hasRaceGimmick(attacker, "automata_lockon") &&
@@ -4616,7 +4957,11 @@ export class BattleEngine {
       Boolean(reaction?.guaranteed_crit || skill.guaranteed_crit) || Math.random() < critChance;
     const critMult = isCrit ? attacker.stats.critMult || 1.5 : 1.0;
 
-    const rawDef = isMagic ? defender.stats.MDEF : defender.stats.DEF;
+    let rawDef = isMagic ? defender.stats.MDEF : defender.stats.DEF;
+    const earthFortifyPct = this._getUnitBuffPct(defender, "earth_fortify");
+    if (earthFortifyPct > 0) {
+      rawDef *= 1 + earthFortifyPct / 100;
+    }
     const armorBreakMult = (defender.statuses || []).some((s) => s.id === "armor_break")
       ? 0.7
       : 1.0;
@@ -4728,6 +5073,9 @@ export class BattleEngine {
       }
     }
     const rand = 0.95 + Math.random() * 0.1;
+    const enemyWardPct =
+      defender.side === "enemy" ? this._getUnitBuffPct(defender, "holy_ward") : 0;
+    const enemyWardMult = enemyWardPct > 0 ? 1 - enemyWardPct / 100 : 1.0;
 
     const finalDamage = Math.max(
       1,
@@ -4746,6 +5094,7 @@ export class BattleEngine {
           crestResonanceMult *
           masteryScaleMult *
           critMult *
+          enemyWardMult *
           rand
       )
     );
