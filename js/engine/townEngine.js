@@ -124,15 +124,15 @@ export function getPartySmithingBonuses(state) {
   if (!state?.party) {
     return {
       rank: 0,
-      discountPct: Math.min(40, townDiscount + caravanDiscount),
-      breakCutPct: caravanBreakCut
+      discountPct: Math.min(45, townDiscount + caravanDiscount),
+      breakCutPct: Math.min(32, caravanBreakCut)
     };
   }
   const rank = getMasteryRank(state, null, "smithing_alchemy");
   const masteryDiscount = getPartyMasteryPassiveTotal(state, "smith_discount_pct", 35);
-  const discountPct = Math.min(40, masteryDiscount + townDiscount + caravanDiscount);
+  const discountPct = Math.min(45, masteryDiscount + townDiscount + caravanDiscount);
   const breakCutPct = Math.min(
-    28,
+    32,
     getPartyMasteryPassiveTotal(state, "overtune_break_cut_pct", 20) + caravanBreakCut
   );
   if (rank <= 0 && discountPct <= 0 && breakCutPct <= 0) {
@@ -1436,11 +1436,6 @@ export function donateMaterialToTown(state, regionId, materialId, quantity = 1) 
   if (matDef.is_protect_item) {
     return { ok: false, message: "希少保護アイテムは寄付できません。" };
   }
-  const maxRank = TOWN_RANK_CONFIG.maxRank || 10;
-  const curRank = state.regionContrib?.[regionId]?.rank || 1;
-  if (curRank >= maxRank) {
-    return { ok: false, message: `この街はすでに最大ランク（Lv.${maxRank}）に到達しています。` };
-  }
   const owned = state.inventory?.materials?.[materialId] || 0;
   if (owned <= 0) {
     return { ok: false, message: `${matDef.name} を所持していません。` };
@@ -1448,13 +1443,24 @@ export function donateMaterialToTown(state, regionId, materialId, quantity = 1) 
   const qty = Math.min(owned, Math.max(1, Math.floor(quantity)));
   const unitContrib = getMaterialDonateContrib(matDef, regionId);
   state.inventory.materials[materialId] -= qty;
-  const gained = addRegionContrib(state, regionId, unitContrib * qty, { applyRelic: false });
+  const summary = {};
+  const gained = addRegionContrib(state, regionId, unitContrib * qty, {
+    applyRelic: false,
+    allowOverflow: true,
+    summaryOut: summary
+  });
   const region = getRegionById(regionId);
   const townName = region ? region.town_name : regionId;
-  const msg = `🏛【素材寄付】${townName}へ ${matDef.name}×${qty} を寄付した！（地域貢献度 +${gained}）`;
+  const milestoneSuffix =
+    summary.milestonesGained > 0
+      ? `（超過マイルストーン×${summary.milestonesGained}達成：💠欠片×${summary.shardsGained}${
+          summary.protectStonesGained > 0 ? `・🛡保護石×${summary.protectStonesGained}` : ""
+        }）`
+      : "";
+  const msg = `🏛【素材寄付】${townName}へ ${matDef.name}×${qty} を寄付した！（地域貢献度 +${gained.toLocaleString()}）${milestoneSuffix}`;
   appendBattleLog(state, msg, "system");
   saveState(state);
-  return { ok: true, message: msg, gainedContrib: gained };
+  return { ok: true, message: msg, gainedContrib: gained, summary };
 }
 
 /**

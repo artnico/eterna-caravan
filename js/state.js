@@ -46,6 +46,7 @@ import { RELICS } from "../data/relics.js";
 import {
   CARAVAN_RANKS,
   CARAVAN_FACILITIES,
+  CARAVAN_FACILITY_MAX_LEVEL,
   getCaravanRankDef,
   getCaravanFacilityById
 } from "../data/caravan.js";
@@ -355,7 +356,10 @@ function migrateState(state) {
       const facilities = {};
       if (raw.facilities && typeof raw.facilities === "object") {
         for (const fac of CARAVAN_FACILITIES) {
-          const lv = Math.max(0, Math.min(10, Math.floor(Number(raw.facilities[fac.id]) || 0)));
+          const lv = Math.max(
+            0,
+            Math.min(CARAVAN_FACILITY_MAX_LEVEL, Math.floor(Number(raw.facilities[fac.id]) || 0))
+          );
           if (lv > 0) facilities[fac.id] = lv;
         }
       }
@@ -853,7 +857,10 @@ export function getCaravanBonuses(state) {
   const activeSet = new Set(Array.isArray(caravan.activeSlots) ? caravan.activeSlots : []);
 
   for (const fac of CARAVAN_FACILITIES) {
-    const lv = Math.max(0, Math.min(10, Math.floor(Number(facilities[fac.id]) || 0)));
+    const lv = Math.max(
+      0,
+      Math.min(CARAVAN_FACILITY_MAX_LEVEL, Math.floor(Number(facilities[fac.id]) || 0))
+    );
     if (lv <= 0) continue;
     for (const [k, v] of Object.entries(fac.passivePerLv || {})) {
       if (totals[k] !== undefined) totals[k] += v * lv;
@@ -874,7 +881,7 @@ export function getCaravanBonuses(state) {
     if (k === "tickReductionMs" || k === "dungeonPotionBonus") {
       totals[k] = Math.floor(totals[k]);
     } else {
-      totals[k] = Math.round(totals[k] * 10) / 10;
+      totals[k] = Math.round(totals[k] * 100) / 100;
     }
   }
   return totals;

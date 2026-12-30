@@ -46,6 +46,7 @@ import {
 import {
   TOWN_RANK_CONFIG,
   TOWN_INVEST_GOLD_TIERS,
+  TOWN_DONATE_OVERFLOW_CONFIG,
   ENHANCE_CONFIG,
   SHARD_IMPRINT_CONFIG,
   CREST_FUSION_RECIPES,
@@ -78,6 +79,8 @@ import {
 import {
   CARAVAN_RANKS,
   CARAVAN_FACILITIES,
+  CARAVAN_FACILITY_NORMAL_MAX_LEVEL,
+  CARAVAN_FACILITY_MAX_LEVEL,
   CARAVAN_ROUTE_REGION,
   CARAVAN_SPECIAL_SPOTS,
   getCaravanRankDef,
@@ -388,34 +391,82 @@ function renderGuildSubTab(state, region) {
     donateEntries.length > 0
       ? donateEntries
           .map(({ matId, qty, mat, isLocal, unitContrib }) => {
-            const showFive = !mat.is_dungeon_exclusive && qty >= 5;
+            const isDungeonExclusive = Boolean(mat.is_dungeon_exclusive);
+            const btnParts = [
+              `<button type="button" class="btn btn-mini btn-donate-mat" data-mat-id="${matId}" data-qty="1">1個</button>`
+            ];
+            if (!isDungeonExclusive) {
+              if (qty >= 5) {
+                btnParts.push(
+                  `<button type="button" class="btn btn-mini btn-donate-mat" data-mat-id="${matId}" data-qty="5">5個</button>`
+                );
+              }
+              if (qty >= 10) {
+                btnParts.push(
+                  `<button type="button" class="btn btn-mini btn-donate-mat" data-mat-id="${matId}" data-qty="10">10個</button>`
+                );
+              }
+              if (qty >= 50) {
+                btnParts.push(
+                  `<button type="button" class="btn btn-mini btn-donate-mat" data-mat-id="${matId}" data-qty="50">50個</button>`
+                );
+              }
+              if (qty >= 2) {
+                btnParts.push(
+                  `<button type="button" class="btn btn-mini btn-primary btn-donate-mat" data-mat-id="${matId}" data-qty="${qty}">全(${qty})</button>`
+                );
+              }
+            }
             return `
               <div class="donate-mat-row">
                 <div class="market-info">
                   <div class="market-title-line">
                     <strong>${mat.name}</strong>
-                    <span class="badge badge-subtle">×${qty}</span>
+                    <span class="badge badge-subtle">×${qty.toLocaleString()}</span>
                     ${isLocal ? `<span class="badge badge-master">地元×1.5</span>` : ""}
-                    ${mat.is_dungeon_exclusive ? `<span class="badge badge-unique">秘宝素材</span>` : ""}
+                    ${isDungeonExclusive ? `<span class="badge badge-unique">秘宝素材</span>` : ""}
                   </div>
-                  <div class="hint-text" style="margin:2px 0 0;">1個あたり貢献度 <strong>+${unitContrib}</strong></div>
+                  <div class="hint-text" style="margin:2px 0 0;">1個あたり貢献度 <strong>+${unitContrib}</strong>${
+                    isDungeonExclusive ? "（誤操作防止のため1個寄付のみ）" : ""
+                  }</div>
                 </div>
-                <div class="btn-group">
-                  <button type="button" class="btn btn-mini btn-donate-mat" data-mat-id="${matId}" data-qty="1">1個</button>
-                  ${
-                    showFive
-                      ? `<button type="button" class="btn btn-mini btn-primary btn-donate-mat" data-mat-id="${matId}" data-qty="5">5個</button>`
-                      : ""
-                  }
-                </div>
+                <div class="btn-group">${btnParts.join("")}</div>
               </div>
             `;
           })
           .join("")
       : `<p class="hint-text">寄付できる素材を所持していません（星護の保護石は対象外）。</p>`;
 
+  const regionContribState = state.regionContrib?.[region.id] || {};
+  const overflowStep = TOWN_DONATE_OVERFLOW_CONFIG.stepContrib || 1000;
+  const overflowShards = TOWN_DONATE_OVERFLOW_CONFIG.shardsPerMilestone || 3;
+  const protectEvery = TOWN_DONATE_OVERFLOW_CONFIG.protectStoneEvery || 3;
+  const overflowExp = Math.max(0, Math.floor(Number(regionContribState.overflowExp) || 0));
+  const overflowMilestones = Math.max(
+    0,
+    Math.floor(Number(regionContribState.overflowMilestones) || 0)
+  );
+  const overflowPct = Math.min(100, Math.floor((overflowExp / overflowStep) * 100));
+  const nextProtectIn = protectEvery - (overflowMilestones % protectEvery);
+
   const investSectionHtml = isTownMax
-    ? `<p class="hint-text" style="margin:4px 0 0;">🎉 この街はすでに最大ランク（Lv.${maxTownRank}）に到達済みです！</p>`
+    ? `
+      <div class="town-overflow-panel">
+        <div class="hint-text" style="margin:0 0 4px;">🎉 最大ランク（Lv.${maxTownRank}）到達済み（ゴールド投資は終了）。引き続き<strong>素材寄付</strong>で超過マイルストーン報酬を獲得できます。</div>
+        <div class="bar-wrap bar-compact" style="margin-top:4px;">
+          <div class="bar-label">
+            <span>超過寄付マイルストーン（累計 ${overflowMilestones} 回）</span>
+            <span>${overflowExp.toLocaleString()} / ${overflowStep.toLocaleString()} pt</span>
+          </div>
+          <div class="bar-track bar-track-sm"><div class="bar-fill bar-jexp" style="width:${overflowPct}%"></div></div>
+        </div>
+        <div class="hint-text" style="margin:4px 0 0;">
+          報酬：${overflowStep.toLocaleString()} ptごとに 💠ランダム銘の欠片×${overflowShards}（${protectEvery}回ごとに 🛡星護の保護石×1 追加 ／ 次回保護石まであと <strong>${nextProtectIn}回</strong>）
+        </div>
+      </div>
+      <h3 class="sub-heading" style="margin-top:8px;">素材寄付（無限マイルストーン・地元産×1.5・保護石除く）</h3>
+      <div class="donate-mat-list">${donateRowsHtml}</div>
+    `
     : `
       <div class="invest-gold-grid">${investGoldBtnsHtml}</div>
       <h3 class="sub-heading" style="margin-top:10px;">素材寄付（地元産は×1.5・保護石除く）</h3>
@@ -1828,7 +1879,7 @@ function renderCaravanSubTab(state) {
     )
     .join("");
 
-  let nextRankHtml = `<div class="hint-text" style="margin-top:8px;">✨ 最高ランク『${rankDef.name}』に到達済みです！全設備のLv.10制覇を目指しましょう。</div>`;
+  let nextRankHtml = `<div class="hint-text" style="margin-top:8px;">✨ 最高ランク『${rankDef.name}』に到達済みです！全設備の限界突破（最大Lv.${CARAVAN_FACILITY_MAX_LEVEL}）制覇を目指しましょう。</div>`;
   if (!status.isMaxRank && status.nextRankDef) {
     const condHtml = status.conditions
       .map((c) => {
@@ -1858,12 +1909,13 @@ function renderCaravanSubTab(state) {
   const facilityCardsHtml = CARAVAN_FACILITIES.map((fac) => {
     const lv = getCaravanFacilityLevel(state, fac.id);
     const isActive = activeSlots.includes(fac.id);
-    const isMaxTotal = lv >= 10;
+    const isMaxTotal = lv >= CARAVAN_FACILITY_MAX_LEVEL;
+    const isLimitBroken = lv > CARAVAN_FACILITY_NORMAL_MAX_LEVEL;
     const isRankCapped = !isMaxTotal && lv >= rankDef.maxFacilityLevel;
 
     let costRowHtml = "";
     if (isMaxTotal) {
-      costRowHtml = `<div class="caravan-cost-row"><span class="badge badge-master">MAX Lv.10</span></div>`;
+      costRowHtml = `<div class="caravan-cost-row"><span class="badge badge-master">MAX Lv.${CARAVAN_FACILITY_MAX_LEVEL}</span></div>`;
     } else if (isRankCapped) {
       costRowHtml = `<div class="caravan-cost-row"><span class="hint-text">馬車ランク上限（Lv.${rankDef.maxFacilityLevel}）に到達。馬車を進化させると更に強化できます。</span></div>`;
     } else {
@@ -1879,10 +1931,16 @@ function renderCaravanSubTab(state) {
           ok,
           html: `<span class="caravan-cost-chip ${ok ? "met" : "lack"}">${
             mDef ? mDef.name : m.id
-          } ${have}/${m.count}</span>`
+          } ${have.toLocaleString()}/${m.count.toLocaleString()}</span>`
         };
       });
       const canBuy = goldOk && matChips.every((c) => c.ok);
+      const btnLabel =
+        lv === 0
+          ? "建設 Lv.1"
+          : nextLv > CARAVAN_FACILITY_NORMAL_MAX_LEVEL
+            ? `✨限界突破 Lv.${nextLv}`
+            : `強化 Lv.${nextLv}`;
       costRowHtml = `
         <div class="caravan-cost-row">
           <div class="caravan-cost-chips">
@@ -1891,7 +1949,7 @@ function renderCaravanSubTab(state) {
           </div>
           <button type="button" class="btn btn-small btn-primary btn-upgrade-facility" data-facility-id="${fac.id}" ${
             canBuy ? "" : "disabled"
-          }>${lv === 0 ? "建設 Lv.1" : `強化 Lv.${nextLv}`}</button>
+          }>${btnLabel}</button>
         </div>
       `;
     }
@@ -1905,12 +1963,18 @@ function renderCaravanSubTab(state) {
           }</button>`
         : `<span class="badge badge-subtle">未建設</span>`;
 
+    const lvBadgeClass = isLimitBroken
+      ? "badge-master"
+      : lv > 0
+        ? "badge-job-lv"
+        : "badge-subtle";
+
     return `
       <div class="caravan-facility-card ${isActive ? "active" : ""}">
         <div class="caravan-facility-top">
           <div>
             <strong>${fac.icon} ${fac.name}</strong>
-            <span class="badge ${lv > 0 ? "badge-job-lv" : "badge-subtle"}">Lv.${lv} / ${rankDef.maxFacilityLevel}</span>
+            <span class="badge ${lvBadgeClass}">Lv.${lv} / ${rankDef.maxFacilityLevel}</span>
           </div>
           ${slotBtnHtml}
         </div>

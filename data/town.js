@@ -60,6 +60,15 @@ export const TOWN_DONATE_MATERIAL_CONFIG = {
 };
 
 /**
+ * 街ランク最大（Lv.10）到達後の無限素材寄付マイルストーン設定
+ */
+export const TOWN_DONATE_OVERFLOW_CONFIG = {
+  stepContrib: 1000,
+  shardsPerMilestone: 3,
+  protectStoneEvery: 3
+};
+
+/**
  * 装備強化（+1〜+10 安全強化 / +11〜 上限なしオーバーチューン）のルール設定
  */
 export const ENHANCE_CONFIG = {

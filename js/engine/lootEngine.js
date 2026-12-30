@@ -480,11 +480,16 @@ export function processBattleLoot(state, defeatedEnemies, spot, partyBonus) {
   let droppedCount = 0;
 
   for (const enemy of defeatedEnemies) {
-    // 1. 素材ドロップ判定（過剰蓄積を抑えるため基礎率×0.65＋レア素材率×0.35・上限65%）
+    // 1. 素材ドロップ判定（通常敵は過剰蓄積を抑えるため基礎率×0.42＋レア素材率×0.25・上限38%、ボス・レア敵・迷宮限定素材は高確率維持）
     for (const matDrop of enemy.material_drops || []) {
-      const chance = Math.min(0.65, matDrop.chance * 0.65 * dropRateMult + rareMatBonus * 0.35);
+      const matDef = getMaterialById(matDrop.material_id);
+      const isGuaranteedOrRareSource = Boolean(
+        enemy.isBoss || enemy.isRare || enemy.is_rare || matDef?.is_dungeon_exclusive
+      );
+      const chance = isGuaranteedOrRareSource
+        ? Math.min(1.0, matDrop.chance * dropRateMult + rareMatBonus * 0.35)
+        : Math.min(0.38, matDrop.chance * 0.42 * dropRateMult + rareMatBonus * 0.25);
       if (Math.random() < chance) {
-        const matDef = getMaterialById(matDrop.material_id);
         state.inventory.materials[matDrop.material_id] =
           (state.inventory.materials[matDrop.material_id] || 0) + 1;
         recordMaterialDiscovered(state, matDrop.material_id);

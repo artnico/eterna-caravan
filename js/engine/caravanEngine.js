@@ -5,6 +5,8 @@
 import {
   CARAVAN_RANKS,
   CARAVAN_FACILITIES,
+  CARAVAN_FACILITY_NORMAL_MAX_LEVEL,
+  CARAVAN_FACILITY_MAX_LEVEL,
   getCaravanRankDef,
   getCaravanFacilityById,
   getFacilityUpgradeCost
@@ -228,8 +230,11 @@ export function upgradeCaravanFacility(state, facilityId) {
   const rankDef = getCaravanRankDef(caravan.rank);
   const curLv = getCaravanFacilityLevel(state, facilityId);
 
-  if (curLv >= 10) {
-    return { ok: false, message: `【${def.name}】は最大レベル（Lv.10）です。` };
+  if (curLv >= CARAVAN_FACILITY_MAX_LEVEL) {
+    return {
+      ok: false,
+      message: `【${def.name}】は最大レベル（Lv.${CARAVAN_FACILITY_MAX_LEVEL}）です。`
+    };
   }
   if (curLv >= rankDef.maxFacilityLevel) {
     return {
@@ -249,7 +254,7 @@ export function upgradeCaravanFacility(state, facilityId) {
       const mDef = getMaterialById(mat.id);
       return {
         ok: false,
-        message: `素材【${mDef ? mDef.name : mat.id}】が不足しています（必要 ${mat.count}）。`
+        message: `素材【${mDef ? mDef.name : mat.id}】が不足しています（必要 ${mat.count.toLocaleString()}）。`
       };
     }
   }
@@ -273,10 +278,15 @@ export function upgradeCaravanFacility(state, facilityId) {
     onlyShared: true
   });
 
-  const msg = `${def.icon}【${def.name}】を Lv.${nextLv} に強化しました！${
-    autoEquipped ? "（空き稼働スロットへ自動セット）" : ""
-  }`;
-  appendBattleLog(state, msg, "system");
+  const isLimitBreak = nextLv > CARAVAN_FACILITY_NORMAL_MAX_LEVEL;
+  const msg = isLimitBreak
+    ? `✨限界突破！ ${def.icon}【${def.name}】を Lv.${nextLv} に強化しました！${
+        autoEquipped ? "（空き稼働スロットへ自動セット）" : ""
+      }`
+    : `${def.icon}【${def.name}】を Lv.${nextLv} に強化しました！${
+        autoEquipped ? "（空き稼働スロットへ自動セット）" : ""
+      }`;
+  appendBattleLog(state, msg, isLimitBreak ? "special" : "system");
   saveState(state);
   return { ok: true, message: msg };
 }

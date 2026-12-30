@@ -2,6 +2,10 @@
  * キャラバン拠点強化（旅団ランク4段階・全7設備・特別航路6スポット）マスターデータ
  */
 
+export const CARAVAN_FACILITY_NORMAL_MAX_LEVEL = 10;
+export const CARAVAN_FACILITY_MAX_LEVEL = 25;
+export const CARAVAN_FACILITY_LIMIT_BREAK_MILESTONES = [11, 15, 20, 25];
+
 export const CARAVAN_RANKS = [
   {
     rank: 1,
@@ -26,11 +30,11 @@ export const CARAVAN_RANKS = [
       requiredRegionId: "beluga",
       requiredRegionLabel: "ベルーガ到達",
       townRankCount: { minRank: 3, count: 2 },
-      gold: 3500,
+      gold: 6000,
       materials: [
-        { id: "mat_ancient_shard", count: 4 },
-        { id: "mat_beluga_pearl", count: 4 },
-        { id: "mat_beluga_scale", count: 8 }
+        { id: "mat_ancient_shard", count: 8 },
+        { id: "mat_beluga_pearl", count: 8 },
+        { id: "mat_beluga_scale", count: 16 }
       ]
     }
   },
@@ -47,12 +51,12 @@ export const CARAVAN_RANKS = [
       requiredRegionId: "zahar",
       requiredRegionLabel: "ザハール到達",
       townRankCount: { minRank: 5, count: 4 },
-      gold: 18000,
+      gold: 32000,
       materials: [
-        { id: "mat_precision_gear", count: 8 },
-        { id: "mat_desert_spice", count: 8 },
-        { id: "mat_steam_core", count: 14 },
-        { id: "mat_sun_amber", count: 12 }
+        { id: "mat_precision_gear", count: 16 },
+        { id: "mat_desert_spice", count: 16 },
+        { id: "mat_steam_core", count: 28 },
+        { id: "mat_sun_amber", count: 24 }
       ]
     }
   },
@@ -61,20 +65,20 @@ export const CARAVAN_RANKS = [
     name: "星環の飛空艇",
     icon: "🛸",
     activeSlots: 4,
-    maxFacilityLevel: 10,
+    maxFacilityLevel: CARAVAN_FACILITY_MAX_LEVEL,
     description: "エテルナの星辰魔導を宿した伝説の飛空艇。雲海と天空神殿への航路が開かれる。",
     unlockSummary:
-      "稼働スロット 3→4枠 / 設備上限 Lv.10 / 特別航路③『星屑の雲海航路』『天蓋の浮遊神殿』解放",
+      "稼働スロット 3→4枠 / 設備上限 Lv.25（限界突破解放） / 特別航路③『星屑の雲海航路』『天蓋の浮遊神殿』解放",
     requirements: {
       requiredClearedSpotId: "aeterna_throne",
       requiredClearedSpotLabel: "エテルナ『星環の玉座』踏破",
       townRankCount: { minRank: 7, count: 3 },
-      gold: 80000,
+      gold: 150000,
       materials: [
-        { id: "mat_eternal_ice", count: 12 },
-        { id: "mat_astral_crystal", count: 14 },
-        { id: "mat_dragon_scale", count: 18 },
-        { id: "mat_dg_aeterna_ether", count: 3 }
+        { id: "mat_eternal_ice", count: 24 },
+        { id: "mat_astral_crystal", count: 28 },
+        { id: "mat_dragon_scale", count: 36 },
+        { id: "mat_dg_aeterna_ether", count: 5 }
       ]
     }
   }
@@ -87,10 +91,10 @@ export const CARAVAN_FACILITIES = [
     shortName: "キッチン",
     icon: "🍳",
     description: "温かい食事で経験値効率と連戦中の回復力を高める。",
-    passiveSummary: "EXP +0.5% / Lv",
-    activeSummary: "EXP +1.5% / 連戦回復 +1% / Lv",
-    passivePerLv: { expGainPct: 0.5 },
-    activePerLv: { expGainPct: 1.5, postBattleHealPct: 1.0 },
+    passiveSummary: "EXP +0.25% / Lv",
+    activeSummary: "EXP +0.75% / 連戦回復 +0.5% / Lv",
+    passivePerLv: { expGainPct: 0.25 },
+    activePerLv: { expGainPct: 0.75, postBattleHealPct: 0.5 },
     materialProfile: "food"
   },
   {
@@ -99,10 +103,10 @@ export const CARAVAN_FACILITIES = [
     shortName: "書庫",
     icon: "📚",
     description: "戦術書と古文書を集め、ジョブ・スキル・熟練度の成長を促す。",
-    passiveSummary: "ジョブEXP +0.5% / Lv",
-    activeSummary: "ジョブEXP・スキルEXP・熟練度EXP +1.5% / Lv",
-    passivePerLv: { jobExpPct: 0.5 },
-    activePerLv: { jobExpPct: 1.5, skillExpBonusPct: 1.5, masteryExpBonusPct: 1.5 },
+    passiveSummary: "ジョブEXP +0.25% / Lv",
+    activeSummary: "ジョブEXP・スキルEXP・熟練度EXP +0.75% / Lv",
+    passivePerLv: { jobExpPct: 0.25 },
+    activePerLv: { jobExpPct: 0.75, skillExpBonusPct: 0.75, masteryExpBonusPct: 0.75 },
     materialProfile: "lore"
   },
   {
@@ -111,10 +115,10 @@ export const CARAVAN_FACILITIES = [
     shortName: "鑑定室",
     icon: "💎",
     description: "獲物の価値を見極め、獲得ゴールドと装備トレハン効率を底上げする。",
-    passiveSummary: "獲得G +0.8% / Lv",
-    activeSummary: "ドロップ +1% / レア度 +2% / 獲得G +1.5% / Lv",
-    passivePerLv: { goldGainPct: 0.8 },
-    activePerLv: { dropRatePct: 1.0, rarityUpPct: 2.0, goldGainPct: 1.5 },
+    passiveSummary: "獲得G +0.4% / Lv",
+    activeSummary: "ドロップ +0.5% / レア度 +1% / 獲得G +0.75% / Lv",
+    passivePerLv: { goldGainPct: 0.4 },
+    activePerLv: { dropRatePct: 0.5, rarityUpPct: 1.0, goldGainPct: 0.75 },
     materialProfile: "treasure"
   },
   {
@@ -123,10 +127,10 @@ export const CARAVAN_FACILITIES = [
     shortName: "鍛冶炉",
     icon: "⚒️",
     description: "車載の魔導炉で工房費用を抑え、オーバーチューンや練成の質を高める。",
-    passiveSummary: "工房・練成費用 -0.5% / Lv",
-    activeSummary: "OT破損軽減 +0.5% / 練成OP2枠 +1% / レア素材 +1% / Lv",
-    passivePerLv: { smithDiscountPct: 0.5 },
-    activePerLv: { overtuneBreakCutPct: 0.5, crestDoubleOpPct: 1.0, rareMaterialPct: 1.0 },
+    passiveSummary: "工房・練成費用 -0.25% / Lv",
+    activeSummary: "OT破損軽減 +0.25% / 練成OP2枠 +0.5% / レア素材 +0.5% / Lv",
+    passivePerLv: { smithDiscountPct: 0.25 },
+    activePerLv: { overtuneBreakCutPct: 0.25, crestDoubleOpPct: 0.5, rareMaterialPct: 0.5 },
     materialProfile: "craft"
   },
   {
@@ -135,13 +139,14 @@ export const CARAVAN_FACILITIES = [
     shortName: "指令所",
     icon: "🧭",
     description: "隠し発見率や控えメンバーの遠征効率、迷宮準備を整える。",
-    passiveSummary: "隠し発見・連鎖継続 +0.4% / Lv",
-    activeSummary: "遠征短縮 -1.5% / 遠征報酬 +2% / Lv（Lv.5で迷宮薬+1、Lv.10で+2）",
-    passivePerLv: { hiddenSpotRatePct: 0.4, chainContinuePct: 0.4 },
-    activePerLv: { expeditionTimeCutPct: 1.5, expeditionRewardPct: 2.0 },
+    passiveSummary: "隠し発見・連鎖継続 +0.2% / Lv",
+    activeSummary: "遠征短縮 -0.75% / 遠征報酬 +1% / Lv（Lv.10で迷宮薬+1、Lv.20で+2、Lv.25で+3）",
+    passivePerLv: { hiddenSpotRatePct: 0.2, chainContinuePct: 0.2 },
+    activePerLv: { expeditionTimeCutPct: 0.75, expeditionRewardPct: 1.0 },
     dungeonPotionMilestones: [
-      { level: 5, bonus: 1 },
-      { level: 10, bonus: 2 }
+      { level: 10, bonus: 1 },
+      { level: 20, bonus: 2 },
+      { level: 25, bonus: 3 }
     ],
     materialProfile: "scout"
   },
@@ -151,10 +156,10 @@ export const CARAVAN_FACILITIES = [
     shortName: "歯車機関",
     icon: "⚡",
     description: "探索のテンポを短縮し、稼働時は戦闘開幕のCTも引き上げる。",
-    passiveSummary: "行動間隔 -10ms / Lv",
-    activeSummary: "行動間隔 -25ms / 開幕CT +1.5 / Lv",
-    passivePerLv: { tickReductionMs: 10 },
-    activePerLv: { tickReductionMs: 25, initCtPct: 1.5 },
+    passiveSummary: "行動間隔 -5ms / Lv",
+    activeSummary: "行動間隔 -12.5ms / 開幕CT +0.75 / Lv",
+    passivePerLv: { tickReductionMs: 5 },
+    activePerLv: { tickReductionMs: 12.5, initCtPct: 0.75 },
     materialProfile: "engine"
   },
   {
@@ -163,96 +168,221 @@ export const CARAVAN_FACILITIES = [
     shortName: "護衛陣",
     icon: "🛡️",
     description: "車体装甲と結界でパーティ全体の耐久力と立て直しを支える。",
-    passiveSummary: "異常耐性 +0.5% / Lv",
-    activeSummary: "被ダメ軽減 +0.8% / 回復力 +1.2% / 敗戦EXP +2% / Lv",
-    passivePerLv: { statusResistPct: 0.5 },
-    activePerLv: { dmgCutPct: 0.8, healPowerPct: 1.2, defeatExpPct: 2.0 },
+    passiveSummary: "異常耐性 +0.25% / Lv",
+    activeSummary: "被ダメ軽減 +0.4% / 回復力 +0.6% / 敗戦EXP +1% / Lv",
+    passivePerLv: { statusResistPct: 0.25 },
+    activePerLv: { dmgCutPct: 0.4, healPowerPct: 0.6, defeatExpPct: 1.0 },
     materialProfile: "guard"
   }
 ];
 
 const FACILITY_GOLD_COSTS = {
-  1: 300,
-  2: 700,
-  3: 1400,
-  4: 2800,
-  5: 5200,
-  6: 9500,
-  7: 16000,
-  8: 28000,
-  9: 45000,
-  10: 70000
+  1: 600,
+  2: 1500,
+  3: 3200,
+  4: 7000,
+  5: 15000,
+  6: 30000,
+  7: 55000,
+  8: 95000,
+  9: 145000,
+  10: 200000,
+  11: 280000,
+  12: 360000,
+  13: 460000,
+  14: 580000,
+  15: 720000,
+  16: 880000,
+  17: 1060000,
+  18: 1260000,
+  19: 1500000,
+  20: 1800000,
+  21: 2100000,
+  22: 2450000,
+  23: 2900000,
+  24: 3400000,
+  25: 4000000
+};
+
+const FACILITY_ENEMY_MAT_COUNTS = {
+  1: 12,
+  2: 18,
+  3: 24,
+  4: 34,
+  5: 42,
+  6: 52,
+  7: 64,
+  8: 78,
+  9: 94,
+  10: 110,
+  11: 140,
+  12: 180,
+  13: 220,
+  14: 260,
+  15: 320,
+  16: 380,
+  17: 440,
+  18: 500,
+  19: 560,
+  20: 640,
+  21: 720,
+  22: 800,
+  23: 890,
+  24: 980,
+  25: 1100
+};
+
+const FACILITY_SPECIALTY_MAT_COUNTS = {
+  1: 6,
+  2: 10,
+  3: 10,
+  4: 18,
+  5: 20,
+  6: 22,
+  7: 32,
+  8: 28,
+  9: 42,
+  10: 55,
+  11: 80,
+  12: 105,
+  13: 130,
+  14: 160,
+  15: 195,
+  16: 230,
+  17: 265,
+  18: 300,
+  19: 340,
+  20: 390,
+  21: 440,
+  22: 490,
+  23: 545,
+  24: 600,
+  25: 680
+};
+
+const FACILITY_ROUTE_MAT_COUNTS = {
+  11: 40,
+  12: 55,
+  13: 75,
+  14: 95,
+  15: 120,
+  16: 150,
+  17: 180,
+  18: 215,
+  19: 250,
+  20: 300,
+  21: 360,
+  22: 420,
+  23: 490,
+  24: 560,
+  25: 650
+};
+
+const FACILITY_DG_MILESTONE_COUNTS = {
+  11: 2,
+  15: 4,
+  20: 6,
+  25: 10
 };
 
 /**
- * 設備の次レベル強化に必要なコスト（ゴールド＋敵素材1種＋各国特産品1種）を返す
+ * 設備の次レベル強化に必要なコスト（超ロングラン仕様：Lv.1〜10通常帯 / Lv.11〜25限界突破帯）を返す
  * @param {string} facilityId
  * @param {number} nextLevel
- * @returns {{ gold: number, materials: Array<{ id: string, count: number }> }}
+ * @returns {{ gold: number, materials: Array<{ id: string, count: number }>, isLimitBreak: boolean, isMilestone: boolean }}
  */
 export function getFacilityUpgradeCost(facilityId, nextLevel) {
-  const lv = Math.max(1, Math.min(10, Math.floor(Number(nextLevel) || 1)));
+  const lv = Math.max(1, Math.min(CARAVAN_FACILITY_MAX_LEVEL, Math.floor(Number(nextLevel) || 1)));
   const def = getCaravanFacilityById(facilityId);
-  const gold = FACILITY_GOLD_COSTS[lv] || 70000;
+  const gold = FACILITY_GOLD_COSTS[lv] || 4000000;
   const profile = def?.materialProfile || "food";
 
-  // 段階に応じた特産品（Lv1〜2アルカディア / Lv3〜4ベルーガ / Lv5ギアヘイム / Lv6〜7ザハール / Lv8〜9ノルンヘイム / Lv10エテルナ）
+  // 段階に応じた特産品（Lv.11以降は自動周回で溜まる各国特産品を再度要求）
   let specialtyId = "mat_ancient_shard";
-  let specialtyCount = 2;
-  if (lv === 2) {
+  if (lv <= 2) {
     specialtyId = "mat_ancient_shard";
-    specialtyCount = 3;
-  } else if (lv === 3) {
+  } else if (lv <= 4) {
     specialtyId = "mat_beluga_pearl";
-    specialtyCount = 2;
-  } else if (lv === 4) {
-    specialtyId = "mat_beluga_pearl";
-    specialtyCount = 4;
   } else if (lv === 5) {
     specialtyId = "mat_precision_gear";
-    specialtyCount = 4;
-  } else if (lv === 6) {
+  } else if (lv <= 7) {
     specialtyId = "mat_desert_spice";
-    specialtyCount = 4;
-  } else if (lv === 7) {
-    specialtyId = "mat_desert_spice";
-    specialtyCount = 6;
-  } else if (lv === 8) {
+  } else if (lv <= 9) {
     specialtyId = "mat_eternal_ice";
-    specialtyCount = 5;
-  } else if (lv === 9) {
-    specialtyId = "mat_eternal_ice";
-    specialtyCount = 8;
-  } else if (lv >= 10) {
+  } else if (lv === 10) {
     specialtyId = "mat_astral_crystal";
-    specialtyCount = 10;
+  } else if (lv <= 14) {
+    specialtyId = ["food", "treasure", "scout"].includes(profile)
+      ? "mat_desert_spice"
+      : "mat_precision_gear";
+  } else if (lv <= 19) {
+    specialtyId = "mat_eternal_ice";
+  } else {
+    specialtyId = "mat_astral_crystal";
   }
+  const specialtyCount = FACILITY_SPECIALTY_MAT_COUNTS[lv] || 680;
 
-  // 設備プロファイル別の敵素材（lvに応じて上位地域へ推移）
+  // 設備プロファイル別の通常敵素材（Lvに応じて上位地域へ推移し、終盤は各国の素材を分散要求）
   const enemyMatByTier = {
-    food: ["mat_slime_gel", "mat_beluga_scale", "mat_sun_amber", "mat_dragon_scale"],
-    lore: ["mat_wind_feather", "mat_beluga_scale", "mat_steam_core", "mat_dragon_scale"],
-    treasure: ["mat_wind_feather", "mat_beluga_scale", "mat_sun_amber", "mat_dragon_scale"],
-    craft: ["mat_slime_gel", "mat_steam_core", "mat_sun_amber", "mat_dragon_scale"],
-    scout: ["mat_wind_feather", "mat_beluga_scale", "mat_sun_amber", "mat_dragon_scale"],
-    engine: ["mat_slime_gel", "mat_steam_core", "mat_steam_core", "mat_dragon_scale"],
-    guard: ["mat_slime_gel", "mat_beluga_scale", "mat_steam_core", "mat_dragon_scale"]
+    food: ["mat_slime_gel", "mat_beluga_scale", "mat_sun_amber", "mat_dragon_scale", "mat_sun_amber"],
+    lore: ["mat_wind_feather", "mat_beluga_scale", "mat_steam_core", "mat_dragon_scale", "mat_steam_core"],
+    treasure: ["mat_wind_feather", "mat_beluga_scale", "mat_sun_amber", "mat_dragon_scale", "mat_dragon_scale"],
+    craft: ["mat_slime_gel", "mat_steam_core", "mat_sun_amber", "mat_dragon_scale", "mat_steam_core"],
+    scout: ["mat_wind_feather", "mat_beluga_scale", "mat_sun_amber", "mat_dragon_scale", "mat_beluga_scale"],
+    engine: ["mat_slime_gel", "mat_steam_core", "mat_steam_core", "mat_dragon_scale", "mat_steam_core"],
+    guard: ["mat_slime_gel", "mat_beluga_scale", "mat_steam_core", "mat_dragon_scale", "mat_dragon_scale"]
   };
-  const tierIdx = lv <= 2 ? 0 : lv <= 4 ? 1 : lv <= 7 ? 2 : 3;
+  const tierIdx = lv <= 2 ? 0 : lv <= 4 ? 1 : lv <= 7 ? 2 : lv <= 14 ? 3 : 4;
   const enemyMatPool = enemyMatByTier[profile] || enemyMatByTier.food;
   const enemyMatId = enemyMatPool[tierIdx];
-  const enemyMatCount =
-    lv <= 2 ? 3 + lv : lv <= 4 ? 4 + (lv - 2) * 2 : lv <= 7 ? 6 + (lv - 4) * 2 : 10 + (lv - 7) * 3;
+  const enemyMatCount = FACILITY_ENEMY_MAT_COUNTS[lv] || 1100;
 
-  const materials = [];
-  if (enemyMatId === specialtyId) {
-    materials.push({ id: enemyMatId, count: enemyMatCount + specialtyCount });
-  } else {
-    materials.push({ id: enemyMatId, count: enemyMatCount });
-    materials.push({ id: specialtyId, count: specialtyCount });
+  const matMap = new Map();
+  const addMat = (id, count) => {
+    if (!id || count <= 0) return;
+    matMap.set(id, (matMap.get(id) || 0) + count);
+  };
+
+  addMat(enemyMatId, enemyMatCount);
+  addMat(specialtyId, specialtyCount);
+
+  // 限界突破帯（Lv.11〜25）は毎レベル特別航路素材（自動周回産）を要求
+  const isLimitBreak = lv > CARAVAN_FACILITY_NORMAL_MAX_LEVEL;
+  if (isLimitBreak) {
+    const routeMatId =
+      lv <= 14
+        ? "mat_route_gold_ingot"
+        : lv <= 19
+          ? "mat_route_steam_core"
+          : "mat_route_astral_dust";
+    addMat(routeMatId, FACILITY_ROUTE_MAT_COUNTS[lv] || 650);
   }
 
-  return { gold, materials };
+  // 節目レベル（Lv.11/15/20/25）のみ手動ダンジョン限定の迷宮素材を少量要求
+  const dgCount = FACILITY_DG_MILESTONE_COUNTS[lv] || 0;
+  if (dgCount > 0) {
+    const dgMatByProfile = {
+      food: ["mat_dg_arcadia_mithril", "mat_dg_zahar_gold_sand", "mat_dg_nornheim_heart", "mat_dg_aeterna_ether"],
+      lore: ["mat_dg_beluga_coral", "mat_dg_gearheim_alloy", "mat_dg_nornheim_heart", "mat_dg_aeterna_ether"],
+      treasure: ["mat_dg_beluga_coral", "mat_dg_zahar_gold_sand", "mat_dg_nornheim_heart", "mat_dg_aeterna_ether"],
+      craft: ["mat_dg_gearheim_alloy", "mat_dg_zahar_gold_sand", "mat_dg_nornheim_heart", "mat_dg_aeterna_ether"],
+      scout: ["mat_dg_arcadia_mithril", "mat_dg_beluga_coral", "mat_dg_zahar_gold_sand", "mat_dg_aeterna_ether"],
+      engine: ["mat_dg_gearheim_alloy", "mat_dg_zahar_gold_sand", "mat_dg_nornheim_heart", "mat_dg_aeterna_ether"],
+      guard: ["mat_dg_arcadia_mithril", "mat_dg_gearheim_alloy", "mat_dg_nornheim_heart", "mat_dg_aeterna_ether"]
+    };
+    const milestoneIdx = CARAVAN_FACILITY_LIMIT_BREAK_MILESTONES.indexOf(lv);
+    const dgPool = dgMatByProfile[profile] || dgMatByProfile.food;
+    const dgMatId = dgPool[milestoneIdx] || "mat_dg_aeterna_ether";
+    addMat(dgMatId, dgCount);
+  }
+
+  const materials = Array.from(matMap.entries()).map(([id, count]) => ({ id, count }));
+  return {
+    gold,
+    materials,
+    isLimitBreak,
+    isMilestone: CARAVAN_FACILITY_LIMIT_BREAK_MILESTONES.includes(lv)
+  };
 }
 
 /**

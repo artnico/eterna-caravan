@@ -10,13 +10,14 @@ import {
 } from "../../data/regions.js";
 import { getJobById } from "../../data/jobs.js";
 import { AFFIXES } from "../../data/items.js";
-import { TOWN_RANK_CONFIG } from "../../data/town.js";
+import { TOWN_RANK_CONFIG, TOWN_DONATE_OVERFLOW_CONFIG } from "../../data/town.js";
 import { PARTY_LIMITS } from "../../data/companions.js";
 import {
   appendBattleLog,
   buildStarterEquipInstance,
   getAllMembers,
   isRelicActive,
+  recordMaterialDiscovered,
   saveState
 } from "../state.js";
 import { getMasteryRank, isSharedMastery } from "../../data/masteries.js";
@@ -54,11 +55,11 @@ export function getTownRankBonuses(state, regionId) {
 }
 
 /**
- * 指定リージョンの地域貢献度を加算し、街ランク（最大Lv.10）の上昇・節目報酬を判定する
+ * 指定リージョンの地域貢献度を加算し、街ランク（最大Lv.10）の上昇・節目報酬・超過寄付マイルストーンを判定する
  * @param {object} state
  * @param {string} regionId
  * @param {number} expAmount
- * @param {{ applyRelic?: boolean }} [options={}]
+ * @param {{ applyRelic?: boolean, allowOverflow?: boolean, summaryOut?: object|null }} [options={}]
  * @returns {number}
  */
 export function addRegionContrib(state, regionId, expAmount, options = {}) {
@@ -66,57 +67,136 @@ export function addRegionContrib(state, regionId, expAmount, options = {}) {
     state.regionContrib = {};
   }
   if (!state.regionContrib[regionId]) {
-    state.regionContrib[regionId] = { rank: 1, exp: 0 };
+    state.regionContrib[regionId] = { rank: 1, exp: 0, overflowExp: 0, overflowMilestones: 0 };
   }
 
   const maxRank = TOWN_RANK_CONFIG.maxRank || 10;
+  const allowOverflow = Boolean(options?.allowOverflow);
+  const summaryOut = options?.summaryOut || null;
   const contrib = state.regionContrib[regionId];
-  if (contrib.rank >= maxRank) return 0;
+  contrib.overflowExp = Math.max(0, Math.floor(Number(contrib.overflowExp) || 0));
+  contrib.overflowMilestones = Math.max(0, Math.floor(Number(contrib.overflowMilestones) || 0));
+
+  if (contrib.rank >= maxRank && !allowOverflow) return 0;
 
   const applyRelic = options?.applyRelic !== false;
   const mult = applyRelic && isRelicActive(state, "key_eternal_crown") ? 1.5 : 1;
   const actualGain = Math.max(1, Math.round(expAmount * mult));
-  contrib.exp += actualGain;
   const region = getRegionById(regionId);
   const townName = region ? region.town_name : regionId;
   const secretReqRank = regionId === "aeterna" ? 8 : 7;
 
-  while (contrib.rank < maxRank && contrib.exp >= getRequiredContribExp(contrib.rank)) {
-    contrib.exp -= getRequiredContribExp(contrib.rank);
-    contrib.rank += 1;
-    appendBattleLog(
-      state,
-      `⚑ 【${townName}】の街ランクが Lv.${contrib.rank} に上がった！`,
-      "levelup"
-    );
+  let overflowGain = 0;
+  if (contrib.rank >= maxRank) {
+    overflowGain = actualGain;
+  } else {
+    contrib.exp += actualGain;
+    while (contrib.rank < maxRank && contrib.exp >= getRequiredContribExp(contrib.rank)) {
+      contrib.exp -= getRequiredContribExp(contrib.rank);
+      contrib.rank += 1;
+      appendBattleLog(
+        state,
+        `⚑ 【${townName}】の街ランクが Lv.${contrib.rank} に上がった！`,
+        "levelup"
+      );
 
-    if (contrib.rank === 5) {
-      if (!state.townMilestoneClaimed) state.townMilestoneClaimed = {};
-      const mKey = `${regionId}_lv5`;
-      if (!state.townMilestoneClaimed[mKey]) {
-        state.townMilestoneClaimed[mKey] = true;
-        if (!state.inventory) {
-          state.inventory = { equipment: [], materials: {}, affixShards: {}, keyItems: [] };
+      if (contrib.rank === 5) {
+        if (!state.townMilestoneClaimed) state.townMilestoneClaimed = {};
+        const mKey = `${regionId}_lv5`;
+        if (!state.townMilestoneClaimed[mKey]) {
+          state.townMilestoneClaimed[mKey] = true;
+          if (!state.inventory) {
+            state.inventory = { equipment: [], materials: {}, affixShards: {}, keyItems: [] };
+          }
+          if (!state.inventory.materials) state.inventory.materials = {};
+          state.inventory.materials.mat_protect_stone =
+            (state.inventory.materials.mat_protect_stone || 0) + 1;
+          recordMaterialDiscovered(state, "mat_protect_stone");
+          appendBattleLog(
+            state,
+            `🛡【${townName} Lv.5 記念】希少アイテム【星護の保護石】×1 を授与された！`,
+            "loot"
+          );
         }
-        if (!state.inventory.materials) state.inventory.materials = {};
-        state.inventory.materials.mat_protect_stone =
-          (state.inventory.materials.mat_protect_stone || 0) + 1;
+      }
+
+      if (contrib.rank === secretReqRank) {
         appendBattleLog(
           state,
-          `🛡【${townName} Lv.5 記念】希少アイテム【星護の保護石】×1 を授与された！`,
-          "loot"
+          `✨【${townName}】街の発展により『秘境』の噂が立った！（探索中に超低確率で発見可能）`,
+          "discovery"
         );
       }
     }
 
-    if (contrib.rank === secretReqRank) {
+    // Lv.10到達時の余剰貢献度も超過マイルストーンへ無駄なく引き継ぐ
+    if (contrib.rank >= maxRank && allowOverflow && contrib.exp > 0) {
+      overflowGain = contrib.exp;
+      contrib.exp = 0;
+    }
+  }
+
+  let milestonesGained = 0;
+  let shardsGained = 0;
+  let protectStonesGained = 0;
+  const shardNames = [];
+
+  if (overflowGain > 0 && allowOverflow) {
+    const step = TOWN_DONATE_OVERFLOW_CONFIG.stepContrib || 1000;
+    const shardsPer = TOWN_DONATE_OVERFLOW_CONFIG.shardsPerMilestone || 3;
+    const protectEvery = TOWN_DONATE_OVERFLOW_CONFIG.protectStoneEvery || 3;
+    contrib.overflowExp += overflowGain;
+
+    if (contrib.overflowExp >= step) {
+      if (!state.inventory) {
+        state.inventory = { equipment: [], materials: {}, affixShards: {}, keyItems: [] };
+      }
+      if (!state.inventory.affixShards) state.inventory.affixShards = {};
+      if (!state.inventory.materials) state.inventory.materials = {};
+    }
+
+    while (contrib.overflowExp >= step) {
+      contrib.overflowExp -= step;
+      contrib.overflowMilestones += 1;
+      milestonesGained += 1;
+
+      if (AFFIXES.length > 0) {
+        for (let i = 0; i < shardsPer; i++) {
+          const af = AFFIXES[Math.floor(Math.random() * AFFIXES.length)];
+          state.inventory.affixShards[af.id] = (state.inventory.affixShards[af.id] || 0) + 1;
+          shardsGained += 1;
+          shardNames.push(af.name);
+        }
+      }
+
+      if (contrib.overflowMilestones % protectEvery === 0) {
+        state.inventory.materials.mat_protect_stone =
+          (state.inventory.materials.mat_protect_stone || 0) + 1;
+        recordMaterialDiscovered(state, "mat_protect_stone");
+        protectStonesGained += 1;
+      }
+    }
+
+    if (milestonesGained > 0) {
       appendBattleLog(
         state,
-        `✨【${townName}】街の発展により『秘境』の噂が立った！（探索中に超低確率で発見可能）`,
-        "discovery"
+        `🎁【${townName} 超過寄付マイルストーン×${milestonesGained}】💠銘の欠片×${shardsGained}${
+          protectStonesGained > 0 ? ` ＋ 🛡星護の保護石×${protectStonesGained}` : ""
+        } を獲得！`,
+        "loot"
       );
     }
   }
+
+  if (summaryOut && typeof summaryOut === "object") {
+    summaryOut.gained = actualGain;
+    summaryOut.overflowGained = overflowGain;
+    summaryOut.milestonesGained = milestonesGained;
+    summaryOut.shardsGained = shardsGained;
+    summaryOut.protectStonesGained = protectStonesGained;
+    summaryOut.shardNames = shardNames;
+  }
+
   return actualGain;
 }
 
